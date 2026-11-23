@@ -12,7 +12,8 @@ export function explore(settings) {
     const values = calculate({ ...reference, [cell]: x }, settings.alternatives, settings.modelEdits);
     return [values['C' + objective], values['D' + objective]];
   };
-  return Object.keys(variables).map((cell) => {
+  const cells = settings.confirmedSetup?.variables.map(({ cell }) => cell) ?? Object.keys(variables);
+  return cells.map((cell) => {
     const [low, high] = scenarioRange(settings.scenarios, cell);
     const nodes = new Set(Array.from({ length: 65 }, (_, index) => low + (high - low) * index / 64));
     const edited = settings.modelEdits && Object.keys(settings.modelEdits).length;

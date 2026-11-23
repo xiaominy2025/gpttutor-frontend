@@ -7,6 +7,9 @@ import { encodeWorkbook, openProject, serializeProject } from './project.js';
 import { constants, editableFormula } from './edits.js';
 import { explore, scenarioRange } from './exploration.js';
 import { readWorkbook, columnName } from './workbook.js';
+import { discover } from './discovery.js';
+import { confirmDiscoveredSetup, reviewConfirmedSetup } from './discovery-setup.js';
+import DiscoveryReview from './DiscoveryReview.jsx';
 import { mockNarrative } from './advisor.js';
 import './style.css';
 import './workspace.css';
@@ -45,6 +48,9 @@ function App() {
   const [sensitivity, setSensitivity] = useState('');
   const [comparison, setComparison] = useState('');
   const [advisor, setAdvisor] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [verified, setVerified] = useState(false);
+  const [revising, setRevising] = useState(false);
   const projectPicker = useRef(null);
   const canReplace = () => !dirty || window.confirm('Discard unsaved project changes?');
   useEffect(() => {
@@ -55,18 +61,18 @@ function App() {
   }, [dirty]);
 
   const analysis = useMemo(() => {
-    if (!file) return {};
+    if (!file || draft || !verified) return {};
     try {
       const result = analyze(settings);
       const curves = explore(settings);
       return { result, curves };
     } catch (failure) { return { error: failure.message }; }
-  }, [file, settings]);
+  }, [file, settings, draft, verified]);
   const liveResult = useMemo(() => {
-    if (!file || analysis.error) return {};
+    if (!file || draft || !verified || analysis.error) return {};
     try { return { cells: calculate(live, liveDecisions, settings.modelEdits) }; }
     catch (failure) { return { error: failure.message }; }
-  }, [file, analysis.error, live, liveDecisions, settings.modelEdits]);
+  }, [file, draft, verified, analysis.error, live, liveDecisions, settings.modelEdits]);
 
   function edit(next) {
     setSettings(next);
@@ -87,6 +93,9 @@ function App() {
     setView('model');
     setSheetName(economicSheet);
     setSelected('B8');
+    setDraft(null);
+    setRevising(false);
+    setVerified(Boolean(nextFile));
     setAdvisor(false);
     setDirty(unsaved);
     setStatus(message);
@@ -107,9 +116,16 @@ function App() {
       } else {
         if (chosen.size > workbookSizeLimit) throw Error('Workbook exceeds the 2 MB local limit.');
         const bytes = new Uint8Array(await chosen.arrayBuffer());
-        await validateWorkbook(bytes);
-        replace({ name: chosen.name, data: encodeWorkbook(bytes) }, readWorkbook(bytes),
-          structuredClone(initialSettings), true, 'Verified workbook loaded');
+        const checked = await validateWorkbook(bytes).then(() => true, () => false);
+        let tabs, suggested;
+        try { tabs = readWorkbook(bytes); suggested = discover(tabs); }
+        catch (failure) { throw Error('Unsupported workbook: ' + failure.message); }
+        replace({ name: chosen.name, data: encodeWorkbook(bytes) }, tabs,
+          structuredClone(initialSettings), true, 'Review the suggested setup');
+        setDraft(suggested);
+        setVerified(checked);
+        setSheetName(suggested.sheet);
+        setSelected(suggested.variables[0]?.cell ?? 'A1');
       }
     } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
@@ -157,6 +173,8 @@ function App() {
       reference: settings.reference === index ? 0 : settings.reference - Number(settings.reference > index) });
   }
   const { result, curves } = analysis;
+  const configuredKeys = settings.confirmedSetup?.variables.map(({ cell }) => cell) ?? keys;
+  const activeLabel = (key) => settings.confirmedSetup?.variables.find(({ cell }) => cell === key)?.label ?? variables[key];
   const chosenSheet = sheets.find((sheet) => sheet.name === sheetName);
   const objective = (row) => edit({ ...settings, objective: row, secondary: settings.secondary.filter((cell) => cell !== row) });
   return <>
@@ -171,7 +189,7 @@ function App() {
           <ProjectAction kind="new" name="New Project" disabled={busy} onClick={() =>
             canReplace() && replace(null, [], structuredClone(initialSettings), false, 'New project')}/>
           <ProjectAction kind="open" name="Open Project" disabled={busy} onClick={() => projectPicker.current.click()}/>
-          <ProjectAction kind="save" name="Save Project" disabled={busy || !file} onClick={save}/>
+          <ProjectAction kind="save" name="Save Project" disabled={busy || !file || Boolean(draft)} onClick={save}/>
           <input hidden ref={projectPicker} type="file" accept=".json" onChange={(event) => load(event, true)}/>
         </div>
       </div>
@@ -183,14 +201,35 @@ function App() {
       </div>
       {(error || analysis.error) && <p className="error" role="alert">{error || analysis.error}</p>}
       {file && <div className="workbench" aria-busy={busy}>
-        <section className="control-panel">
+        {draft ? <DiscoveryReview draft={draft} selected={selected} worksheet={chosenSheet} verify={verified}
+          cancel={revising ? () => { setDraft(null); setRevising(false); setError(''); } : undefined}
+          onChange={(next) => { setDraft(next); setError(''); }} confirm={() => {
+            try {
+              const proposed = confirmDiscoveredSetup(draft, draft.sheet);
+              const priorReference = revising ? proposed.scenarios.findIndex(({ name }) =>
+                name === settings.scenarios[settings.reference].name) : 0;
+              const next = { ...proposed, reference: Math.max(0, priorReference),
+                direction: revising && proposed.objective === settings.objective ? settings.direction : proposed.direction,
+                ...(settings.modelEdits ? { modelEdits: settings.modelEdits } : {}) };
+              analyze(next);
+              replace(file, sheets, next, true, 'Setup confirmed');
+            } catch (failure) { setError(failure.message); }
+          }}/> : <section className="control-panel">
           <h2>What-If Analysis</h2>
+          {settings.confirmedSetup && <p className="note">User-confirmed mappings · {settings.confirmedSetup.sheet}</p>}
+          <button onClick={() => {
+            setDraft(reviewConfirmedSetup(settings, economicSheet));
+            setRevising(true);
+            setView('model');
+            setSheetName(economicSheet);
+            setAdvisor(false);
+          }}>Edit mappings</button>
           <details open><summary>Uncertain Variables</summary>
             <label>Load exploration starting point<select value="" disabled={Boolean(analysis.error)} onChange={(event) => {
               if (event.target.value !== '') setLive(scenarioInputs(settings.scenarios[Number(event.target.value)]));
             }}><option value="">Choose a scenario</option>{settings.scenarios.map((row, i) =>
               <option key={i} value={i}>{row.name}</option>)}</select></label>
-            {keys.map((key) => <Uncertainty key={key} cell={key} settings={settings} value={live[key]}
+            {configuredKeys.map((key) => <Uncertainty key={key} cell={key} label={activeLabel(key)} settings={settings} value={live[key]}
               onChange={(value) => setLive({ ...live, [key]: value })} locate={() => locate(key)}/>)}
           </details>
           <details open><summary>Decisions</summary>
@@ -232,7 +271,7 @@ function App() {
               <summary>{row.name || 'Unnamed scenario'}</summary>
               <label>Scenario name<input value={row.name} maxLength={60}
                 onChange={(event) => editScenario(i, 'name', event.target.value)}/></label>
-              <div className="compact-fields">{keys.map((key) => <label key={key}>{variables[key]} (%)<input type="number" step="any"
+              <div className="compact-fields">{configuredKeys.map((key) => <label key={key}>{activeLabel(key)} (%)<input type="number" step="any"
                 value={row[key] === '' ? '' : Number((row[key] * 100).toPrecision(12))} onChange={(event) => {
                   const value = inputNumber(event);
                   editScenario(i, key, value === '' ? '' : value / 100);
@@ -241,19 +280,19 @@ function App() {
             </details>)}
             <button disabled={settings.scenarios.length === 20} onClick={addScenario}>Add scenario</button>
           </details>
-        </section>
+        </section>}
         <div className="output-panel">
           <section>
             <div className="view-heading"><h2>Economic Model / Results</h2>
               <div className="view-switch" role="group" aria-label="Workspace view">
                 <button aria-pressed={view === 'model'} onClick={() => setView('model')}>Model</button>
-                <button aria-pressed={view === 'results'} onClick={() => setView('results')}>Results</button>
+                <button disabled={Boolean(draft)} aria-pressed={view === 'results'} onClick={() => setView('results')}>Results</button>
               </div>
             </div>
             {view === 'model' && chosenSheet && <Worksheet sheet={chosenSheet} sheets={sheets} selectSheet={(name) => {
               setSheetName(name); setSelected('A1'); setError('');
             }} selected={selected} selectCell={(cell) => { setSelected(cell); setError(''); }}
-              edits={settings.modelEdits ?? {}} modelEdit={modelEdit} setObjective={objective}
+              edits={settings.modelEdits ?? {}} active={!draft && verified} modelEdit={modelEdit} setObjective={objective}
               locateVariable={() => document.getElementById('trial-' + selected)?.focus()}
               locateDecision={() => document.querySelector('[aria-label="Explore ' + selected[0] + ' machine count"]')?.focus()}/>}
             {liveResult.cells && <LivePreview settings={settings} cells={liveResult.cells} shown={shown}/>}
@@ -276,7 +315,7 @@ function App() {
   </>;
 }
 
-function Uncertainty({ cell, settings, value, onChange, locate }) {
+function Uncertainty({ cell, label, settings, value, onChange, locate }) {
   const [low, high] = scenarioRange(settings.scenarios, cell);
   const valid = Number.isFinite(low) && Number.isFinite(high) && low < high;
   const [entry, setEntry] = useState(null);
@@ -287,7 +326,7 @@ function Uncertainty({ cell, settings, value, onChange, locate }) {
     setEntry(null);
   }
   return <div className="uncertainty">
-    <div className="control-heading"><button className="cell-link" onClick={locate}>{cell}</button><strong>{variables[cell]}</strong></div>
+    <div className="control-heading"><button className="cell-link" onClick={locate}>{cell}</button><strong>{label}</strong></div>
     <div className="range-track">
       {Number.isFinite(low) && Number.isFinite(high) && settings.scenarios.map((row, index) =>
         <span className="scenario-marker" title={row.name + ' ' + percent(row[cell])} aria-hidden="true"
@@ -308,8 +347,8 @@ function Uncertainty({ cell, settings, value, onChange, locate }) {
   </div>;
 }
 
-function Worksheet({ sheet, sheets, selectSheet, selected, selectCell, edits, modelEdit, setObjective, locateVariable, locateDecision }) {
-  const economic = sheet.name === economicSheet;
+function Worksheet({ sheet, sheets, selectSheet, selected, selectCell, edits, active, modelEdit, setObjective, locateVariable, locateDecision }) {
+  const economic = active && sheet.name === economicSheet;
   const original = sheet.cells[selected];
   const editable = economic && (Object.hasOwn(constants, selected) || editableFormula(selected));
   const authored = Object.hasOwn(edits, selected) ? edits[selected] : original?.formula ? '=' + original.formula : original?.value ?? '';

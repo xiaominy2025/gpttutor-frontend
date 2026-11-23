@@ -3,6 +3,35 @@ const { createHash } = require('node:crypto');
 const { readFile } = require('node:fs/promises');
 const { join } = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { zipSync, strToU8 } = require('fflate');
+
+function discoveryFixture() {
+  const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const pkg = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const cell = (address, value) => '<c r="' + address + '" t="inlineStr"><is><t>' + value + '</t></is></c>';
+  const numeric = (address, value, formula = '') => '<c r="' + address + '">' +
+    (formula ? '<f>' + formula + '</f>' : '') + '<v>' + value + '</v></c>';
+  const worksheet = (rows) => '<worksheet xmlns="' + main + '"><sheetData>' +
+    rows.map(([id, ...values]) => '<row r="' + id + '">' + values.join('') + '</row>').join('') + '</sheetData></worksheet>';
+  const parts = {
+    'xl/workbook.xml': '<workbook xmlns="' + main + '" xmlns:r="' + office + '"><sheets>' +
+      '<sheet r:id="rId1" name="Warehouse estimate" sheetId="1"/><sheet r:id="rId2" name="Assumption cases" sheetId="2"/>' +
+      '</sheets><definedNames><definedName name="Demand_Growth">\'Warehouse estimate\'!$F$12</definedName></definedNames></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships xmlns="' + pkg + '">' +
+      '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml': worksheet([
+      [12, cell('E12', 'Demand growth'), numeric('F12', .08)],
+      [16, cell('E16', 'Order quantity'), numeric('F16', 200), numeric('H16', 400)],
+      [28, cell('E28', 'Total profit'), numeric('F28', 216, 'F16*(1+Demand_Growth)'), numeric('H28', 432, 'H16*(1+Demand_Growth)')],
+    ]),
+    'xl/worksheets/sheet2.xml': worksheet([
+      [4, cell('E4', 'Baseline'), cell('G4', 'Downside')],
+      [5, cell('D5', 'Demand growth'), numeric('E5', .08), numeric('G5', -.05)],
+    ]),
+  };
+  return Buffer.from(zipSync(Object.fromEntries(Object.entries(parts).map(([name, contents]) => [name, strToU8(contents)]))));
+}
 
 async function check() {
   const workbook = process.env.SCENARIO_REFERENCE_WORKBOOK;
@@ -24,7 +53,14 @@ async function check() {
 
       const upload = page.getByLabel('Verified capital planning workbook');
       await upload.setInputFiles(workbook);
-      await page.getByText('Verified workbook loaded', { exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Review Suggested Setup' }).waitFor();
+      assert.ok(await page.getByRole('button', { name: 'Results', exact: true }).isDisabled());
+      assert.equal(await page.getByRole('heading', { name: /Live exploration/ }).count(), 0);
+      await page.getByRole('button', { name: 'Use Suggested Setup' }).click();
+      await page.getByText('Setup confirmed', { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Edit mappings' }).click();
+      await page.getByRole('button', { name: 'Cancel mapping edits' }).click();
+      await page.getByText(/User-confirmed mappings/).waitFor();
       const worksheet = page.getByLabel('Worksheet', { exact: true });
       assert.equal(await worksheet.locator('option').count(), 5);
       await worksheet.selectOption('Scenario Summary');
@@ -63,7 +99,7 @@ async function check() {
 
       await page.getByRole('button', { name: 'Add scenario' }).click();
       await page.locator('.scenario-item summary').filter({ hasText: 'Scenario 4' }).click();
-      await page.locator('.scenario-item').last().getByLabel('Demand change (%)', { exact: true }).fill('-8');
+      await page.locator('.scenario-item').last().getByLabel('Sales demand growth (%)', { exact: true }).fill('-8');
       await page.getByLabel('C43 · Defined additional machines').fill('6');
       await page.getByLabel('D43 · Defined additional machines').fill('2');
       await page.getByRole('rowheader', { name: 'Scenario 4', exact: true }).first().waitFor();
@@ -95,16 +131,27 @@ async function check() {
         createHash('sha256').update(await readFile(workbook)).digest('hex'));
       assert.deepEqual(data.settings.modelEdits, { B18: 260, C35: '=B35*(1+B11)+10000' });
       assert.equal(data.settings.scenarios[0].B8, .06);
+      assert.deepEqual(data.settings.confirmedSetup.variables.map(({ cell }) => cell), ['B8', 'B9', 'B10', 'B11']);
       await newProject.click();
       assert.equal(await worksheet.count(), 0);
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open Project' }).click()]);
       await chooser.setFiles({ name: 'restored.scenario.json', mimeType: 'application/json', buffer: saved });
       await page.getByText('Project opened', { exact: true }).waitFor();
+      await page.getByText(/User-confirmed mappings/).waitFor();
       await page.getByRole('button', { name: /^C35 / }).click();
       assert.equal(await page.getByLabel('C35 · Formula / value').inputValue(), '=B35*(1+B11)+10000');
       assert.equal(await page.getByLabel('C43 · Defined additional machines').inputValue(), '6');
       await upload.setInputFiles({ name: 'unsupported.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('wrong') });
       await page.getByRole('alert').filter({ hasText: 'Unsupported workbook' }).waitFor();
+      await upload.setInputFiles({ name: 'warehouse-discovery.xlsx', mimeType: 'application/octet-stream', buffer: discoveryFixture() });
+      await page.getByRole('heading', { name: 'Review Suggested Setup' }).waitFor();
+      await page.getByText(/F12 · An assumption label/).waitFor();
+      await page.getByText(/F28 \/ H28 · Calculated economic output/).waitFor();
+      assert.ok(await page.getByRole('button', { name: 'Use Suggested Setup' }).isDisabled());
+      await page.getByRole('button', { name: 'Remove F12' }).click();
+      await page.getByRole('button', { name: /^F12 / }).click();
+      await page.getByRole('button', { name: 'Add selected cell to Uncertain variables' }).click();
+      await page.getByRole('button', { name: 'Remove F12' }).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       await page.close();
       process.stdout.write(`Chrome ${width}px passed\n`);

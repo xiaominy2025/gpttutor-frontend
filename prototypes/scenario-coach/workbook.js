@@ -1,27 +1,67 @@
 import { unzipSync, strFromU8 } from 'fflate';
 
 export function readWorkbook(bytes) {
-  const parts = unzipSync(bytes);
-  const parse = (name) => new DOMParser().parseFromString(strFromU8(parts[name]), 'application/xml');
+  let expanded = 0;
+  const parts = unzipSync(bytes, { filter: ({ name, originalSize }) => {
+    if (!/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|styles\.xml|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(name)) return false;
+    expanded += originalSize;
+    if (expanded > 12_000_000) throw Error('Workbook XML exceeds the inspection limit.');
+    return true;
+  } });
+  const parse = (name) => {
+    if (!parts[name]) throw Error('Workbook is missing a supported Excel XML part.');
+    const xml = new DOMParser().parseFromString(strFromU8(parts[name]), 'application/xml');
+    if (xml.querySelector('parsererror')) throw Error('Invalid workbook XML.');
+    return xml;
+  };
   const nodes = (node, tag) => [...node.getElementsByTagNameNS('*', tag)];
   const texts = (node) => nodes(node, 't').map((item) => item.textContent).join('');
   const strings = parts['xl/sharedStrings.xml'] ? nodes(parse('xl/sharedStrings.xml'), 'si').map(texts) : [];
   const relationships = Object.fromEntries(nodes(parse('xl/_rels/workbook.xml.rels'), 'Relationship')
     .map((item) => [item.getAttribute('Id'), item.getAttribute('Target')]));
-  return nodes(parse('xl/workbook.xml'), 'sheet').map((sheet) => {
+  const book = parse('xl/workbook.xml');
+  const names = nodes(book, 'definedName').filter((item) => !item.getAttribute('name').startsWith('_xlnm.')).map((item) => ({
+    name: item.getAttribute('name'), target: item.textContent,
+    scope: item.hasAttribute('localSheetId') ? Number(item.getAttribute('localSheetId')) : null,
+  }));
+  const styles = parts['xl/styles.xml'] ? parse('xl/styles.xml') : null;
+  const formats = styles ? Object.fromEntries(nodes(styles, 'numFmt').map((item) => [
+    item.getAttribute('numFmtId'), item.getAttribute('formatCode'),
+  ])) : {};
+  const cellStyles = styles ? [...(nodes(styles, 'cellXfs')[0]?.children ?? [])].map((item) =>
+    Number(item.getAttribute('numFmtId'))) : [];
+  const sheets = nodes(book, 'sheet');
+  if (sheets.length > 20) throw Error('Workbook exceeds the worksheet inspection limit.');
+  let cellCount = 0;
+  return sheets.map((sheet, index) => {
     const target = relationships[sheet.getAttribute('r:id')];
+    if (!target) throw Error('A worksheet relationship is missing.');
     const xml = parse(target.startsWith('/') ? target.slice(1) : 'xl/' + target);
-    const cells = Object.fromEntries(nodes(xml, 'c').map((item) => {
+    const entries = nodes(xml, 'c');
+    cellCount += entries.length;
+    if (cellCount > 40_000) throw Error('Workbook exceeds the cell inspection limit.');
+    const cells = Object.fromEntries(entries.filter((item) => /^[A-Z]{1,3}[1-9]\d{0,6}$/.test(item.getAttribute('r'))).map((item) => {
       const raw = nodes(item, 'v')[0]?.textContent;
       const type = item.getAttribute('t');
       const value = type === 's' ? strings[Number(raw)] : type === 'inlineStr' ? texts(item)
         : raw === undefined ? '' : type && type !== 'n' ? raw : Number(raw);
-      return [item.getAttribute('r'), { value, formula: nodes(item, 'f')[0]?.textContent }];
+      const formatId = cellStyles[Number(item.getAttribute('s') ?? 0)];
+      const format = formats[formatId] ?? ({ 9: '0%', 10: '0.00%', 5: '$', 6: '$', 7: '$', 8: '$' })[formatId] ?? '';
+      return [item.getAttribute('r'), { value, format, formula: nodes(item, 'f')[0]?.textContent }];
     }));
     const rowCount = Math.max(1, ...Object.keys(cells).map((key) => Number(key.match(/\d+$/)[0])));
     const colCount = Math.max(1, ...Object.keys(cells).map((key) => [...key.match(/^[A-Z]+/)[0]]
       .reduce((value, letter) => value * 26 + letter.charCodeAt(0) - 64, 0)));
-    return { name: sheet.getAttribute('name'), cells, rowCount, colCount };
+    if (rowCount * colCount > 25_000) throw Error('Worksheet exceeds the visible grid inspection limit.');
+    const scenarios = nodes(xml, 'scenario').map((item) => ({
+      name: item.getAttribute('name'),
+      values: Object.fromEntries(nodes(item, 'inputCells').filter((input) => {
+        const value = input.getAttribute('val');
+        return input.hasAttribute('r') && value?.trim() && Number.isFinite(Number(value));
+      }).map((input) => [input.getAttribute('r').replaceAll('$', ''), Number(input.getAttribute('val'))])),
+    }));
+    return { name: sheet.getAttribute('name'), cells, rowCount, colCount, scenarios,
+      names: names.filter((item) => item.scope === null || item.scope === index) };
   });
 }
 

@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.2
+# Scenario Analysis Coach V0.3 discovery
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -10,6 +10,10 @@ npm.cmd run dev
 Open the loopback URL and upload the verified `Simulation Module Scenario Analysis Model(1).xlsx`. Its SHA-256 is `2998115abd77888ab5fc2d3248d81b60f2ee6c428bfcac29338546ec92f0892b`. The workbook is supplied separately.
 
 ## Workspace
+
+On upload, the coach inspects worksheet labels, existing numeric inputs, formula references, single-cell defined names, formats, scenario tables and Scenario Manager entries. Review the suggested input and output mappings and scenario values, then choose **Use Suggested Setup** to activate a validated configuration. Select worksheet cells to add or replace mappings. Confirmed projects label their active mappings, and **Edit mappings** reopens the review. Discovery is local and deterministic.
+
+Discovery can inspect bounded, unfamiliar XLSX models with cached numeric formula values. These models stay in inspection mode until a compatible calculation engine has been independently validated. The inspector uses English label heuristics, primarily one modeled worksheet with comparison columns and nearby labeled scenario rows. It does not infer missing cached results or claim support for arbitrary formulas, structured table references or dynamic named expressions.
 
 - **Model** shows the five original worksheets with row and column headings. The formula bar shows the selected cell's formula or value. Within the economic sheet, the mapped cells link to exploration controls and paired numeric output cells can set the primary objective. Use arrow keys to move between worksheet cells. Other worksheets display their saved Excel values.
 - **What-If Analysis** keeps reference scenarios and the two defined decision slots separate from trial slider values. Load a scenario to begin exploration. Triangles mark saved inputs. A precise trial value outside the scenario range updates live economics while the curve stays within the scenario range.

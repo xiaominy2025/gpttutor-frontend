@@ -57,6 +57,14 @@ export function validateSettings(s) {
     || !Number.isInteger(s.reference) || s.reference < 0 || s.reference >= s.scenarios.length) {
     throw Error('Select a valid objective, reference scenario and up to four distinct secondary outputs.');
   }
+  if (s.confirmedSetup !== undefined) {
+    const { sheet, variables: mappings } = s.confirmedSetup ?? {};
+    if (typeof sheet !== 'string' || !Array.isArray(mappings) || !mappings.length ||
+      mappings.some((item) => !item || !Object.hasOwn(variables, item.cell) || typeof item.label !== 'string' || !item.label.trim()) ||
+      new Set(mappings.map(({ cell }) => cell)).size !== mappings.length) {
+      throw Error('The confirmed worksheet mappings are invalid.');
+    }
+  }
   for (const cell of ['C43', 'D43']) {
     const count = s.alternatives?.[cell];
     if (!Number.isInteger(count) || count < 0 || count > 1000) {
