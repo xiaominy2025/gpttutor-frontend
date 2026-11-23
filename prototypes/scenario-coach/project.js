@@ -8,7 +8,7 @@ function validMapping(mapping) {
   const item = (entry) => entry && validRef(entry.input) && optional(entry.label);
   const source = (entry) => entry && optional(entry.name) && entry.sources && typeof entry.sources === 'object' &&
     !Array.isArray(entry.sources) && Object.values(entry.sources).every(optional);
-  const output = (entry) => entry && optional(entry.label) && Array.isArray(entry.cells) && entry.cells.every(validRef);
+  const output = (entry) => entry && optional(entry.label) && Array.isArray(entry.cells) && entry.cells.every(optional);
   return [['variables', item, 12], ['inputs', item, 12], ['scenarios', source, 20],
     ['alternatives', (entry) => source(entry) && Number.isInteger(entry.slot), 10], ['secondary', output, 5]]
     .every(([key, validate, limit]) => Array.isArray(mapping[key]) && mapping[key].length <= limit && mapping[key].every(validate))

@@ -16,8 +16,19 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      await page.getByLabel('Excel economic model').setInputFiles(filename);
+      const [upload] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Upload Excel' }).click()]);
+      await upload.setFiles(filename);
       await page.getByText(/Provisional mappings/).waitFor();
+      const decisions = page.getByRole('table', { name: 'Decision Variables and Alternatives' });
+      assert.equal(await decisions.locator('tbody tr').count(), 1);
+      assert.equal(await decisions.getByRole('button', { name: /Remove decision variable/ }).count(), 1);
+      assert.equal(await decisions.getByRole('columnheader').count(), 3);
+      assert.equal(await page.getByRole('table', { name: 'Uncertain Variables and Scenarios' }).getByRole('rowheader').count(), 4);
+      assert.equal(await page.getByRole('button', { name: 'Upload Excel' }).count(), 1);
+      assert.equal(await page.getByRole('button', { name: 'Add scenario' }).evaluate((element) => element.offsetWidth), 44);
+      assert.equal(await decisions.getByText('Output slot').count(), 0);
+      if (output) await page.locator('.mapped-workspace > div:first-child > section').first()
+        .screenshot({ path: resolve(output, label + '-configuration.png') });
       assert.ok(await page.getByRole('button', { name: 'Scenario Results', exact: true }).isDisabled());
       await page.getByRole('button', { name: 'Use Suggested Setup' }).click();
       if (!await page.getByText('User-confirmed mappings').count())
@@ -29,6 +40,8 @@ async function check() {
       await page.getByRole('img', { name: /Objective curves/ }).waitFor();
       await page.getByLabel(/Sales demand growth slider/).fill('0.08');
       await page.getByText(/Live Total profit/).waitFor();
+      await page.getByRole('button', { name: 'Reset exploration' }).click();
+      assert.equal(Number(await page.getByLabel(/Sales demand growth slider/).inputValue()), 0.06);
       await page.getByRole('button', { name: 'Economic Model', exact: true }).click();
       if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Capital planning economic model');
       await page.getByRole('button', { name: /^C35 / }).click();
@@ -59,8 +72,8 @@ async function check() {
       await page.getByRole('button', { name: 'Scenario Results', exact: true }).click();
       await page.getByRole('cell', { name: '17,044,400', exact: true }).waitFor();
 
-      const objective = page.getByRole('row', { name: /Primary objective/ });
-      await objective.getByRole('button', { name: 'Map outputs' }).click();
+      const objective = page.getByRole('table', { name: 'Objectives and Outputs' }).locator('tbody tr').first();
+      await objective.getByRole('button', { name: 'Map outputs' }).first().click();
       if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Capital planning economic model');
       await page.getByRole('button', { name: /^C39 / }).click();
       await page.getByRole('button', { name: /^D39 / }).click({ modifiers: ['Shift'] });
@@ -71,6 +84,10 @@ async function check() {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
       assert.deepEqual(errors, []);
       if (output) await page.screenshot({ path: resolve(output, label + '-v03-results.png'), fullPage: true });
+      await decisions.getByRole('button', { name: 'Remove alternative Decision 1', exact: true }).click();
+      assert.equal(await decisions.locator('tbody tr').count(), 1);
+      await page.getByRole('button', { name: 'Use Suggested Setup' }).click();
+      await page.getByRole('cell', { name: '15,820,200', exact: true }).waitFor();
       await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project' }).click()]);
       await page.getByText('Project download started').waitFor();
       await page.close();

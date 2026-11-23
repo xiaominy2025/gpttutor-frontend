@@ -4,18 +4,37 @@ main { max-width: 1440px; }
 .discovery-item { border-bottom: 1px solid #d5e0e6; padding: .45rem 0; margin-bottom: .45rem; }
 .discovery-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1rem; }
 .mapped-workspace details { border-top: 1px solid #d5e0e6; margin-block: .6rem; padding-top: .55rem; }
+.mapped-workspace.workbench { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mapped-workspace > div { min-width: 0; }
 .mapped-workspace summary { font-weight: 700; margin-bottom: .45rem; }
 .mapped-workspace .table-wrap { margin-block: .5rem; }
 .mapped-workspace td, .mapped-workspace th { padding: .45rem; vertical-align: top; }
 .mapped-workspace .sheet-grid td, .mapped-workspace .sheet-grid th { padding: 0; }
-.mapped-cell small, .mapping-reference small, .mapped-workspace th small { display: block; font-weight: 400; color: #425a68; }
-.mapped-cell { display: flex; gap: .2rem; align-items: center; margin-block: .25rem; }
-.mapped-cell button { min-height: 34px; font-size: .82rem; max-width: 11rem; }
-.mapped-cell small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mapping-reason { max-width: 13rem; font-size: .75rem; }
-.mapped-cell .remove-mapping { min-width: 28px; padding-inline: .4rem; }
-.mapping-reference { display: block; margin-bottom: .3rem; }
+.mapped-workspace th small { display: block; font-weight: 400; color: #425a68; }
 .mapping-heading { display: flex; justify-content: end; }
+.exploration-heading { align-items: center; justify-content: space-between; }
+.mapping-table { width: max-content; min-width: 100%; }
+.mapping-table th { white-space: normal; }
+.mapped-workspace .mapping-table td, .mapped-workspace .mapping-table th { padding: .3rem; }
+.mapping-slot { display: flex; align-items: center; gap: .2rem; }
+.mapping-value { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .3rem; align-items: center;
+  min-width: 44px; min-height: 44px; border: 1px solid transparent; background: transparent; color: #263d37; text-align: left;
+  line-height: 1.15; font-size: .85rem; padding: 3px 5px; }
+.mapping-value small { grid-column: 1; font-size: .73rem; color: #425a68; }
+.mapping-value span { overflow-wrap: anywhere; }
+.mapping-table thead .mapping-value { max-width: 5.5rem; }
+.mapping-table tbody th .mapping-value { max-width: 8rem; }
+.mapping-value svg { grid-column: 2; grid-row: 1 / span 2; width: 15px; height: 15px; color: #34584a; }
+.mapping-value:hover { background: #e6ede4; border-color: #bac7bd; }
+.scenario-icon-action { display: inline-flex; flex: 0 0 auto; position: relative; align-items: center; justify-content: center; gap: .4rem;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 1px solid #bac7bd;
+  border-radius: 8px; background: white; color: #34584a; }
+.scenario-icon-action.has-label { width: auto; padding-inline: .65rem; }
+.scenario-icon-action:not(:disabled):hover { background: #e6ede4; }
+.scenario-icon-action:focus-visible { outline-color: #247b68; }
+.scenario-icon-tooltip { display: none; position: absolute; z-index: 8; bottom: calc(100% + 4px); left: 0; width: max-content;
+  max-width: 14rem; background: #263d37; color: white; border-radius: 4px; padding: .25rem .45rem; font-size: .75rem; white-space: normal; }
+.scenario-icon-action:not(.has-label):is(:hover, :focus-visible) .scenario-icon-tooltip { display: block; }
 .mapping-picker { border: 1px solid #829eac; padding: .5rem; margin-block: .5rem; border-radius: 6px; }
 .export-actions { margin-block: .6rem; }
 .workbench-top, .file-line, .view-heading, .view-switch, .control-heading {
@@ -71,7 +90,8 @@ main { max-width: 1440px; }
 .curve { display: block; width: 100%; min-height: 100px; background: #f8fbfc; border: 1px solid #dde8ec; border-radius: 8px; }
 .curve text { font: 15px system-ui, sans-serif; fill: #425a68; }
 @media(max-width: 810px) {
-  .workbench { grid-template-columns: minmax(0, 1fr); }
+  .workbench, .mapped-workspace.workbench { grid-template-columns: minmax(0, 1fr); }
   .output-panel { grid-row: 1; }
   .sheet-scroll { max-height: 320px; }
+  .mapping-table tbody th .mapping-value { max-width: 6.5rem; }
 }

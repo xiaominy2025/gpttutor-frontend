@@ -11,6 +11,7 @@ import { discover } from './discovery.js';
 import { confirmDiscoveredSetup, reviewConfirmedSetup } from './discovery-setup.js';
 import DiscoveryReview from './DiscoveryReview.jsx';
 import MappedWorkspace from './MappedWorkspace.jsx';
+import IconAction from './IconAction.jsx';
 import { createAnalysis, suggestMappings } from './mapped-analysis.js';
 import { checkWorkbook, editedSheets } from './workbook-state.js';
 import { mockNarrative } from './advisor.js';
@@ -29,10 +30,7 @@ const inputNumber = (event) => event.target.value === '' ? '' : Number(event.tar
 const scenarioInputs = (scenario) => Object.fromEntries(keys.map((key) => [key, scenario[key]]));
 
 function ProjectAction({ kind, name, disabled, onClick }) {
-  return <button className="project-action" type="button" aria-label={name} disabled={disabled} onClick={onClick}>
-    <span className={'project-icon project-icon-' + kind} aria-hidden="true"/>
-    <span className="project-tooltip" aria-hidden="true">{name}</span>
-  </button>;
+  return <IconAction icon={{ new: 'plus', open: 'folder', save: 'save' }[kind]} label={name} disabled={disabled} onClick={onClick}/>;
 }
 
 function App() {
@@ -59,6 +57,7 @@ function App() {
   const [originalBytes, setOriginalBytes] = useState(null);
   const [workspaceKey, setWorkspaceKey] = useState(0);
   const projectPicker = useRef(null);
+  const workbookPicker = useRef(null);
   const canReplace = () => !dirty || window.confirm('Discard unsaved project changes?');
   useEffect(() => {
     if (!dirty) return;
@@ -221,9 +220,10 @@ function App() {
         </div>
       </div>
       <div className="file-line">
-        <label>Upload Economic Model<input aria-label="Excel economic model" disabled={busy}
-          type="file" accept=".xlsx" onChange={(event) => load(event, false)}/></label>
-        <div><span>{file?.name ?? 'Choose an Excel economic model (.xlsx).'}</span>
+        <input hidden ref={workbookPicker} aria-label="Excel economic model" disabled={busy}
+          type="file" accept=".xlsx" onChange={(event) => load(event, false)}/>
+        <IconAction icon="upload" label="Upload Excel" disabled={busy} onClick={() => workbookPicker.current.click()}>Upload Excel</IconAction>
+        <div><span>{file?.name ?? 'No Excel workbook loaded.'}</span>
           <p role="status">{busy ? 'Reading local file…' : status}</p></div>
       </div>
       {(error || analysis.error) && <p className="error" role="alert">{error || analysis.error}</p>}

@@ -3,6 +3,8 @@ import { columnName } from './workbook.js';
 import { addressOf, createAnalysis, keyOf } from './mapped-analysis.js';
 import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
 import { downloadWorkbook } from './workbook-export.js';
+import IconAction, { Glyph } from './IconAction.jsx';
+import { addAlternative, decisionRows, removeAlternative } from './decision-mapping.js';
 
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
   : value === null ? '#DIV/0!' : value ?? '';
@@ -62,8 +64,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   const resolve = (ref) => !ref ? undefined : current ? current.get(ref)
     : validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.value;
   const selectedCell = selected && validation.sheets.find(({ name }) => name === selected.sheet)?.cells[selected.cell];
-  const request = (title, apply, { multiple = false } = {}) => {
-    setTab('Economic Model'); setPicker({ title, apply, multiple }); setError('');
+  const request = (title, apply, { multiple = false, clear } = {}) => {
+    setTab('Economic Model'); setPicker({ title, apply, multiple, clear }); setError('');
   };
   function applySelection() {
     if (!selection.length || !picker.multiple && selection.length !== 1) {
@@ -101,13 +103,32 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     } catch (failure) { setError(failure.message); }
   }
   const mapping = project.mapping;
-  const bind = (title, ref, change) => <MappingCell refValue={ref} resolve={resolve} select={() =>
-    request(title, ([picked]) => change(picked))} remove={ref ? () => change(null) : undefined}/>;
-  const pickOutput = (title, output, change) => <div>
-    {output.cells.map((cell) => <span className="mapping-reference" key={keyOf(cell)}>{fmt(resolve(cell))} <small>{addressOf(cell)}</small></span>)}
-    <button onClick={() => request(title, (refs) => change({ ...output, cells: refs }), { multiple: true })}>Map outputs</button>
-    {bind('Output label', output.label, (ref) => change({ ...output, label: ref }))}
-  </div>;
+  const rows = decisionRows(mapping, resolve);
+  const measures = [mapping.objective, ...mapping.secondary];
+  const separate = measures.some(({ cells, paired }) => paired || cells.length > 1);
+  const scenarioName = (scenario, i) => fmt(resolve(scenario.name)) || 'Scenario ' + (i + 1);
+  const alternativeName = (item, i) => fmt(resolve(item.name)) || 'Decision ' + (i + 1);
+  const bind = (title, ref, change, display, { required = false, iconOnly = false } = {}) =>
+    <MappingCell title={title} refValue={ref} display={display ?? (ref ? displayedCell(ref) : undefined)} iconOnly={iconOnly} select={() =>
+      request(title, ([picked]) => change(picked), { clear: ref && !required ? () => change(null) : undefined })}/>;
+  const pickOutput = (output, change, slot) => {
+    const paired = output.paired || output.cells.length > 1;
+    const ref = output.cells[slot];
+    const set = (picked) => {
+      const cells = Array.from({ length: Math.max(output.cells.length, slot + 1) }, (_, i) => output.cells[i] ?? null);
+      cells[slot] = picked;
+      change({ ...output, paired, cells });
+    };
+    return <MappingCell title="Map outputs" refValue={ref} display={ref?.cell} hideRef select={() => request('Output cell or range', (refs) => {
+      if (refs.length === 1) set(refs[0]);
+      else change({ ...output, paired: true, cells: refs });
+    }, { clear: ref ? () => set(null) : undefined, multiple: true })}/>;
+  };
+  function displayedCell(ref) {
+    const value = resolve(ref);
+    const format = validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.format;
+    return typeof value === 'number' && format?.includes('%') ? fmt(value * 100) + '%' : fmt(value);
+  }
   function addScenario() {
     request('Scenario source cells in variable row order', (refs) => {
       const scenarios = [...mapping.scenarios];
@@ -124,15 +145,15 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   function changeItem(category, index, item) {
     setMapping({ ...mapping, [category]: mapping[category].map((prior, i) => i === index ? item : prior) });
   }
-  function removeInput(category, index) {
-    const key = keyOf(mapping[category][index].input);
+  function removeInput(category, indexes) {
+    const keys = new Set(indexes.map((index) => keyOf(mapping[category][index].input)));
     const related = category === 'variables' ? 'scenarios' : 'alternatives';
-    setMapping({ ...mapping, [category]: mapping[category].filter((_, i) => i !== index),
+    setMapping({ ...mapping, [category]: mapping[category].filter((_, i) => !indexes.includes(i)),
       [related]: mapping[related].map((item) => ({ ...item,
-        sources: Object.fromEntries(Object.entries(item.sources).filter(([name]) => name !== key)) })) });
+        sources: Object.fromEntries(Object.entries(item.sources).filter(([name]) => !keys.has(name))) })) });
   }
   function replaceInput(category, index, input) {
-    if (!input) { removeInput(category, index); return; }
+    if (!input) { removeInput(category, [index]); return; }
     if (!Number.isFinite(resolve(input))) throw Error('Select a numerical workbook cell.');
     const before = mapping[category][index], original = keyOf(before.input), nextKey = keyOf(input);
     if (original === nextKey) return;
@@ -175,58 +196,96 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
         {validation.workbookError && <p className="error" role="alert">{validation.workbookError}</p>}
         {(error || validation.mappingError || viewError) && <p className="error" role="alert">{error || validation.mappingError || viewError}</p>}
         <details open><summary>Uncertain Variables &amp; Scenarios</summary>
-          <div className="mapping-heading"><button disabled={mapping.scenarios.length >= 20} onClick={addScenario}>+ Scenario</button></div>
-          <div className="table-wrap"><table><thead><tr><th>Variable</th>{mapping.scenarios.map((scenario, i) =>
-            <th key={i}>{scenario.name ? fmt(resolve(scenario.name)) : 'Scenario ' + (i + 1)}
-              {bind('Scenario name', scenario.name, (name) => changeItem('scenarios', i, { ...scenario, name }))}
-              <button onClick={() => setMapping({ ...mapping, scenarios: mapping.scenarios.filter((_, index) => index !== i) })}>Remove scenario</button>
-            </th>)}</tr></thead><tbody>{mapping.variables.map((variable, i) => <tr key={keyOf(variable.input)}><th scope="row">
-              {fmt(resolve(variable.label)) || addressOf(variable.input)}
-              {bind('Variable input', variable.input, (input) => replaceInput('variables', i, input))}
-              {bind('Variable label', variable.label, (label) => changeItem('variables', i, { ...variable, label }))}
-              {variable.reason && !project.confirmed && <small className="mapping-reason" title={variable.reason}>{variable.reason}</small>}</th>
-              {mapping.scenarios.map((scenario, j) => <td key={j}>{validation.sheets.find(({ name }) => name === variable.input.sheet)?.cells[variable.input.cell]?.formula !== undefined
-                ? 'Calculated indicator' : bind('Scenario assumption', scenario.sources[keyOf(variable.input)], (ref) =>
-                  changeItem('scenarios', j, { ...scenario, sources: { ...scenario.sources, [keyOf(variable.input)]: ref } }))}</td>)}
-            </tr>)}</tbody></table></div>
-          <button onClick={() => addInputs('variables')}>+ Variable</button>
+          <div className="mapping-heading"><IconAction icon="plus" label="Add scenario" disabled={mapping.scenarios.length >= 20} onClick={addScenario}/></div>
+          <div className="table-wrap"><table className="mapping-table" aria-label="Uncertain Variables and Scenarios">
+            <thead><tr><th scope="col">Variable</th>{mapping.scenarios.map((scenario, i) =>
+              <th scope="col" key={i}><div className="mapping-slot">
+                {bind('Map scenario name', scenario.name, (name) => changeItem('scenarios', i, { ...scenario, name }), scenarioName(scenario, i))}
+                <IconAction icon="trash" label={'Remove scenario ' + scenarioName(scenario, i)}
+                  onClick={() => setMapping({ ...mapping, scenarios: mapping.scenarios.filter((_, index) => index !== i) })}/>
+              </div></th>)}</tr></thead>
+            <tbody>{mapping.variables.map((variable, i) => {
+              const title = fmt(resolve(variable.label)) || variable.input.cell;
+              const indicator = validation.sheets.find(({ name }) => name === variable.input.sheet)?.cells[variable.input.cell]?.formula !== undefined;
+              return <tr key={keyOf(variable.input)}><th scope="row"><div className="mapping-slot">
+                {bind('Map variable input for ' + title, variable.input, (input) => replaceInput('variables', i, input), title, { required: true })}
+                {bind('Map variable label for ' + title, variable.label, (label) => changeItem('variables', i, { ...variable, label }), null, { iconOnly: true })}
+                <IconAction icon="trash" label={'Remove variable ' + title} onClick={() => removeInput('variables', [i])}/>
+              </div></th>
+              {mapping.scenarios.map((scenario, j) => <td key={j}>{indicator ? 'Calculated' : bind(
+                'Map ' + title + ' for ' + scenarioName(scenario, j),
+                scenario.sources[keyOf(variable.input)], (ref) => changeItem('scenarios', j, { ...scenario,
+                  sources: { ...scenario.sources, [keyOf(variable.input)]: ref } }))}</td>)}</tr>;
+            })}</tbody>
+          </table></div>
+          <IconAction icon="plus" label="Add variable" onClick={() => addInputs('variables')}/>
         </details>
         <details open><summary>Decisions</summary>
-          <div className="table-wrap"><table><thead><tr><th>Decision input</th>{mapping.alternatives.map((alternative, i) =>
-            <th key={i}>Decision {i + 1}{bind('Alternative label', alternative.name, (name) => changeItem('alternatives', i, { ...alternative, name }))}
-              <label>Output slot<select value={alternative.slot} onChange={(event) =>
-                changeItem('alternatives', i, { ...alternative, slot: Number(event.target.value) })}>
-                {Array.from({ length: Math.max(1, mapping.objective.cells.length) }, (_, slot) =>
-                  <option key={slot} value={slot}>{slot + 1}</option>)}</select></label>
-              <button onClick={() => setMapping({ ...mapping, alternatives: mapping.alternatives.filter((_, index) => index !== i) })}>Remove alternative</button>
-            </th>)}</tr></thead><tbody>{mapping.inputs.map((input, i) => <tr key={keyOf(input.input)}><th scope="row">
-              {fmt(resolve(input.label)) || addressOf(input.input)}
-              {bind('Decision input', input.input, (ref) => replaceInput('inputs', i, ref))}
-              {bind('Decision label', input.label, (label) => changeItem('inputs', i, { ...input, label }))}
-              {input.reason && !project.confirmed && <small className="mapping-reason" title={input.reason}>{input.reason}</small>}</th>
-              {mapping.alternatives.map((alternative, j) => <td key={j}>{bind('Decision value', alternative.sources[keyOf(input.input)],
-                (ref) => changeItem('alternatives', j, { ...alternative, sources: { ...alternative.sources, [keyOf(input.input)]: ref } }))}</td>)}</tr>)}</tbody></table></div>
-          <button onClick={() => addInputs('inputs')}>+ Decision input</button>{' '}
-          <button disabled={mapping.alternatives.length >= 10}
-            onClick={() => setMapping({ ...mapping, alternatives: [...mapping.alternatives, { name: null, slot: 0, sources: {} }] })}>+ Alternative</button>
+          <div className="mapping-heading"><IconAction icon="plus" label="Add alternative" disabled={mapping.alternatives.length >= 10}
+            onClick={() => setMapping(addAlternative(mapping))}/></div>
+          <div className="table-wrap"><table className="mapping-table" aria-label="Decision Variables and Alternatives"><thead><tr>
+            <th scope="col">Decision variable</th>{mapping.alternatives.map((alternative, i) => <th scope="col" key={i}><div className="mapping-slot">
+              {bind('Map alternative name', alternative.name, (name) => changeItem('alternatives', i, { ...alternative, name }), alternativeName(alternative, i))}
+              <IconAction icon="trash" label={'Remove alternative ' + alternativeName(alternative, i)} onClick={() => {
+                const next = removeAlternative(mapping, i);
+                const obsolete = new Set(rows.filter((row) => row.indices.length > 1).flatMap((row) =>
+                  row.indices.filter((index) => {
+                    const key = keyOf(mapping.inputs[index].input);
+                    return mapping.alternatives[i].sources[key] && !next.alternatives.some((item) => item.sources[key]);
+                  })));
+                setMapping({ ...next, inputs: next.inputs.filter((_, index) => !obsolete.has(index)) });
+              }}/>
+            </div></th>)}</tr></thead><tbody>
+            {rows.map(({ indices }) => {
+              const i = indices[0], input = mapping.inputs[i];
+              const title = fmt(resolve(input.label)) || input.input.cell;
+              return <tr key={keyOf(input.input)}><th scope="row"><div className="mapping-slot">
+                {bind('Map decision input for ' + title, input.input, (ref) => replaceInput('inputs', i, ref), title, { required: true })}
+                {bind('Map decision label for ' + title, input.label, (label) =>
+                  setMapping({ ...mapping, inputs: mapping.inputs.map((item, index) =>
+                    indices.includes(index) ? { ...item, label } : item) }), null, { iconOnly: true })}
+                <IconAction icon="trash" label={'Remove decision variable ' + title} onClick={() => removeInput('inputs', indices)}/>
+              </div></th>
+              {mapping.alternatives.map((alternative, j) => {
+                const target = indices.map((index) => mapping.inputs[index]).find((item) => alternative.sources[keyOf(item.input)]) ?? input;
+                const key = keyOf(target.input), value = alternative.sources[key];
+                return <td key={j}>{bind('Map ' + title + ' for ' + alternativeName(alternative, j), value, (ref) =>
+                  changeItem('alternatives', j, { ...alternative, sources: { ...alternative.sources, [key]: ref } }))}</td>;
+              })}</tr>;
+            })}
+          </tbody></table></div>
+          <IconAction icon="plus" label="Add decision variable" onClick={() => addInputs('inputs')}/>
         </details>
         <details open><summary>Objectives &amp; Outputs</summary>
-          <div className="table-wrap"><table><tbody>
-            <tr><th>Primary objective</th><td>{pickOutput('Primary output cells', mapping.objective, (objective) => setMapping({ ...mapping, objective }))}</td></tr>
-            {mapping.secondary.map((output, i) => <tr key={i}><th>Secondary output {i + 1}</th><td>
-              {pickOutput('Secondary output cells', output, (item) => changeItem('secondary', i, item))}
-              <button onClick={() => setMapping({ ...mapping, secondary: mapping.secondary.filter((_, index) => index !== i) })}>Remove output</button>
-            </td></tr>)}
-          </tbody></table></div>
-          <button disabled={mapping.secondary.length >= 5}
-            onClick={() => setMapping({ ...mapping, secondary: [...mapping.secondary, { label: null, cells: [] }] })}>+ Output</button>
+          <div className="mapping-heading"><IconAction icon="plus" label="Add output" disabled={mapping.secondary.length >= 5}
+            onClick={() => setMapping({ ...mapping, secondary: [...mapping.secondary, { label: null, cells: [] }] })}/></div>
+          <div className="table-wrap"><table className="mapping-table" aria-label="Objectives and Outputs">
+            <thead><tr><th scope="col">Economic output</th>
+              {separate && mapping.alternatives.length ? mapping.alternatives.map((alt, i) => <th scope="col" key={i}>{alternativeName(alt, i)}</th>)
+                : <th scope="col">Output cell</th>}<th scope="col">Role</th></tr></thead>
+            <tbody>{measures.map((output, i) => {
+              const title = fmt(resolve(output.label)) || (i ? 'Output ' + i : 'Primary objective');
+              const change = (item) => i ? changeItem('secondary', i - 1, item) : setMapping({ ...mapping, objective: item });
+              return <tr key={i}><th scope="row">{bind('Map label for ' + title, output.label,
+                (label) => change({ ...output, label }), title)}</th>
+                {separate && mapping.alternatives.length && (output.paired || output.cells.length > 1)
+                  ? mapping.alternatives.map((alt, index) => <td key={index}>{pickOutput(output, change, alt.slot)}</td>)
+                  : <td colSpan={separate ? Math.max(1, mapping.alternatives.length) : 1}>{pickOutput(output, change, 0)}</td>}
+                <td><div className="mapping-slot">{i ? 'Secondary' : 'Primary'}
+                  {i > 0 && <IconAction icon="trash" label={'Remove output ' + title}
+                    onClick={() => setMapping({ ...mapping, secondary: mapping.secondary.filter((_, index) => index !== i - 1) })}/>}
+                </div></td>
+              </tr>;
+            })}</tbody>
+          </table></div>
           <label>Preference<select value={mapping.direction} onChange={(event) => setMapping({ ...mapping, direction: event.target.value })}>
             <option value="max">Maximize</option><option value="min">Minimize</option>
           </select></label>
         </details>
-          <button className="primary" disabled={!validation.engine} onClick={confirm}>Use Suggested Setup</button>
+        {!project.confirmed && <IconAction icon="play" label="Use Suggested Setup" disabled={!validation.engine} onClick={confirm}>Use Suggested Setup</IconAction>}
       </section>
-      {analysis && <section><h2>What-If Analysis</h2>
+      {analysis && <section><div className="mapping-heading exploration-heading"><h2>What-If Analysis</h2>
+        <IconAction icon="reset" label="Reset exploration" disabled={!Object.keys(trial).length} onClick={() => setTrial({})}/></div>
         <label>Load scenario<select value={reference} onChange={(event) => {
           update({ ...project, reference: Number(event.target.value) }); setTrial({}); setNarrative(false);
         }}>
@@ -253,12 +312,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
               onClick={() => { setTab(view); setCurveKey(''); }}>{view}</button>)}
         </div>
         <div className="view-switch export-actions">
-          <button disabled={!current} onClick={() => exportModel(false)}>Export Excel Model</button>
-          <button disabled={!analysis} onClick={() => exportModel(true)}>Export Complete Analysis</button>
+          <IconAction icon="download" label="Export Excel Model" disabled={!current} onClick={() => exportModel(false)}>Excel Model</IconAction>
+          <IconAction icon="download" label="Export Complete Analysis" disabled={!analysis} onClick={() => exportModel(true)}>Complete Analysis</IconAction>
         </div>
         {picker && <div className="mapping-picker"><p>{picker.title}. {picker.multiple ? 'Use Shift+Click for a range or Ctrl+Click for separate cells.' : 'Select one cell.'}</p>
           <p>{selection.map(addressOf).join(', ') || 'No cells selected'}</p>
           <button onClick={applySelection}>Apply selected mapping</button>{' '}
+          {picker.clear && <button onClick={() => { picker.clear(); setPicker(null); }}>Clear mapping</button>}{' '}
           <button onClick={() => setPicker(null)}>Cancel selection</button></div>}
         {tab === 'Economic Model' && <>
           <label>Worksheet<select aria-label="Worksheet" value={sheetName} onChange={(event) => { setSheetName(event.target.value); setEdit(null); }}>
@@ -266,7 +326,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
           <form className="formula-bar" onSubmit={applyEdit}><label>{selected ? addressOf(selected) : 'Cell'} · Formula / value
             <input disabled={!selected || selection.length !== 1 || Boolean(picker)} value={edit ?? (selectedCell?.formula !== undefined
               ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')} onChange={(event) => setEdit(event.target.value)}/></label>
-            <button disabled={edit === null || Boolean(picker)}>Apply model edit</button>
+            <IconAction icon="pencil" label="Apply model edit" type="submit" disabled={edit === null || Boolean(picker)}/>
           </form>
           <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}>
             <table className="sheet-grid"><thead><tr><th>Row</th>{Array.from({ length: colCount }, (_, i) =>
@@ -331,12 +391,12 @@ function groupScenarios(refs, keys, resolve) {
   });
 }
 
-function MappingCell({ refValue, select, remove, resolve }) {
-  return <div className="mapped-cell">
-    <button onClick={select} title={addressOf(refValue)}>{refValue ? fmt(resolve(refValue)) || 'Empty' : 'Map cell'}
-      {refValue && <small>{refValue.cell} · {refValue.sheet}</small>}</button>
-    {remove && <button className="remove-mapping" onClick={remove} aria-label={'Remove mapping for ' + addressOf(refValue)}>×</button>}
-  </div>;
+function MappingCell({ title, refValue, select, display, iconOnly, hideRef }) {
+  if (iconOnly || !refValue && !display) return <IconAction icon="map" label={title} onClick={select}/>;
+  return <button className="mapping-value" type="button" aria-label={title}
+    title={title + (refValue ? ' · ' + addressOf(refValue) : '')} onClick={select}>
+    <span>{display}</span>{refValue && !hideRef && <small>{refValue.cell}</small>}<Glyph icon="map"/>
+  </button>;
 }
 
 function Trial({ variable, values, value, change, step = 'any' }) {

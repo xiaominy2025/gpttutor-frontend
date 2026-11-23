@@ -81,11 +81,12 @@ export function createAnalysis(engine, sheets, mapping) {
   });
   const measures = [mapping.objective, ...mapping.secondary].map((item) => {
     if (!Array.isArray(item.cells) || !item.cells.length) throw Error('Map at least one economic output cell.');
-    item.cells.forEach(value);
-    if (item.cells.length !== 1 && alternatives.some(({ slot }) => !item.cells[slot])) {
+    const paired = item.paired || item.cells.length > 1;
+    if (paired && alternatives.some(({ slot }) => !item.cells[slot])) {
       throw Error('Map one output cell per comparison slot or one shared output cell.');
     }
-    return { cells: item.cells, title: label(item.label, item.cells.map(addressOf).join(' / ')) };
+    (paired ? alternatives.map(({ slot }) => item.cells[slot]) : [item.cells[0]]).forEach(value);
+    return { cells: item.cells, paired, title: label(item.label, item.cells.filter(Boolean).map(addressOf).join(' / ')) };
   });
   if (engine.formulaKeys.length * scenarios.length * alternatives.length > 400_000) {
     throw Error('Reduce scenario or alternative count for this workbook calculation workload.');
@@ -94,8 +95,8 @@ export function createAnalysis(engine, sheets, mapping) {
   function evaluate(scenarioValues, alternative, trials = null) {
     const override = { ...scenarioValues, ...alternative.values, ...trials };
     const computed = engine.run(Object.entries(override).map(([key, picked]) => ({ ...sourceRefs.get(key), value: picked })));
-    const values = measures.map(({ cells }) => {
-      const selected = cells.length === 1 ? cells[0] : cells[alternative.slot];
+    const values = measures.map(({ cells, paired }) => {
+      const selected = paired ? cells[alternative.slot] : cells[0];
       const result = computed.get(selected);
       if (!Number.isFinite(result)) throw Error('Output is undefined at ' + addressOf(selected) + '.');
       return result;
