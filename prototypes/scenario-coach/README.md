@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.32
+# Scenario Analysis Coach V0.33
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 

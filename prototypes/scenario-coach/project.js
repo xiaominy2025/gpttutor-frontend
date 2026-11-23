@@ -38,6 +38,8 @@ export async function openProject(text) {
     const { mapping } = workspace ?? {};
     if (!workspace || typeof workspace.confirmed !== 'boolean' || !Array.isArray(workspace.edits) ||
       !validMapping(mapping, project.version) ||
+      (workspace.review !== undefined && (!Array.isArray(workspace.review) || workspace.review.length > 64 ||
+        workspace.review.some((id) => typeof id !== 'string' || !/^(scenarios|decisions|outputs):[0-9]{1,2}:[01]$/.test(id)))) ||
       (workspace.reference !== undefined && (!Number.isInteger(workspace.reference) || workspace.reference < 0 ||
         workspace.reference >= Math.max(1, mapping.scenarios.length)))) throw Error('Choose a valid worksheet-mapped project.');
   }

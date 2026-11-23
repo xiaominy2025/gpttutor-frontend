@@ -6,6 +6,7 @@ import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
 import { downloadWorkbook } from './workbook-export.js';
 import IconAction from './IconAction.jsx';
 import Configuration from './Configuration.jsx';
+import { carryReview, relatedReview } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
 import { pairingAction, relatedVariableCells } from './variable-pairing.js';
 import { inRectangle, useGridDrag } from './grid-selection.js';
@@ -40,6 +41,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   const [targets, setTargets] = useState([]);
   const [preview, setPreview] = useState(null);
   const [history, setHistory] = useState([]);
+  const review = project.review ?? [];
   const [corrections, setCorrections] = useState([]);
   const [stale, setStale] = useState(false);
   const [pairing, setPairing] = useState(null);
@@ -60,9 +62,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     choose(Number(last.dataset.sheetRow), Number(last.dataset.sheetCol), { shiftKey: true },
       { sheet: sheetName, row: Number(first.dataset.sheetRow), col: Number(first.dataset.sheetCol) });
   });
-  const setMapping = (mapping, confirmed = false) => {
+  const setMapping = (mapping, confirmed = false, nextReview = []) => {
     setNarrative(false); setTrial({}); setDecision(0); setError('');
-    update({ ...project, mapping, confirmed, reference: 0 });
+    update({ ...project, mapping, confirmed, reference: 0, review: nextReview });
   };
   function choose(row, col, event, start = anchor) {
     const ref = { sheet: sheetName, cell: columnName(col) + row };
@@ -112,10 +114,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     setTargets(cells.map((item, i) => ({ ...item, row: i + 1, heading })));
     setTab('Economic Model');
   }
-  function changeMapping(mapping) {
+  function changeMapping(mapping, track = false) {
     setPairing(null);
-    setHistory((prior) => [...prior.slice(-29), project]);
-    setMapping(mapping);
+    setHistory((prior) => [...prior.slice(-29), { ...project, review }]);
+    const nextReview = track ? [...new Set([...review, ...relatedReview(project.mapping, mapping)])]
+      : carryReview(review, project.mapping, mapping);
+    setMapping(mapping, false, nextReview);
     clearSelection();
   }
   function patchAssignments(assignments) {
@@ -147,7 +151,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
         if (action === 'apply') mapping = patch(mapping, candidates[0]);
         if (action === 'suggest') suggestion = { candidates: candidates.filter((candidate) => keyOf(candidate) !== keyOf(other)), patch };
       }
-      changeMapping(mapping);
+      changeMapping(mapping, true);
       if (suggestion) setPairing(suggestion);
     }
     catch (failure) { setError(failure.message); }
@@ -170,7 +174,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   function undo() {
     const snapshot = history.at(-1);
     if (!snapshot) return;
-    update({ ...project, mapping: snapshot.mapping, confirmed: snapshot.confirmed, reference: snapshot.reference });
+    update({ ...project, mapping: snapshot.mapping, confirmed: snapshot.confirmed, reference: snapshot.reference, review: snapshot.review });
     setNarrative(false); setTrial({}); setDecision(0);
     setHistory((prior) => prior.slice(0, -1));
     setPairing(null);
@@ -273,8 +277,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
       <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} correcting={correcting} toggle={toggleEditing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         acceptBatch={() => applyAssignments(preview)}
-        pairing={pairing} acceptPair={(ref) => {
-          try { changeMapping(pairing.patch(project.mapping, ref)); } catch (failure) { setError(failure.message); }
+        review={review} pairing={pairing} acceptPair={(ref) => {
+          try { changeMapping(pairing.patch(project.mapping, ref), true); } catch (failure) { setError(failure.message); }
         }} keepPair={() => setPairing(null)}
         clear={() => applyAssignments([{ target: targets[0], ref: null }])}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
@@ -327,11 +331,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
                   const cell = columnName(col + 1) + (row + 1), ref = { sheet: sheetName, cell };
                   const value = fmt(resolve(ref));
                   const range = inRectangle(...selectedPoints, sheetName, row + 1, col + 1);
-                  return <td key={col}><button aria-label={cell + (value ? ' ' + value : '')} data-cell={cell}
+                  return <td key={col} aria-label={cell + (value ? ' ' + value : '')} data-cell={cell}
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
-                    aria-pressed={selectionKeys.has(keyOf(ref))} onClick={(event) => choose(row + 1, col + 1, event)}
+                    aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => choose(row + 1, col + 1, event)}
                     onKeyDown={(event) => {
+                      if (['Enter', ' '].includes(event.key)) { event.preventDefault(); choose(row + 1, col + 1, event); return; }
                       const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
                       if (!step) return;
                       const r = row + 1 + step[0], c = col + 1 + step[1];
@@ -339,7 +344,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
                       event.preventDefault();
                       choose(r, c, event);
                       event.currentTarget.closest('table').querySelector('[data-cell="' + columnName(c) + r + '"]')?.focus();
-                    }}>{value}</button></td>;
+                    }}>{value}</td>;
                 })}</tr>)}</tbody>
             </table>
           </div>
@@ -432,7 +437,8 @@ function CurveView({ curves, analysis, scope, selected, change, reference, trial
     </svg>
     {current && <p>At {fmt(position)}: {analysis.alternatives.map(({ title }, i) => title + ' ' + fmt(current[i])).join(' · ')}.
       {scope === 'Decision Comparison' && current.length === 2 && ' Decision 2 minus Decision 1: ' + fmt(current[1] - current[0]) + '.'}</p>}
-    <p>{analysis.alternatives.map(({ title }, i) => title + ' sampled downside ' + fmt(curve.downside[i])).join(' · ')}.</p>
+    <p>{analysis.proposed ? 'Sampled objective range: ' + fmt(min) + ' to ' + fmt(max)
+      : analysis.alternatives.map(({ title }, i) => title + ' sampled downside ' + fmt(curve.downside[i])).join(' · ')}.</p>
     {!analysis.proposed && <p>Boundary indication: {crossingIntervals(curve).join(' · ') || 'No sampled preference reversal'}.</p>}
   </>;
 }

@@ -9,7 +9,8 @@ async function check() {
     await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
     for (const [path, fixture, cells] of [
       [process.env.SCENARIO_REFERENCE_WORKBOOK, 'excel-reference.json', ['B8', 'B9', 'B10', 'B11', 'C43', 'D43']],
-      [process.env.SCENARIO_SECOND_WORKBOOK, 'excel-reference-second.json', ['I9', 'I10', 'I11', 'I12', 'C43', 'D43']],
+      [process.env.SCENARIO_SECOND_WORKBOOK, process.env.SCENARIO_SECOND_FIXTURE || 'excel-reference-second.json',
+        [...(process.env.SCENARIO_SECOND_INPUTS?.split(',') || ['I9', 'I10', 'I11', 'I12']), 'C43', 'D43']],
     ]) {
       const bytes = [...await readFile(path)];
       const cases = JSON.parse((await readFile(fixture, 'utf8')).replace(/^\uFEFF/, ''));
@@ -17,7 +18,9 @@ async function check() {
         const { readWorkbook } = await import('/workbook.js');
         const { createWorkbookEngine } = await import('/workbook-engine.js');
         const sheets = readWorkbook(Uint8Array.from(bytes));
-        const sheet = sheets.find((item) => cells.every((key) => Object.hasOwn(item.cells, key))).name;
+        const model = sheets.find((item) => cells.every((key) => Object.hasOwn(item.cells, key)));
+        if (!model) throw Error('Reference workbook no longer matches the fixture input addresses.');
+        const sheet = model.name;
         let checked = 0;
         for (const { inputs, values, edits, name } of cases) {
           const edited = edits ? sheets.map((item) => item.name !== sheet ? item : {

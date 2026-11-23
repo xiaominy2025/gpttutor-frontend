@@ -1,0 +1,32 @@
+import { keyOf } from './mapped-analysis.js';
+
+export function relatedReview(before, after) {
+  const ids = [];
+  const check = (table, prior, next, rowOffset, input) => next.forEach((item, i) => {
+    if (!prior[i]) return;
+    const row = i + rowOffset;
+    if (keyOf(input(prior[i])) !== keyOf(input(item))) ids.push(table + ':' + row + ':0');
+    if (keyOf(prior[i].label) !== keyOf(item.label)) ids.push(table + ':' + row + ':1');
+  });
+  check('scenarios', before.variables, after.variables, 1, (item) => item.input);
+  check('decisions', before.inputs, after.inputs, 0, (item) => item.input);
+  check('outputs', [before.objective, ...before.secondary], [after.objective, ...after.secondary], 0, (item) => item.cells[0]);
+  return ids;
+}
+
+export function promoteObjective(mapping, index) {
+  const objective = mapping.secondary[index];
+  if (!objective) return mapping;
+  return { ...mapping, objective, secondary: mapping.secondary.map((item, i) => i === index ? mapping.objective : item) };
+}
+
+export function carryReview(ids, before, after) {
+  const rows = (mapping, table) => table === 'scenarios' ? mapping.variables
+    : table === 'decisions' ? mapping.inputs : [mapping.objective, ...mapping.secondary];
+  return ids.flatMap((id) => {
+    const [table, row, col] = id.split(':');
+    const offset = Number(table === 'scenarios');
+    const index = rows(after, table).indexOf(rows(before, table)[Number(row) - offset]);
+    return index < 0 ? [] : [table + ':' + (index + offset) + ':' + col];
+  });
+}
