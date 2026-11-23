@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { columnName } from './workbook.js';
 import { addressOf, createAnalysis, keyOf } from './mapped-analysis.js';
@@ -9,7 +9,9 @@ import Configuration from './Configuration.jsx';
 import { carryReview } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
 import { planRelatedMappings } from './variable-pairing.js';
+import { replaceInputs, trackPrimary, validateUniqueInputs } from './mapping-transaction.js';
 import { inRectangle, useGridDrag } from './grid-selection.js';
+import { formatExcelValue } from './excel-display.js';
 
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
   : value === null ? '#DIV/0!' : value ?? '';
@@ -47,6 +49,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const [exitCorrection, setExitCorrection] = useState(false);
   const [split, setSplit] = useState(50);
   const [correctionSplit, setCorrectionSplit] = useState(25);
+  const [columnWidths, setColumnWidths] = useState({});
+  const columnDrag = useRef(null);
   const [stale, setStale] = useState(false);
   const [edit, setEdit] = useState(null);
   const [error, setError] = useState('');
@@ -127,13 +131,16 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     setTargets(cells.map((item, i) => ({ ...item, row: i + 1, heading })));
     setTab('Economic Model');
   }
-  function changeMapping(mapping, nextReview = carryReview(review, project.mapping, mapping)) {
+  function changeMapping(mapping, nextReview = carryReview(review, project.mapping, mapping), remapped = false) {
     setHistory((prior) => [...prior.slice(-29), { ...project, review }]);
-    setMapping(mapping, false, nextReview);
+    const next = remapped ? trackPrimary(project.mapping, mapping, project.confirmed)
+      : { ...mapping, primaryChosen: mapping.primaryChosen ?? project.confirmed };
+    setMapping(next, false, nextReview);
     clearSelection();
   }
   function patchAssignments(assignments) {
-    return assignments.reduce((mapping, { target, ref }) => {
+    const replacements = [];
+    const next = assignments.reduce((mapping, { target, ref }) => {
       if (!ref) {
         if (target.required) throw Error('This mapping needs an Excel cell.');
       } else {
@@ -143,23 +150,39 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         if (!valid) throw Error(target.title + ': select ' + (target.type === 'label' ? 'an Excel text cell.'
           : ['decision', 'variable'].includes(target.type) ? 'a controllable numerical input cell.' : 'a numerical Excel cell.'));
       }
-      return target.patch(mapping, ref);
+      if (!target.inputTarget) return target.patch(mapping, ref);
+      replacements.push({ ...target.inputTarget, ref });
+      return mapping;
     }, project.mapping);
+    const result = replacements.length ? replaceInputs(next, replacements) : next;
+    validateUniqueInputs(result);
+    return result;
   }
-  function applyPreview(plan, accept) {
+  function applyExplicit(plan) {
+    const cleared = new Set(plan.cleared);
+    changeMapping(plan.mapping, [...new Set([...review, ...plan.review])].filter((id) => !cleared.has(id)), true);
+    if (plan.suggestions.length) setPreview({ stage: 'suggestions', suggestions: plan.suggestions,
+      accepted: plan.suggestions.map(({ id }) => id) });
+  }
+  function applyPreview() {
+    if (preview.stage === 'explicit') { applyExplicit(preview); return; }
     try {
-      const approved = accept ? plan.suggestions : [];
-      const mapping = approved.reduce((next, { patch, ref }) => patch(next, ref), plan.mapping);
-      const cleared = new Set([...plan.cleared, ...approved.map(({ id }) => id)]);
-      changeMapping(mapping, [...new Set([...review, ...plan.review])].filter((id) => !cleared.has(id)));
+      const approved = preview.suggestions.filter(({ id }) => preview.accepted.includes(id));
+      if (!approved.length) { clearSelection(); return; }
+      const replacements = approved.filter(({ inputTarget }) => inputTarget).map(({ inputTarget, ref }) => ({ ...inputTarget, ref }));
+      const labelsAndOutputs = approved.filter(({ inputTarget }) => !inputTarget);
+      let mapping = labelsAndOutputs.reduce((next, { patch, ref }) => patch(next, ref), project.mapping);
+      if (replacements.length) mapping = replaceInputs(mapping, replacements);
+      validateUniqueInputs(mapping);
+      changeMapping(mapping, review.filter((id) => !preview.accepted.includes(id)), true);
     } catch (failure) { setError(failure.message); }
   }
   function propose(assignments, batch = false) {
     const mapping = patchAssignments(assignments);
     const related = planRelatedMappings(assignments, mapping, validation.sheets, resolve);
-    const plan = { ...related, assignments, mapping, batch };
-    if (batch || related.suggestions.length) setPreview(plan);
-    else applyPreview(plan, false);
+    const plan = { ...related, assignments, mapping, stage: 'explicit' };
+    if (batch) setPreview(plan);
+    else applyExplicit(plan);
   }
   function selectSource(refs, extended) {
     if (!editing || !targets.length || preview) return;
@@ -210,14 +233,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   useEffect(() => {
     const escape = (event) => {
-      if (event.key !== 'Escape' || (!targets.length && !selection.length)) return;
+      if (event.key !== 'Escape' || (!targets.length && !selection.length && !preview)) return;
       event.preventDefault();
       if (correcting && edit !== null) { setEdit(null); setError(''); return; }
       setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [targets.length, selection.length, correcting, edit]);
+  }, [targets.length, selection.length, correcting, edit, preview]);
   function applyEdit(event) {
     event.preventDefault();
     if (!correcting || !selected || edit === null) return;
@@ -259,8 +282,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   function confirm() {
     try {
       if (!validation.engine) throw Error(validation.workbookError);
+      if (!(project.mapping.primaryChosen ?? project.confirmed) || !project.mapping.objective.cells[0]) {
+        throw Error('Select a valid primary objective in Edit Mappings.');
+      }
+      if (review.length) throw Error('Resolve the highlighted mapping relationships before confirming.');
+      validateUniqueInputs(project.mapping);
       createAnalysis(validation.engine, validation.sheets, project.mapping);
-      setMapping(project.mapping, true);
+      setMapping({ ...project.mapping, primaryChosen: true }, true);
       setStale(false);
       setMode('read'); setEdit(null);
       setTab('Scenario Results');
@@ -290,6 +318,15 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }, [1, 1]);
   const rowCount = Math.min(250, Math.max(editedExtent[0] + 2, 30));
   const colCount = Math.min(40, Math.max(editedExtent[1] + 2, 12));
+  const clampWidth = (width) => Math.min(1200, Math.max(28, Math.round(width)));
+  const widths = Array.from({ length: colCount }, (_, i) => {
+    const column = i + 1;
+    const declared = sheet.widths?.find(({ first, last }) => first <= column && last >= column);
+    return columnWidths[sheetName]?.[i] ?? clampWidth((declared?.width ?? sheet.defaultWidth ?? 8.43) * 7 + 5);
+  });
+  function setColumnWidth(i, width) {
+    setColumnWidths((prior) => ({ ...prior, [sheetName]: { ...prior[sheetName], [i]: clampWidth(width) } }));
+  }
 
   const exportToolbar = document.getElementById('scenario-project-exports');
   const selectedPoints = sheetDrag.extension
@@ -313,7 +350,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     <div>
       <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} correcting={correcting} toggle={toggleEditing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
-        applyPreview={(accept) => applyPreview(preview, accept)} cancelPreview={clearSelection} review={review}
+        applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
+        toggleSuggestion={(id) => setPreview((prior) => ({ ...prior, accepted: prior.accepted.includes(id)
+          ? prior.accepted.filter((item) => item !== id) : [...prior.accepted, id] }))}
         clear={() => {
           try { propose([{ target: targets[0], ref: null }]); } catch (failure) { setError(failure.message); }
         }}
@@ -360,7 +399,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         {tab === 'Economic Model' && <>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
           <h2>Data &amp; Model</h2>
-          <select aria-label="Worksheet" value={sheetName} onChange={(event) => {
+          <select aria-label="Worksheet" title={sheetName} value={sheetName} onChange={(event) => {
             if (correcting && edit !== null) { setError('Apply the cell edit or press Escape to clear it.'); return; }
             setSheetName(event.target.value); setSelection([]); setEdit(null);
           }}>
@@ -374,8 +413,22 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           </form>
           <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}
             data-dragging={Boolean(sheetDrag.extension)} {...sheetDrag.handlers}>
-            <table className="sheet-grid"><thead><tr><th>Row</th>{Array.from({ length: colCount }, (_, i) =>
-              <th scope="col" key={i}>{columnName(i + 1)}</th>)}</tr></thead>
+            <table className="sheet-grid" style={{ width: widths.reduce((sum, width) => sum + width, 46), minWidth: 0 }}>
+              <colgroup><col style={{ width: 46 }}/>{widths.map((width, i) => <col key={i} style={{ width }}/>)}</colgroup>
+              <thead><tr><th>Row</th>{widths.map((width, i) => <th scope="col" key={i}>{columnName(i + 1)}
+                <span className="column-resize" role="separator" tabIndex={0} aria-orientation="vertical"
+                  aria-label={'Resize column ' + columnName(i + 1)} aria-valuemin={28} aria-valuemax={1200} aria-valuenow={width}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) return;
+                    event.preventDefault(); event.stopPropagation();
+                    columnDrag.current = { x: event.clientX, width }; event.currentTarget.setPointerCapture(event.pointerId);
+                  }} onPointerMove={(event) => {
+                    if (columnDrag.current && event.currentTarget.hasPointerCapture(event.pointerId))
+                      setColumnWidth(i, columnDrag.current.width + event.clientX - columnDrag.current.x);
+                  }} onLostPointerCapture={() => { columnDrag.current = null; }} onKeyDown={(event) => {
+                    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+                    event.preventDefault(); setColumnWidth(i, width + (event.key === 'ArrowLeft' ? -8 : 8));
+                  }}/></th>)}</tr></thead>
               <tbody>{Array.from({ length: rowCount }, (_, row) => <tr key={row}><th scope="row">{row + 1}</th>
                 {Array.from({ length: colCount }, (_, col) => {
                   const cell = columnName(col + 1) + (row + 1), ref = { sheet: sheetName, cell };
@@ -394,7 +447,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                       event.preventDefault();
                       choose(r, c, event);
                       event.currentTarget.closest('table').querySelector('[data-cell="' + columnName(c) + r + '"]')?.focus();
-                    }}>{value}</td>;
+                    }}>{resolve(ref) === null ? value : formatExcelValue(resolve(ref), sheet.cells[cell]?.format)}</td>;
                 })}</tr>)}</tbody>
             </table>
           </div>

@@ -17,7 +17,8 @@ export function relatedReview(before, after) {
 export function promoteObjective(mapping, index) {
   const objective = mapping.secondary[index];
   if (!objective) return mapping;
-  return { ...mapping, objective, secondary: mapping.secondary.map((item, i) => i === index ? mapping.objective : item) };
+  return { ...mapping, objective, primaryChosen: true, secondary: mapping.secondary.flatMap((item, i) =>
+    i !== index ? [item] : mapping.objective.removed ? [] : [mapping.objective]) };
 }
 
 export function carryReview(ids, before, after) {

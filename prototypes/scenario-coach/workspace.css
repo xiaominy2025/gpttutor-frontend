@@ -55,7 +55,12 @@ main { max-width: 1440px; }
 .mapped-workspace .sheet-scroll { max-height: clamp(300px, 65vh, 720px); }
 .configuration-instructions { background: #f4f8f5; border: 1px solid #d5e0e6; border-radius: 6px; padding: .5rem; }
 .configuration-instructions p { margin: 0 0 .4rem; }
-.mapping-preview { margin-top: .45rem; }
+.configuration-instructions:has(.mapping-preview) { position: relative; padding: 0; border: 0; }
+.mapping-preview {
+  position: absolute; z-index: 4; inset: .25rem 0 auto;
+  padding: .65rem; border: 1px solid #c7d9d6; border-radius: .4rem;
+  background: #f2f7f5; box-shadow: 0 .35rem .8rem #233e3322;
+}
 .configuration-panel .mapping-entry { position: relative; color: #263d37; text-align: left; white-space: nowrap; }
 .configuration-panel .mapping-entry[data-mapping-id], .mapped-workspace .sheet-grid td { cursor: cell; }
 .configuration-panel .mapping-entry[data-mapping-id]:hover:not([data-range]) { background: #f1f5f3; }
@@ -64,10 +69,13 @@ main { max-width: 1440px; }
 .configuration-panel .mapping-entry > .scenario-icon-action { position: absolute; right: .15rem; top: 50%; transform: translateY(-50%); }
 .configuration-panel .mapping-group > .scenario-icon-action { float: right; margin-left: .3rem; }
 .configuration-panel .scenario-icon-action[aria-label^="Add"] { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
-.configuration-panel .objective-role { min-height: 28px; padding: 0 .2rem; color: #34584a; background: transparent; border: 0; text-decoration: underline; }
 .mapped-workspace .sheet-grid td { height: 36px; padding: 2px 6px; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; text-align: right; font-size: .85rem; }
-.mapped-workspace .sheet-grid td:nth-child(2) { text-align: left; max-width: 205px; }
+  white-space: pre-wrap; overflow-wrap: anywhere; text-align: right; font-size: .85rem; }
+.mapped-workspace .sheet-grid td:nth-child(2) { text-align: left; }
+.mapped-workspace .sheet-grid td { max-width: none; }
+.column-resize { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
+.column-resize:hover, .column-resize:focus-visible { background: #c6d5d2; }
+.mapping-preview input[type="checkbox"], .compact-mapping input[type="radio"] { accent-color: #166f62; }
 .mapped-workspace .sheet-grid td:focus-visible, .configuration-panel .mapping-entry:focus-visible { outline-offset: -2px; }
 .configuration-panel .table-wrap { position: relative; max-width: 100%; }
 .configuration-panel .mapping-entry small { max-width: 8rem; white-space: normal; overflow-wrap: anywhere; }

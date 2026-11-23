@@ -61,6 +61,7 @@ export function planRelatedMappings(assignments, mapping, sheets, resolve) {
     if (candidates.length === 1 && keyOf(candidates[0]) === keyOf(current)) { cleared.add(id); continue; }
     review.add(id);
     if (candidates.length === 1) suggestions.push({ id, explicit: ref, ref: candidates[0], patch,
+      inputTarget: role === 'label' && group !== 'outputs' ? { group, index } : undefined,
       role: role !== 'label' ? 'Label' : group === 'outputs' ? 'Output' : 'Input' });
   }
   const counts = new Map();

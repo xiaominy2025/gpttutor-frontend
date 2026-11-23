@@ -43,6 +43,9 @@ async function check() {
       if (output) await page.getByRole('table', { name: 'Objectives and Outputs' })
         .screenshot({ path: resolve(output, label + '-objectives.png') });
       assert.ok(await page.getByRole('button', { name: 'Scenario Results', exact: true }).isDisabled());
+      await page.getByRole('button', { name: 'Edit Mappings' }).click();
+      await page.getByRole('radio', { name: 'Make Profit change primary' }).check();
+      await page.getByRole('button', { name: 'Edit Mappings' }).click();
       await page.getByRole('button', { name: 'Confirm Configuration' }).click();
       if (!await page.getByText('Configuration confirmed').count())
         assert.fail(await page.getByRole('alert').allTextContents());
@@ -78,6 +81,24 @@ async function check() {
         await page.mouse.down(); await page.mouse.move(box.x + 64, box.y + 45); await page.mouse.up();
         priorSplit = await divider.getAttribute('aria-valuenow');
         assert.ok(Number(priorSplit) > 50);
+        const column = page.getByRole('separator', { name: 'Resize column A' });
+        const initialWidth = Number(await column.getAttribute('aria-valuenow'));
+        await column.scrollIntoViewIfNeeded();
+        const handle = await column.boundingBox();
+        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(handle.x + handle.width / 2 + 45, handle.y + handle.height / 2, { steps: 5 });
+        await page.mouse.up();
+        assert.equal(Number(await column.getAttribute('aria-valuenow')), initialWidth + 45);
+        assert.equal(await divider.getAttribute('aria-valuenow'), priorSplit);
+        const worksheet = page.getByRole('region', { name: 'Worksheet cells' });
+        const scroll = await worksheet.evaluate((element) => {
+          element.scrollLeft = 100;
+          element.scrollTop = 40;
+          return [element.scrollLeft, element.scrollTop];
+        });
+        assert.ok(scroll[0] > 0 && scroll[1] > 0);
+        if (output) await page.screenshot({ path: resolve(output, label + '-column-resize.png') });
       }
       await page.getByRole('button', { name: 'Correct Model' }).click();
       assert.ok(await page.getByRole('button', { name: 'Edit Mappings' }).isDisabled());
@@ -154,18 +175,26 @@ async function check() {
       assert.equal(await decisions.getByRole('button', { name: /Remove decision variable/ }).count(), 1);
       if (output) await configuration.screenshot({ path: resolve(output, label + '-configuration-edit.png') });
       const objective = page.getByRole('table', { name: 'Objectives and Outputs' }).locator('tbody tr').first();
+      await page.getByRole('button', { name: 'Remove output Profit change' }).click();
+      assert.equal(await page.getByRole('radio', { checked: true }).count(), 0);
+      await page.getByRole('button', { name: 'Confirm Configuration' }).click();
+      await page.getByRole('alert').filter({ hasText: 'Select a valid primary objective' }).waitFor();
+      if (output) await configuration.screenshot({ path: resolve(output, label + '-primary-objective.png') });
+      await page.getByRole('button', { name: 'Undo mapping change' }).click();
       assert.equal(await page.getByRole('combobox', { name: 'Primary objective direction' }).count(), 0);
-      await page.getByRole('button', { name: 'Make Annual revenue primary' }).click();
+      await page.getByRole('radio', { name: 'Make Annual revenue primary' }).click();
       await objective.getByRole('cell', { name: /^Map output cell: C19/ }).waitFor();
+      assert.equal(await page.getByRole('radio', { checked: true }).count(), 1);
+      if (output) await configuration.screenshot({ path: resolve(output, label + '-primary-selected.png') });
       await page.getByRole('button', { name: 'Undo mapping change' }).click();
       await objective.getByRole('cell', { name: /^Map output cell: C47/ }).click();
       assert.equal(await objective.locator('td[data-range]').count(), 1);
       if (output) await configuration.screenshot({ path: resolve(output, label + '-single-selection.png') });
       if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Capital planning economic model');
       await page.getByRole('cell', { name: /^C38 / }).click();
-      await page.getByText('Suggested related mapping').waitFor();
+      await page.getByText('Suggested related mappings', { exact: true }).waitFor();
       if (output) await configuration.screenshot({ path: resolve(output, label + '-related-confirmation.png') });
-      await page.getByRole('button', { name: 'Decline related mapping' }).click();
+      await page.getByRole('button', { name: 'Decline all suggestions' }).click();
       await objective.getByRole('cell', { name: /^Map output cell: C38/ }).waitFor();
       await objective.locator('th[data-review]').waitFor();
       if (output) await configuration.screenshot({ path: resolve(output, label + '-related-review.png') });
@@ -180,7 +209,8 @@ async function check() {
         await page.getByRole('cell', { name: /^C39 / }).click({ modifiers: ['Shift'] });
         await page.getByText('Review batch assignments').waitFor();
         if (output) await configuration.screenshot({ path: resolve(output, label + '-batch-related-confirmation.png') });
-        await page.getByRole('button', { name: 'Apply batch without suggestions' }).click();
+        await page.getByRole('button', { name: 'Apply batch', exact: true }).click();
+        await page.getByRole('button', { name: 'Decline all suggestions' }).click();
         assert.equal(await outputCells.locator('th[data-review]').count(), 2);
         await page.getByRole('button', { name: 'Undo mapping change' }).click();
         assert.equal(await outputCells.locator('th[data-review]').count(), 0);
@@ -189,12 +219,52 @@ async function check() {
         await page.getByRole('cell', { name: /^C38 / }).click();
         await page.getByRole('cell', { name: /^C39 / }).click({ modifiers: ['Shift'] });
         await page.getByRole('button', { name: 'Apply batch', exact: true }).click();
-        assert.equal(await outputCells.locator('th[data-review]').count(), 0);
+        await page.getByRole('checkbox').last().uncheck();
+        if (output) await configuration.screenshot({ path: resolve(output, label + '-partial-suggestions.png') });
+        await page.getByRole('button', { name: 'Accept selected suggestions' }).click();
+        assert.equal(await outputCells.locator('th[data-review]').count(), 1);
         await outputCells.getByRole('rowheader', { name: /^Output label 1: Total cost/ }).waitFor();
         await page.getByRole('button', { name: 'Undo mapping change' }).click();
+        await objective.getByRole('cell', { name: /^Map output cell: C38/ }).waitFor();
+        assert.equal(await outputCells.locator('th[data-review]').count(), 2);
+        await page.getByRole('button', { name: 'Undo mapping change' }).click();
+        await outputCells.getByRole('cell', { name: /^Map output cell: C47/ }).waitFor();
       }
 
       const scenarios = page.getByRole('table', { name: 'Uncertain Variables and Scenarios' });
+      const secondCells = process.env.SCENARIO_SECOND_INPUTS?.split(',') ?? ['I9', 'I10', 'I11', 'I12'];
+      const inputAddress = label === 'original' ? 'B8' : secondCells[0];
+      const [firstInput, secondInput, thirdInput] = label === 'original' ? ['B8', 'B9', 'B10'] : secondCells;
+      const slot = (address) => scenarios.getByRole('cell', { name: new RegExp('^Variable input for .*: ' + address + ' ·') });
+      const sourceCell = (address) => page.locator('.sheet-grid').getByRole('cell', { name: new RegExp('^' + address + ' ') });
+      const declineSuggestions = async () => {
+        const decline = page.getByRole('button', { name: 'Decline all suggestions' });
+        if (await decline.count()) await decline.click();
+      };
+      await slot(thirdInput).click();
+      await sourceCell('B16').click();
+      await declineSuggestions();
+      await slot('B16').waitFor();
+      await slot(firstInput).click();
+      await slot(secondInput).click({ modifiers: ['Shift'] });
+      await sourceCell(secondInput).click();
+      await sourceCell(thirdInput).click({ modifiers: ['Shift'] });
+      await page.getByText('Review batch assignments').waitFor();
+      await page.keyboard.press('Escape');
+      await slot(firstInput).waitFor();
+      await slot(firstInput).click();
+      await slot(secondInput).click({ modifiers: ['Shift'] });
+      await sourceCell(secondInput).click();
+      await sourceCell(thirdInput).click({ modifiers: ['Shift'] });
+      await page.getByRole('button', { name: 'Apply batch', exact: true }).click();
+      await declineSuggestions();
+      await slot(thirdInput).waitFor();
+      assert.equal(await slot(firstInput).count(), 0);
+      if (output) await configuration.screenshot({ path: resolve(output, label + '-successful-input-shift.png') });
+      await page.getByRole('button', { name: 'Undo mapping change' }).click();
+      await slot(firstInput).waitFor();
+      await page.getByRole('button', { name: 'Undo mapping change' }).click();
+      await slot(thirdInput).waitFor();
       await scenarios.getByRole('rowheader', { name: /^Label for Sales demand growth:/ }).click();
       await page.getByText(/Select an Excel text cell/).waitFor();
       await page.keyboard.press('Escape');
@@ -202,11 +272,11 @@ async function check() {
       await scenarios.getByRole('rowheader', { name: /^Label for Sales demand growth:/ }).click();
       await page.getByRole('button', { name: 'Clear mapping' }).click();
       assert.equal(await scenarios.locator('td[data-review]').count(), 1);
-      const secondCells = process.env.SCENARIO_SECOND_INPUTS?.split(',') ?? ['I9', 'I10', 'I11', 'I12'];
-      const inputAddress = label === 'original' ? 'B8' : secondCells[0];
+
+
       await scenarios.getByRole('cell', { name: new RegExp('^Variable input for ' + inputAddress + ':') }).click();
       await page.locator('.sheet-grid').getByRole('cell', { name: new RegExp('^' + inputAddress + ' ') }).click();
-      await page.getByRole('button', { name: 'Accept related mapping' }).click();
+      await page.getByRole('button', { name: 'Accept selected suggestions' }).click();
       await scenarios.getByRole('rowheader', { name: /^Label for Sales demand growth:/ }).waitFor();
       if (width === 1440) {
         await drag(page, scenarios.getByRole('cell', { name: /^Sales demand growth for Likely case:/ }),

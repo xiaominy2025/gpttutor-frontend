@@ -53,7 +53,9 @@ export function readWorkbook(bytes) {
       const value = type === 's' ? strings[Number(raw)] : type === 'inlineStr' ? texts(item)
         : raw === undefined ? '' : type && type !== 'n' ? raw : Number(raw);
       const formatId = cellStyles[Number(item.getAttribute('s') ?? 0)];
-      const format = formats[formatId] ?? ({ 9: '0%', 10: '0.00%', 5: '$', 6: '$', 7: '$', 8: '$' })[formatId] ?? '';
+      const format = formats[formatId] ?? ({ 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00',
+        5: '$#,##0', 6: '$#,##0', 7: '$#,##0.00', 8: '$#,##0.00', 9: '0%', 10: '0.00%',
+        37: '#,##0', 38: '#,##0', 39: '#,##0.00', 40: '#,##0.00' })[formatId] ?? '';
       const formula = nodes(item, 'f')[0];
       return [item.getAttribute('r'), { value, format, formula: formula?.textContent,
         formulaType: formula?.getAttribute('t'), error: type === 'e' }];
@@ -69,7 +71,13 @@ export function readWorkbook(bytes) {
         return input.hasAttribute('r') && value?.trim() && Number.isFinite(Number(value));
       }).map((input) => [input.getAttribute('r').replaceAll('$', ''), Number(input.getAttribute('val'))])),
     }));
-    return { name: sheet.getAttribute('name'), cells, rowCount, colCount, scenarios, incompatible: [...incompatible],
+    const widths = nodes(xml, 'col').flatMap((column) => {
+      const first = Number(column.getAttribute('min')), last = Number(column.getAttribute('max'));
+      const width = Number(column.getAttribute('width'));
+      return first > 0 && last >= first && width > 0 ? [{ first, last, width }] : [];
+    });
+    const defaultWidth = Number(nodes(xml, 'sheetFormatPr')[0]?.getAttribute('defaultColWidth')) || 8.43;
+    return { name: sheet.getAttribute('name'), cells, rowCount, colCount, widths, defaultWidth, scenarios, incompatible: [...incompatible],
       names: names.filter((item) => item.scope === null || item.scope === index) };
   });
 }
