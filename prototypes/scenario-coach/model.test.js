@@ -4,12 +4,13 @@ import test from 'node:test';
 import { analyze, calculate, equivalent, initialSettings, validateWorkbook } from './model.js';
 import { encodeWorkbook, openProject, serializeProject } from './project.js';
 import { advisorContext, mockNarrative } from './advisor.js';
+import { explore } from './exploration.js';
 
 const references = JSON.parse((await readFile(new URL('./excel-reference.json', import.meta.url), 'utf8')).replace(/^\uFEFF/, ''));
-for (const { name, inputs, values } of references) {
+for (const { name, inputs, values, edits } of references) {
   test(`Excel full rebuild: ${name}`, () => {
     const [B8, B9, B10, B11, C43, D43] = inputs;
-    const actual = calculate({ B8, B9, B10, B11 }, { C43, D43 });
+    const actual = calculate({ B8, B9, B10, B11 }, { C43, D43 }, edits);
     assert.equal(Object.keys(values).length, 45);
     for (const [cell, expected] of Object.entries(values)) {
       if (typeof expected === 'number') assert.ok(equivalent(actual[cell], expected), `${cell}: ${actual[cell]} vs ${expected}`);
@@ -55,10 +56,39 @@ test('verified project round trip preserves exact workbook bytes and settings', 
   const bytes = await readFile(process.env.SCENARIO_REFERENCE_WORKBOOK);
   await validateWorkbook(bytes);
   const file = { name: 'model.xlsx', data: encodeWorkbook(bytes) };
-  const settings = { ...initialSettings, alternatives: { C43: 6, D43: 2 } };
+  const settings = { ...initialSettings, alternatives: { C43: 6, D43: 2 },
+    modelEdits: { C35: '=B35*(1+B11)+10000', B18: 260 } };
   const restored = await openProject(serializeProject(file, settings));
   assert.deepEqual(restored.settings, settings);
   assert.deepEqual(Buffer.from(restored.file.data, 'base64'), bytes);
+});
+
+test('exploration uses scenario bounds, verifies crossover and separates individual and gap effects', () => {
+  const curves = explore(initialSettings);
+  const demand = curves.find(({ cell }) => cell === 'B8');
+  assert.deepEqual([demand.low, demand.high], [.02, .08]);
+  assert.equal(demand.crossovers.length, 1);
+  assert.ok(equivalent(demand.crossovers[0], .04));
+  assert.equal(demand.impact[1], 0);
+  assert.ok(demand.impact[0] > 0 && demand.gapImpact > 0);
+  const fixed = curves.find(({ cell }) => cell === 'B11');
+  assert.ok(fixed.impact[1] > fixed.gapImpact);
+  assert.deepEqual(explore({ ...initialSettings, scenarios: [initialSettings.scenarios[0]] })
+    .map((curve) => curve.points.length), [1, 1, 1, 1]);
+});
+
+test('formula changes recalculate dependents with validation and suppress unsupported crossover claims', () => {
+  const next = { ...initialSettings, modelEdits: { C35: '=SUM(B35, 10000) * (1 + B11)' } };
+  const updated = analyze(next);
+  assert.ok(equivalent(updated.rows[0].cells.D35, updated.rows[0].cells.C35 * 1.02));
+  assert.ok(explore(next).every((curve) => !curve.crossovers.length));
+  for (const [formula, message] of [
+    ['=C35+1', /Circular formula/],
+    ['=A1', /Unsupported reference/],
+    ['=INDIRECT("B35")', /Unsupported formula/],
+    ['=B35 / 0', /Invalid calculation/],
+    ['=1 2', /Unexpected/],
+  ]) assert.throws(() => analyze({ ...next, modelEdits: { C35: formula } }), message);
 });
 
 test('mock narrative and bounded data shape omit workbook and formula cells', () => {

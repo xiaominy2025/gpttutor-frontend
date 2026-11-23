@@ -28,10 +28,18 @@ try {
             @{ name='Repeat likely'; inputs=@(.06,.02,.02,.02,4,0) }
             @{ name='Crossover below'; inputs=@((0.04-.001),.02,.02,.02,4,0) }
             @{ name='Crossover above'; inputs=@((0.04+.001),.02,.02,.02,4,0) }
+            @{ name='Edited overhead and price'; inputs=@(.06,.02,.02,.02,4,0); edits=@{C35='=B35*(1+B11)+10000'; B18=260} }
+            @{ name='Edited overhead with reversed decisions'; inputs=@(.075,.11,-.03,.035,1,7); edits=@{C35='=B35*(1+B11)+10000'; B18=260} }
         )
         $result = foreach ($case in $cases) {
             for ($i = 0; $i -lt $cells.Count; $i++) {
                 $sheet.Range($cells[$i]).Value2 = [double]$case.inputs[$i]
+            }
+            if ($case.edits) {
+                foreach ($key in $case.edits.Keys) {
+                    if ($case.edits[$key] -is [string]) { $sheet.Range($key).Formula = $case.edits[$key] }
+                    else { $sheet.Range($key).Value2 = [double]$case.edits[$key] }
+                }
             }
             $excel.CalculateFullRebuild()
             $values = [ordered]@{}
@@ -43,7 +51,7 @@ try {
                 if ($values.C48 -ne -2146826281) { throw 'Expected Excel #DIV/0!' }
                 $values.C48 = $null
             }
-            [ordered]@{ name=$case.name; inputs=$case.inputs; values=$values }
+            [ordered]@{ name=$case.name; inputs=$case.inputs; values=$values; edits=$case.edits }
         }
         $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $Output -Encoding utf8
     } finally { $book.Close($false) }

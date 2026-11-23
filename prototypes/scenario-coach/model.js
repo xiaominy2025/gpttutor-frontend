@@ -1,3 +1,5 @@
+import { prepareEdits } from './edits.js';
+
 export const workbookHash = '2998115abd77888ab5fc2d3248d81b60f2ee6c428bfcac29338546ec92f0892b';
 export const workbookSizeLimit = 2_000_000;
 export const variables = {
@@ -79,10 +81,15 @@ export function validateSettings(s) {
   if (!Number.isFinite(low) || !Number.isFinite(high) || low < -1 || high > 10 || low >= high) {
     throw Error('Set a demand range from −100% to 1,000%, with the lower bound below the upper bound.');
   }
+  if (s.modelEdits !== undefined) {
+    const evaluate = prepareEdits(s.modelEdits);
+    for (const scenario of s.scenarios) evaluate(scenario, s.alternatives);
+  }
 }
 
 // Cell addresses mirror the verified workbook. Each call starts from its original constants.
-export function calculate({ B8, B9, B10, B11 }, { C43, D43 }) {
+export function calculate({ B8, B9, B10, B11 }, { C43, D43 }, edits) {
+  if (edits && Object.keys(edits).length) return prepareEdits(edits)({ B8, B9, B10, B11 }, { C43, D43 });
   const cells = {
     B16: 700000, B18: 250, B22: 70, B23: 10000, B29: 150, B33: 720000, B35: 4000000,
     B8, B9, B10, B11, C43, D43,
@@ -123,11 +130,11 @@ export function equivalent(left, right) {
 export function analyze(s) {
   validateSettings(s);
   const assessment = (value, inputs) => {
-    const cells = calculate(inputs, s.alternatives);
+    const cells = calculate(inputs, s.alternatives, s.modelEdits);
     return [cells['C' + value], cells['D' + value]];
   };
   const rows = s.scenarios.map((scenario) => {
-    const cells = calculate(scenario, s.alternatives);
+    const cells = calculate(scenario, s.alternatives, s.modelEdits);
     const values = [cells['C' + s.objective], cells['D' + s.objective]];
     const [c, d] = values;
     return { name: scenario.name, values, cells,
@@ -144,6 +151,10 @@ export function analyze(s) {
     return { cell, label, from, to, start, end,
       impact: Math.max(...start.map((value, index) => Math.abs(end[index] - value))) };
   }).sort((a, b) => b.impact - a.impact);
+
+  if (s.modelEdits && Object.keys(s.modelEdits).length) {
+    return { rows, sensitivity, capacityBoundaries: [], crossovers: [], tieIntervals: [] };
+  }
 
   // With only B8 changing, each objective is piecewise affine. MIN changes slope at these demand caps.
   const cuts = ['C43', 'D43'].map((key) => s.alternatives[key] / 70);

@@ -1,22 +1,25 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import EngentHeader from './EngentHeader.jsx';
 import logo from './engent-logo.png';
-import { analyze, initialSettings, outputs, validateWorkbook, variables, workbookSizeLimit } from './model.js';
+import { analyze, calculate, initialSettings, outputs, validateWorkbook, variables, workbookSizeLimit } from './model.js';
 import { encodeWorkbook, openProject, serializeProject } from './project.js';
+import { constants, editableFormula } from './edits.js';
+import { explore, scenarioRange } from './exploration.js';
+import { readWorkbook, columnName } from './workbook.js';
 import { mockNarrative } from './advisor.js';
 import './style.css';
+import './workspace.css';
 
-const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-const percent = (value) => number.format(value * 100) + '%';
-const format = (value) => number.format(value);
-const label = (slot, settings) => `Column ${slot} · +${settings.alternatives[slot + '43']} machines`;
-const valueOf = (event, factor = 1) => event.target.value === '' ? '' : Number(event.target.value) / factor;
-
-function NumberField({ name, value, change, factor = 1, step = 'any' }) {
-  return <label>{name}<input type="number" step={step} value={value === '' ? '' : Number((value * factor).toPrecision(12))}
-    onChange={(event) => change(valueOf(event, factor))}/></label>;
-}
+const economicSheet = 'Capital planning economic model';
+const keys = Object.keys(variables);
+const slots = ['C', 'D'];
+const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
+const fmt = (value) => typeof value === 'number' ? number.format(value) : value ?? '#DIV/0!';
+const percent = (value) => fmt(value * 100) + '%';
+const decisionLabel = (slot, settings) => `${slot} · +${settings.alternatives[slot + '43']} machines`;
+const inputNumber = (event) => event.target.value === '' ? '' : Number(event.target.value);
+const scenarioInputs = (scenario) => Object.fromEntries(keys.map((key) => [key, scenario[key]]));
 
 function ProjectAction({ kind, name, disabled, onClick }) {
   return <button className="project-action" type="button" aria-label={name} disabled={disabled} onClick={onClick}>
@@ -27,12 +30,20 @@ function ProjectAction({ kind, name, disabled, onClick }) {
 
 function App() {
   const [file, setFile] = useState(null);
+  const [sheets, setSheets] = useState([]);
   const [settings, setSettings] = useState(() => structuredClone(initialSettings));
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
+  const [view, setView] = useState('model');
+  const [sheetName, setSheetName] = useState(economicSheet);
+  const [selected, setSelected] = useState('B8');
+  const [live, setLive] = useState(() => scenarioInputs(initialSettings.scenarios[0]));
+  const [liveDecisions, setLiveDecisions] = useState(initialSettings.alternatives);
+  const [shown, setShown] = useState(slots);
+  const [sensitivity, setSensitivity] = useState('');
+  const [comparison, setComparison] = useState('');
   const [advisor, setAdvisor] = useState(false);
   const projectPicker = useRef(null);
   const canReplace = () => !dirty || window.confirm('Discard unsaved project changes?');
@@ -43,38 +54,62 @@ function App() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  function resetResults() { setResult(null); setAdvisor(false); }
+  const analysis = useMemo(() => {
+    if (!file) return {};
+    try {
+      const result = analyze(settings);
+      const curves = explore(settings);
+      return { result, curves };
+    } catch (failure) { return { error: failure.message }; }
+  }, [file, settings]);
+  const liveResult = useMemo(() => {
+    if (!file || analysis.error) return {};
+    try { return { cells: calculate(live, liveDecisions, settings.modelEdits) }; }
+    catch (failure) { return { error: failure.message }; }
+  }, [file, analysis.error, live, liveDecisions, settings.modelEdits]);
+
   function edit(next) {
     setSettings(next);
-    resetResults();
+    setAdvisor(false);
     setDirty(true);
     setError('');
     setStatus('Unsaved changes');
   }
-  function replace(nextFile, nextSettings, unsaved, message) {
+  function replace(nextFile, nextSheets, next, unsaved, message) {
     setFile(nextFile);
-    setSettings(nextSettings);
-    resetResults();
+    setSheets(nextSheets);
+    setSettings(next);
+    setLive(scenarioInputs(next.scenarios[next.reference]));
+    setLiveDecisions(next.alternatives);
+    setShown(slots);
+    setSensitivity('');
+    setComparison('');
+    setView('model');
+    setSheetName(economicSheet);
+    setSelected('B8');
+    setAdvisor(false);
     setDirty(unsaved);
     setStatus(message);
     setError('');
   }
   async function load(event, project) {
-    const selected = event.target.files[0];
+    const chosen = event.target.files[0];
     event.target.value = '';
-    if (!selected || !canReplace()) return;
+    if (!chosen || !canReplace()) return;
     setBusy(true);
     setError('');
     try {
       if (project) {
-        if (selected.size > 3_000_000) throw Error('Project exceeds the 3 MB local limit.');
-        const saved = await openProject(await selected.text());
-        replace(saved.file, saved.settings, false, 'Project opened');
+        if (chosen.size > 3_000_000) throw Error('Project exceeds the 3 MB local limit.');
+        const saved = await openProject(await chosen.text());
+        const bytes = Uint8Array.from(atob(saved.file.data), (char) => char.charCodeAt(0));
+        replace(saved.file, readWorkbook(bytes), saved.settings, false, 'Project opened');
       } else {
-        if (selected.size > workbookSizeLimit) throw Error('Workbook exceeds the 2 MB local limit.');
-        const bytes = new Uint8Array(await selected.arrayBuffer());
+        if (chosen.size > workbookSizeLimit) throw Error('Workbook exceeds the 2 MB local limit.');
+        const bytes = new Uint8Array(await chosen.arrayBuffer());
         await validateWorkbook(bytes);
-        replace({ name: selected.name, data: encodeWorkbook(bytes) }, structuredClone(initialSettings), true, 'Verified workbook loaded');
+        replace({ name: chosen.name, data: encodeWorkbook(bytes) }, readWorkbook(bytes),
+          structuredClone(initialSettings), true, 'Verified workbook loaded');
       }
     } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
@@ -92,157 +127,384 @@ function App() {
       setError('');
     } catch (failure) { setError(failure.message); }
   }
-  function run(event) {
-    event.preventDefault();
+  function modelEdit(value) {
+    const modelEdits = { ...settings.modelEdits };
+    if (value === undefined) delete modelEdits[selected];
+    else modelEdits[selected] = value;
+    const next = { ...settings, modelEdits };
     try {
-      setResult(analyze(settings));
-      setAdvisor(false);
-      setStatus('Scenario calculations complete');
-      setError('');
+      analyze(next);
+      explore(next);
+      calculate(initialSettings.scenarios[0], initialSettings.alternatives, modelEdits);
+      edit(next);
     } catch (failure) { setError(failure.message); }
+  }
+  function locate(cell) {
+    setView('model');
+    setSheetName(economicSheet);
+    setSelected(cell);
   }
   function editScenario(index, key, value) {
     edit({ ...settings, scenarios: settings.scenarios.map((row, i) => i === index ? { ...row, [key]: value } : row) });
+  }
+  function addScenario() {
+    let suffix = settings.scenarios.length + 1;
+    while (settings.scenarios.some((row) => row.name.trim().toLowerCase() === 'scenario ' + suffix)) suffix++;
+    edit({ ...settings, scenarios: [...settings.scenarios, { ...settings.scenarios[settings.reference], name: 'Scenario ' + suffix }] });
   }
   function removeScenario(index) {
     edit({ ...settings, scenarios: settings.scenarios.filter((_, i) => i !== index),
       reference: settings.reference === index ? 0 : settings.reference - Number(settings.reference > index) });
   }
-  function addScenario() {
-    let suffix = settings.scenarios.length + 1;
-    while (settings.scenarios.some((row) => row.name.trim().toLowerCase() === `scenario ${suffix}`)) suffix++;
-    edit({ ...settings, scenarios: [...settings.scenarios, { ...settings.scenarios[settings.reference], name: `Scenario ${suffix}` }] });
-  }
+  const { result, curves } = analysis;
+  const chosenSheet = sheets.find((sheet) => sheet.name === sheetName);
+  const objective = (row) => edit({ ...settings, objective: row, secondary: settings.secondary.filter((cell) => cell !== row) });
   return <>
     <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Decision Tools</a>}>
       <p>Account services are unavailable in the local preview.</p>
     </EngentHeader>
     <main>
-      <h1>Scenario Analysis Coach</h1>
-      <div className="toolbar" role="group" aria-label="Project controls">
-        <ProjectAction kind="new" name="New Project" disabled={busy}
-          onClick={() => canReplace() && replace(null, structuredClone(initialSettings), false, 'New project')}/>
-        <ProjectAction kind="open" name="Open Project" disabled={busy} onClick={() => projectPicker.current.click()}/>
-        <ProjectAction kind="save" name="Save Project" disabled={busy || !file} onClick={save}/>
-        <input hidden ref={projectPicker} type="file" accept=".json" onChange={(event) => load(event, true)}/>
-        <span role="status">{busy ? 'Reading local file…' : status}</span>
+      <div className="workbench-top">
+        <h1>Scenario Analysis Coach</h1>
+        <div className="toolbar" role="group" aria-label="Project controls">
+          <ProjectAction kind="new" name="New Project" disabled={busy} onClick={() =>
+            canReplace() && replace(null, [], structuredClone(initialSettings), false, 'New project')}/>
+          <ProjectAction kind="open" name="Open Project" disabled={busy} onClick={() => projectPicker.current.click()}/>
+          <ProjectAction kind="save" name="Save Project" disabled={busy || !file} onClick={save}/>
+          <input hidden ref={projectPicker} type="file" accept=".json" onChange={(event) => load(event, true)}/>
+        </div>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <section>
-        <h2>Upload Economic Model</h2>
-        <label>Verified capital planning workbook<input disabled={busy} type="file" accept=".xlsx" onChange={(event) => load(event, false)}/></label>
-        <p>{file ? file.name : 'This preview supports the verified Capital planning economic model workbook.'}</p>
-      </section>
-      <fieldset disabled={!file || busy} className="configuration">
-        <section>
-          <h2>Define Variables, Decisions &amp; Objective</h2>
-          <p>Mappings apply to the Capital planning economic model sheet. The two columns keep their original formula dependencies.</p>
-          <div className="grid">
-            {['C43', 'D43'].map((cell) => <NumberField key={cell} name={`${cell} · Additional machines`} step="1"
-              value={settings.alternatives[cell]} change={(value) => edit({ ...settings, alternatives: { ...settings.alternatives, [cell]: value } })}/>)}
-            <label>Primary objective (row)<select value={settings.objective} onChange={(event) =>
-              edit({ ...settings, objective: event.target.value, secondary: settings.secondary.filter((key) => key !== event.target.value) })}>
-              {Object.entries(outputs).map(([key, name]) => <option key={key} value={key}>{name} · {key}</option>)}
-            </select></label>
+      <div className="file-line">
+        <label>Upload Economic Model<input aria-label="Verified capital planning workbook" disabled={busy}
+          type="file" accept=".xlsx" onChange={(event) => load(event, false)}/></label>
+        <div><span>{file?.name ?? 'Choose the verified capital planning workbook.'}</span>
+          <p role="status">{busy ? 'Reading local file…' : status}</p></div>
+      </div>
+      {(error || analysis.error) && <p className="error" role="alert">{error || analysis.error}</p>}
+      {file && <div className="workbench" aria-busy={busy}>
+        <section className="control-panel">
+          <h2>What-If Analysis</h2>
+          <details open><summary>Uncertain Variables</summary>
+            <label>Load exploration starting point<select value="" disabled={Boolean(analysis.error)} onChange={(event) => {
+              if (event.target.value !== '') setLive(scenarioInputs(settings.scenarios[Number(event.target.value)]));
+            }}><option value="">Choose a scenario</option>{settings.scenarios.map((row, i) =>
+              <option key={i} value={i}>{row.name}</option>)}</select></label>
+            {keys.map((key) => <Uncertainty key={key} cell={key} settings={settings} value={live[key]}
+              onChange={(value) => setLive({ ...live, [key]: value })} locate={() => locate(key)}/>)}
+          </details>
+          <details open><summary>Decisions</summary>
+            {slots.map((slot) => {
+              const key = slot + '43';
+              const defined = settings.alternatives[key];
+              return <div className="decision" key={slot}>
+                <div className="control-heading"><button className="cell-link" onClick={() => locate(key)}>{key}</button>
+                  <label>Compare {slot}<input type="checkbox" checked={shown.includes(slot)}
+                    disabled={shown.length === 1 && shown.includes(slot)} onChange={(event) =>
+                      setShown(event.target.checked ? slots.filter((item) => shown.includes(item) || item === slot) : shown.filter((item) => item !== slot))}/></label></div>
+                <label>{key} · Defined additional machines<input type="number" min="0" max="1000" step="1" value={defined}
+                  onChange={(event) => edit({ ...settings, alternatives: { ...settings.alternatives, [key]: inputNumber(event) } })}/></label>
+                <label>Explore {slot} · {liveDecisions[key]} machines <input aria-label={`Explore ${slot} machine count`} type="range"
+                  min="0" max={Math.max(10, Number(defined), liveDecisions[key])} step="1" value={liveDecisions[key]}
+                  onChange={(event) => setLiveDecisions({ ...liveDecisions, [key]: inputNumber(event) })}/></label>
+                <button type="button" onClick={() => setLiveDecisions({ ...liveDecisions, [key]: Number(defined) })}
+                  disabled={!Number.isInteger(defined) || defined < 0 || defined > 1000}>Load defined {slot}</button>
+              </div>;
+            })}
+            <p className="note">Trial machine counts are hypothetical. The workbook does not establish operational feasibility.</p>
+          </details>
+          <details open><summary>Objectives</summary>
+            <label>Primary objective<select value={settings.objective} onChange={(event) => objective(event.target.value)}>
+              {Object.entries(outputs).map(([row, name]) => <option key={row} value={row}>{name} · {row}</option>)}</select></label>
             <label>Preference<select value={settings.direction} onChange={(event) => edit({ ...settings, direction: event.target.value })}>
-              <option value="max">Maximize</option><option value="min">Minimize</option>
-            </select></label>
-          </div>
-          <fieldset><legend>Secondary outputs (up to four)</legend><div className="grid checks">
-            {Object.entries(outputs).filter(([key]) => key !== settings.objective).map(([key, name]) =>
-              <label key={key}><input type="checkbox" checked={settings.secondary.includes(key)}
-                disabled={settings.secondary.length === 4 && !settings.secondary.includes(key)}
-                onChange={(event) => edit({ ...settings, secondary: event.target.checked
-                  ? [...settings.secondary, key] : settings.secondary.filter((value) => value !== key) })}/>{name} · {key}</label>)}
-          </div></fieldset>
-          <h3>Scenarios</h3>
-          {settings.scenarios.map((scenario, index) => <fieldset className="scenario" key={index}>
-            <legend>{scenario.name || 'Unnamed scenario'}</legend>
-            <div className="grid">
-              <label>Scenario name<input value={scenario.name} maxLength={60} onChange={(event) => editScenario(index, 'name', event.target.value)}/></label>
-              {Object.entries(variables).map(([key, name]) =>
-                <NumberField key={key} name={`${name} (%) · ${key}`} value={scenario[key]} factor={100} change={(value) => editScenario(index, key, value)}/>)}
+              <option value="max">Maximize</option><option value="min">Minimize</option></select></label>
+            <details><summary>Secondary outputs</summary>
+              {Object.entries(outputs).filter(([row]) => row !== settings.objective).map(([row, name]) => <label key={row}>
+                <input type="checkbox" checked={settings.secondary.includes(row)}
+                  disabled={settings.secondary.length === 4 && !settings.secondary.includes(row)} onChange={(event) =>
+                    edit({ ...settings, secondary: event.target.checked ? [...settings.secondary, row] : settings.secondary.filter((key) => key !== row) })}/>{name}</label>)}
+            </details>
+          </details>
+          <details open><summary>Scenarios</summary>
+            <label>Reference scenario<select value={settings.reference} onChange={(event) =>
+              edit({ ...settings, reference: Number(event.target.value) })}>{settings.scenarios.map((row, i) => <option key={i} value={i}>{row.name}</option>)}</select></label>
+            {settings.scenarios.map((row, i) => <details key={i} className="scenario-item">
+              <summary>{row.name || 'Unnamed scenario'}</summary>
+              <label>Scenario name<input value={row.name} maxLength={60}
+                onChange={(event) => editScenario(i, 'name', event.target.value)}/></label>
+              <div className="compact-fields">{keys.map((key) => <label key={key}>{variables[key]} (%)<input type="number" step="any"
+                value={row[key] === '' ? '' : Number((row[key] * 100).toPrecision(12))} onChange={(event) => {
+                  const value = inputNumber(event);
+                  editScenario(i, key, value === '' ? '' : value / 100);
+                }}/></label>)}</div>
+              <button disabled={settings.scenarios.length === 1} onClick={() => removeScenario(i)}>Remove {row.name || 'scenario'}</button>
+            </details>)}
+            <button disabled={settings.scenarios.length === 20} onClick={addScenario}>Add scenario</button>
+          </details>
+        </section>
+        <div className="output-panel">
+          <section>
+            <div className="view-heading"><h2>Economic Model / Results</h2>
+              <div className="view-switch" role="group" aria-label="Workspace view">
+                <button aria-pressed={view === 'model'} onClick={() => setView('model')}>Model</button>
+                <button aria-pressed={view === 'results'} onClick={() => setView('results')}>Results</button>
+              </div>
             </div>
-            <button type="button" disabled={settings.scenarios.length === 1} onClick={() => removeScenario(index)}>Remove {scenario.name || 'scenario'}</button>
-          </fieldset>)}
-          <button type="button" disabled={settings.scenarios.length === 20} onClick={addScenario}>Add scenario</button>
-        </section>
-        <section>
-          <h2>Run Scenarios &amp; Visualize</h2>
-          <form onSubmit={run}>
-            <div className="grid">
-              <label>Sensitivity reference<select value={settings.reference} onChange={(event) => edit({ ...settings, reference: Number(event.target.value) })}>
-                {settings.scenarios.map((scenario, index) => <option key={index} value={index}>{scenario.name}</option>)}
-              </select></label>
-              {['low', 'high'].map((key) => <NumberField key={key} name={`Demand sweep ${key} (%)`} value={settings.demandRange[key]}
-                factor={100} change={(value) => edit({ ...settings, demandRange: { ...settings.demandRange, [key]: value } })}/>)}
-            </div>
-            <button className="primary">Run scenarios</button>
-          </form>
-          {result && <Comparison settings={settings} result={result}/>}
-        </section>
-      </fieldset>
-      {result && <>
-        <Insights settings={settings} result={result}/>
-        <section><h2>Management Actions</h2>
-          <button onClick={() => setAdvisor(true)}>Generate mock management narrative</button>
-          {advisor && <div aria-live="polite"><p>Deterministic mock</p>{mockNarrative(settings, result).map(([heading, text]) =>
-            <div key={heading}><h3>{heading}</h3><p>{text}</p></div>)}</div>}
-        </section>
-      </>}
+            {view === 'model' && chosenSheet && <Worksheet sheet={chosenSheet} sheets={sheets} selectSheet={(name) => {
+              setSheetName(name); setSelected('A1'); setError('');
+            }} selected={selected} selectCell={(cell) => { setSelected(cell); setError(''); }}
+              edits={settings.modelEdits ?? {}} modelEdit={modelEdit} setObjective={objective}
+              locateVariable={() => document.getElementById('trial-' + selected)?.focus()}
+              locateDecision={() => document.querySelector('[aria-label="Explore ' + selected[0] + ' machine count"]')?.focus()}/>}
+            {liveResult.cells && <LivePreview settings={settings} cells={liveResult.cells} shown={shown}/>}
+            {liveResult.error && <p role="alert" className="error">{liveResult.error}</p>}
+          </section>
+          {view === 'results' && result && <>
+            <Comparison settings={settings} result={result}/>
+            <Curves settings={settings} curves={curves} shown={shown} live={live}
+              sensitivity={sensitivity} setSensitivity={setSensitivity} comparison={comparison} setComparison={setComparison}/>
+            <Insights settings={settings} result={result} curves={curves}/>
+            <section><h2>Management Actions</h2>
+              <button onClick={() => setAdvisor(true)}>Generate mock management narrative</button>
+              {advisor && <div aria-live="polite"><p className="note">Deterministic mock</p>{mockNarrative(settings, result, curves).map(([heading, text]) =>
+                <div key={heading}><h3>{heading}</h3><p>{text}</p></div>)}</div>}
+            </section>
+          </>}
+        </div>
+      </div>}
     </main>
   </>;
 }
 
-function Comparison({ settings, result }) {
-  const selected = [settings.objective, ...settings.secondary];
-  const numbers = result.rows.flatMap((row) => row.values);
-  const min = Math.min(0, ...numbers);
-  const max = Math.max(0, ...numbers);
-  const position = (value) => 100 * (value - min) / (max - min || 1);
+function Uncertainty({ cell, settings, value, onChange, locate }) {
+  const [low, high] = scenarioRange(settings.scenarios, cell);
+  const valid = Number.isFinite(low) && Number.isFinite(high) && low < high;
+  const [entry, setEntry] = useState(null);
+  function commit() {
+    if (entry === null) return;
+    const next = Number(entry) / 100;
+    if (entry !== '' && Number.isFinite(next) && next >= -1 && next <= 10) onChange(next);
+    setEntry(null);
+  }
+  return <div className="uncertainty">
+    <div className="control-heading"><button className="cell-link" onClick={locate}>{cell}</button><strong>{variables[cell]}</strong></div>
+    <div className="range-track">
+      {Number.isFinite(low) && Number.isFinite(high) && settings.scenarios.map((row, index) =>
+        <span className="scenario-marker" title={row.name + ' ' + percent(row[cell])} aria-hidden="true"
+          key={index} style={{ left: (valid ? (row[cell] - low) / (high - low) * 100 : 50) + '%' }}/>)}
+      <input className="trial-slider" id={'trial-' + cell} type="range" aria-label={variables[cell] + ' exploration'}
+        min={valid ? low : 0} max={valid ? high : 1} step="any"
+        value={valid ? Math.max(low, Math.min(high, value)) : .5} disabled={!valid}
+        onChange={(event) => { setEntry(null); onChange(inputNumber(event)); }}/>
+    </div>
+    <div className="range-label"><span>{Number.isFinite(low) ? percent(low) : '—'}</span>
+      <span>{Number.isFinite(high) ? percent(high) : '—'}</span></div>
+    <label>Trial value (%)<input aria-label={variables[cell] + ' trial value'} type="number" step="any" min="-100" max="1000"
+      value={entry ?? Number((value * 100).toPrecision(12))} onChange={(event) => setEntry(event.target.value)}
+      onBlur={commit} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}/></label>
+    {valid && (value < low || value > high) && <p className="note">Trial value is outside the scenario range.</p>}
+    <ul className="marker-key">{settings.scenarios.map((row, index) =>
+      <li key={index}>{row.name} {Number.isFinite(row[cell]) ? percent(row[cell]) : '—'}</li>)}</ul>
+  </div>;
+}
+
+function Worksheet({ sheet, sheets, selectSheet, selected, selectCell, edits, modelEdit, setObjective, locateVariable, locateDecision }) {
+  const economic = sheet.name === economicSheet;
+  const original = sheet.cells[selected];
+  const editable = economic && (Object.hasOwn(constants, selected) || editableFormula(selected));
+  const authored = Object.hasOwn(edits, selected) ? edits[selected] : original?.formula ? '=' + original.formula : original?.value ?? '';
+  const [draft, setDraft] = useState(null);
+  const grid = useRef(null);
+  useEffect(() => { setDraft(null); }, [sheet.name, selected, authored]);
+  useEffect(() => {
+    const scroller = grid.current;
+    if (!scroller || !scroller.clientHeight) return;
+    const active = scroller.querySelector('[aria-pressed="true"]');
+    if (!active) return;
+    const parent = scroller.getBoundingClientRect();
+    const bounds = active.getBoundingClientRect();
+    if (bounds.top < parent.top + 36) scroller.scrollTop += bounds.top - parent.top - 36;
+    else if (bounds.bottom > parent.bottom) scroller.scrollTop += bounds.bottom - parent.bottom;
+    if (bounds.left < parent.left) scroller.scrollLeft += bounds.left - parent.left;
+    else if (bounds.right > parent.right) scroller.scrollLeft += bounds.right - parent.right;
+  }, [sheet.name, selected]);
+  let values;
+  try { if (economic) values = calculate(initialSettings.scenarios[0], initialSettings.alternatives, edits); }
+  catch { values = {}; }
   return <>
-    <figure aria-hidden="true">
-      <figcaption>{outputs[settings.objective]} · comparison by scenario</figcaption>
-      {result.rows.map((row) => <div className="chart-group" key={row.name}>
-        <span>{row.name}</span>
-        {row.values.map((value, index) => <div className="track" key={index}>
-          <div className={'bar alt' + index} style={{ left: Math.min(position(value), position(0)) + '%', width: Math.abs(position(value) - position(0)) + '%' }}/>
-          <span className="chart-zero" style={{ left: position(0) + '%' }}/>
-        </div>)}
-      </div>)}
-    </figure>
-    <p className="legend"><span>{label('C', settings)}</span><span>{label('D', settings)}</span></p>
-    <div className="table-wrap" role="region" aria-label="Decision comparison table" tabIndex={0}>
-      <table><caption>Decision and scenario results</caption>
-        <thead><tr><th scope="col">Scenario</th><th scope="col">Alternative</th>
-          {selected.map((key) => <th scope="col" key={key}>{outputs[key]}</th>)}</tr></thead>
-        <tbody>{result.rows.flatMap((row) => ['C', 'D'].map((slot) => <tr key={row.name + slot}>
-          <th scope="row">{row.name}</th><td>{label(slot, settings)}</td>
-          {selected.map((key) => <td key={key}>{format(row.cells[slot + key])}</td>)}
-        </tr>))}</tbody>
+    <label>Worksheet<select aria-label="Worksheet" value={sheet.name} onChange={(event) => selectSheet(event.target.value)}>
+      {sheets.map((item) => <option key={item.name}>{item.name}</option>)}</select></label>
+    <form className="formula-bar" onSubmit={(event) => {
+      event.preventDefault();
+      if (!editable || draft === null) return;
+      modelEdit(Object.hasOwn(constants, selected) && draft.trim() !== '' ? Number(draft) : draft);
+    }}>
+      <label>{selected} · Formula / value<input value={draft ?? authored} onChange={(event) => setDraft(event.target.value)} readOnly={!editable}/></label>
+      {editable && <button type="submit" disabled={draft === null}>Apply model edit</button>}
+      {editable && Object.hasOwn(edits, selected) && <button type="button" onClick={() => modelEdit(undefined)}>Restore original</button>}
+    </form>
+    {economic && <>
+      {Object.hasOwn(variables, selected) && <button onClick={locateVariable}>Explore {variables[selected]}</button>}
+      {['C43', 'D43'].includes(selected) && <button onClick={locateDecision}>Explore decision {selected[0]}</button>}
+      {/^[CD]/.test(selected) && Object.hasOwn(outputs, selected.slice(1)) &&
+        <button onClick={() => setObjective(selected.slice(1))}>Use {outputs[selected.slice(1)]} as objective</button>}
+    </>}
+    <p className="note">{economic ? 'Model view uses workbook starting inputs. Trial results appear below.' : 'Original worksheet snapshot. Summary values are saved Excel values.'}</p>
+    <div ref={grid} className="sheet-scroll" role="region" aria-label="Worksheet cells">
+      <table className="sheet-grid"><thead><tr><th scope="col">Row</th>
+        {Array.from({ length: sheet.colCount }, (_, i) => <th scope="col" key={i}>{columnName(i + 1)}</th>)}</tr></thead>
+        <tbody>{Array.from({ length: sheet.rowCount }, (_, i) => <tr key={i}><th scope="row">{i + 1}</th>
+          {Array.from({ length: sheet.colCount }, (_, j) => {
+            const cell = columnName(j + 1) + (i + 1);
+            const raw = sheet.cells[cell]?.value;
+            const value = values && Object.hasOwn(values, cell) ? values[cell] : raw;
+            const mapped = economic && (Object.hasOwn(variables, cell) || ['C43', 'D43'].includes(cell));
+            return <td key={cell}><button type="button" aria-label={cell + (value !== undefined ? ' ' + fmt(value) : '')}
+              data-cell={cell} tabIndex={cell === selected ? 0 : -1}
+              aria-pressed={cell === selected} className={mapped ? 'mapped' : ''} onClick={() => selectCell(cell)}
+              onKeyDown={(event) => {
+                const step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[event.key];
+                if (!step) return;
+                event.preventDefault();
+                const row = i + step[0], col = j + step[1];
+                if (row < 0 || row >= sheet.rowCount || col < 0 || col >= sheet.colCount) return;
+                const address = columnName(col + 1) + (row + 1);
+                selectCell(address);
+                grid.current.querySelector('[data-cell="' + address + '"]')?.focus({ preventScroll: true });
+              }}>{value === undefined ? '' : fmt(value)}</button></td>;
+          })}</tr>)}</tbody>
       </table>
     </div>
   </>;
 }
 
-function Insights({ settings, result }) {
-  const top = result.sensitivity[0];
+function LivePreview({ settings, cells, shown }) {
+  return <div className="live"><h3>Live exploration · {outputs[settings.objective]}</h3>
+    <dl>{shown.map((slot) => <div key={slot}><dt>Column {slot} · {cells[slot + '43']} added machines</dt>
+      <dd>{fmt(cells[slot + settings.objective])}</dd></div>)}</dl>
+    {shown.length === 2 && <p>D compared with C: {fmt(cells['D' + settings.objective] - cells['C' + settings.objective])}.</p>}
+  </div>;
+}
+
+function Comparison({ settings, result }) {
+  const selected = [settings.objective, ...settings.secondary];
+  const values = result.rows.flatMap((row) => row.values);
+  const min = Math.min(0, ...values), max = Math.max(0, ...values);
+  const position = (value) => 100 * (value - min) / (max - min || 1);
+  return <section><h2>Scenario Comparison</h2>
+    <figure aria-hidden="true"><figcaption>{outputs[settings.objective]} by scenario</figcaption>
+      {result.rows.map((row) => <div className="chart-group" key={row.name}>
+        <span>{row.name}</span>{row.values.map((value, i) => <div className="track" key={i}>
+          <div className={'bar alt' + i + (row.winner === slots[i] ? ' best-bar' : '')} style={{ left: Math.min(position(value), position(0)) + '%',
+            width: Math.abs(position(value) - position(0)) + '%' }}/>
+          <span className="chart-zero" style={{ left: position(0) + '%' }}/>
+        </div>)}</div>)}</figure>
+    <p className="legend">{slots.map((slot) => <span key={slot}>{decisionLabel(slot, settings)}</span>)}</p>
+    <div className="table-wrap" role="region" aria-label="Decision comparison table" tabIndex={0}>
+      <table><caption>Decision and scenario results</caption><thead><tr><th>Scenario</th><th>Alternative</th>
+        {selected.map((row) => <th key={row}>{outputs[row]}</th>)}<th>Preference</th></tr></thead>
+        <tbody>{result.rows.flatMap((row) => slots.map((slot) => <tr key={row.name + slot} className={row.winner === slot ? 'preferred' : ''}>
+          <th scope="row">{row.name}</th><td>{decisionLabel(slot, settings)}</td>{selected.map((key) => <td key={key}>{fmt(row.cells[slot + key])}</td>)}
+          <td>{row.winner === 'Tie' ? 'Tie' : row.winner === slot ? 'Preferred' : '—'}</td>
+        </tr>))}</tbody></table>
+    </div>
+  </section>;
+}
+
+function Curves({ settings, curves, shown, live, sensitivity, setSensitivity, comparison, setComparison }) {
+  const rank = (index) => [...curves].sort((a, b) => b.impact[index] - a.impact[index]);
+  const ranked = [...curves].sort((a, b) => Math.max(...b.impact) - Math.max(...a.impact));
+  const gapRanked = [...curves].sort((a, b) => b.gapImpact - a.gapImpact);
+  const selection = (key, fallback) => curves.find((curve) => curve.cell === key) ?? fallback;
+  const options = curves.map((curve) => <option key={curve.cell} value={curve.cell}>{variables[curve.cell]}</option>);
+  const single = selection(sensitivity, ranked[0]);
+  const pair = selection(comparison, gapRanked[0]);
+  const reference = settings.scenarios[settings.reference].name;
+  return <>
+    <section><h2>Sensitivity Explorer</h2>
+      <p>Other inputs stay at {reference}. Suggested variable: {variables[ranked[0].cell]}, by largest sampled objective range for either decision.</p>
+      <label>Sensitivity variable<select value={sensitivity} onChange={(event) => setSensitivity(event.target.value)}>
+        <option value="">Suggested · {variables[ranked[0].cell]}</option>{options}</select></label>
+      <Curve curve={single} settings={settings} shown={shown} current={live[single.cell]}/>
+      {slots.map((slot, i) => <p key={slot}>{decisionLabel(slot, settings)} ranking: {rank(i).map((item) =>
+        `${variables[item.cell]} (${fmt(item.impact[i])})`).join(', ')}.</p>)}
+    </section>
+    <section><h2>Decision Exploration</h2>
+      <p>Other inputs stay at {reference}. Suggested variable: {variables[gapRanked[0].cell]}, by largest sampled change in the C–D objective gap.</p>
+      <label>Comparison variable<select value={comparison} onChange={(event) => setComparison(event.target.value)}>
+        <option value="">Suggested · {variables[gapRanked[0].cell]}</option>{options}</select></label>
+      <Curve curve={pair} settings={settings} shown={shown} current={live[pair.cell]} compare/>
+    </section>
+  </>;
+}
+
+function Curve({ curve, settings, shown, current, compare = false }) {
+  const { low, high, points, cell } = curve;
+  const [hover, setHover] = useState(null);
+  const index = Math.min(points.length - 1, hover ?? 0);
+  const clipped = Math.max(low, Math.min(high, current));
+  const nearest = points.reduce((best, point, i) => Math.abs(point.x - clipped) < Math.abs(points[best].x - clipped) ? i : best, 0);
+  const point = points[hover === null ? nearest : index];
+  const values = hover === null && current >= low && current <= high
+    ? safeCurveValue(settings, cell, current) : point.values;
+  const all = points.flatMap((sample) => sample.values);
+  const bottom = Math.min(...all), top = Math.max(...all);
+  const x = (value) => high === low ? 310 : 45 + (value - low) / (high - low) * 545;
+  const y = (value) => 175 - (value - bottom) / (top - bottom || 1) * 145;
+  const selectedX = hover === null && current >= low && current <= high ? current : point.x;
+  return <>
+    <svg className="curve" viewBox="0 0 620 206" aria-hidden="true">
+      <path d="M45 22V175H590" fill="none" stroke="#829eac"/>
+      <text x="46" y="17">{fmt(top)}</text><text x="46" y="196">{percent(low)}</text>
+      <text x="590" y="196" textAnchor="end">{percent(high)}</text>
+      {settings.scenarios.map((row, i) => <line key={i} x1={x(row[cell])} x2={x(row[cell])} y1="24" y2="175" stroke="#889fa6" strokeDasharray="4 5"/>)}
+      {curve.crossovers.map((root) => <circle key={root} cx={x(root)}
+        cy={y(calculate({ ...settings.scenarios[settings.reference], [cell]: root }, settings.alternatives, settings.modelEdits)['C' + settings.objective])}
+        r="5" fill="#9c522c"/>)}
+      {shown.map((slot) => <polyline key={slot} points={points.map((p) => x(p.x) + ',' + y(p.values[slots.indexOf(slot)])).join(' ')}
+        fill="none" stroke={slot === 'C' ? '#087167' : '#295e7d'} strokeWidth="3"/>)}
+      {selectedX >= low && selectedX <= high && <line x1={x(selectedX)} x2={x(selectedX)} y1="24" y2="175" stroke="#152d35" strokeWidth="2"/>}
+    </svg>
+    <p className="note">Scenario positions: {settings.scenarios.map((row) => row.name + ' ' + percent(row[cell])).join(' · ')}.</p>
+    <label>{variables[cell]} curve position<input type="range" min="0" max={Math.max(1, points.length - 1)}
+      value={hover === null ? nearest : index} disabled={points.length === 1}
+      onChange={(event) => setHover(inputNumber(event))}/></label>
+    {hover !== null && <button onClick={() => setHover(null)}>Follow exploration handle</button>}
+    {hover === null && (current < low || current > high) && <p className="note">The trial value is outside this chart's scenario range. Showing the nearest range endpoint.</p>}
+    {values ? <p>{percent(selectedX)}: {shown.map((slot) => slot + ' ' + fmt(values[slots.indexOf(slot)])).join(' · ')}.
+      {compare && shown.length === 2 && ' D minus C: ' + fmt(values[1] - values[0]) + '.'}</p>
+      : <p role="alert">The edited model is undefined at this trial position.</p>}
+    {compare && <p>Sampled downside ({settings.direction === 'max' ? 'lowest' : 'highest'} objective): {shown.map((slot) =>
+      slot + ' ' + fmt(curve.downside[slots.indexOf(slot)])).join(' · ')}. {settings.modelEdits && Object.keys(settings.modelEdits).length
+      ? 'Crossover detection is unavailable with model edits.' : 'Verified preference crossovers: ' + (curve.crossovers.map(percent).join(', ') || 'none detected') + '.'}</p>}
+  </>;
+}
+
+function safeCurveValue(settings, cell, value) {
+  try {
+    const exact = calculate({ ...settings.scenarios[settings.reference], [cell]: value }, settings.alternatives, settings.modelEdits);
+    return slots.map((slot) => exact[slot + settings.objective]);
+  } catch { return null; }
+}
+
+function Insights({ settings, result, curves }) {
+  const reference = result.rows[settings.reference];
   return <section><h2>Discover Insights</h2>
     <h3>How does my decision perform under different scenarios?</h3>
-    <ul>{['C', 'D'].map((slot, index) => {
-      const values = result.rows.map((row) => row.values[index]);
-      return <li key={slot}>{label(slot, settings)} ranges from {format(Math.min(...values))} to {format(Math.max(...values))} in {outputs[settings.objective].toLowerCase()}.</li>;
+    <ul>{slots.map((slot, i) => {
+      const values = result.rows.map((row) => row.values[i]);
+      return <li key={slot}>{decisionLabel(slot, settings)} ranges from {fmt(Math.min(...values))} to {fmt(Math.max(...values))}.</li>;
     })}</ul>
     <h3>Which variables matter most, and where are the economic boundaries?</h3>
-    <p>Holding other inputs at {settings.scenarios[settings.reference].name}, {top.impact > 0
-      ? `${top.label} had the largest endpoint effect over the tested ranges.` : 'The tested endpoints produced equal objective values for each alternative.'}</p>
-    <ul>{result.sensitivity.map((item) => <li key={item.cell}>{item.label} ({percent(item.from)} to {percent(item.to)}):
-      largest absolute endpoint change {format(item.impact)}.</li>)}</ul>
-    <p>Demand capacity boundaries: {result.capacityBoundaries.map(percent).join(', ')}. Objective equality within the demand sweep:
-      {' '}{[...result.crossovers.map(percent), ...result.tieIntervals.map(([a, b]) => `${percent(a)} to ${percent(b)}`)].join(', ') || 'none'}.</p>
+    <ul>{slots.map((slot, i) => {
+      const top = [...curves].sort((a, b) => b.impact[i] - a.impact[i])[0];
+      return <li key={slot}>{slot}: {top.impact[i] ? `${variables[top.cell]} has the largest sampled range (${fmt(top.impact[i])}).` : 'No sampled objective change.'}</li>;
+    })}
+    {curves.filter((curve) => curve.crossovers.length).map((curve) => <li key={curve.cell}>
+      {variables[curve.cell]}: {curve.crossovers.map(percent).join(', ')} at the {reference.name} reference.</li>)}</ul>
+    {result.capacityBoundaries.length > 0 && <p>Demand capacity boundaries: {result.capacityBoundaries.map(percent).join(', ')}.</p>}
     <h3>Which decision performs best under different scenarios?</h3>
-    <ul>{result.rows.map((row) => <li key={row.name}>{row.name}: {row.winner === 'Tie' ? 'Tie' : label(row.winner, settings)}.</li>)}</ul>
+    <ul>{result.rows.map((row) => <li key={row.name}>{row.name}: {row.winner === 'Tie' ? 'Tie' : decisionLabel(row.winner, settings)}.</li>)}</ul>
   </section>;
 }
 
