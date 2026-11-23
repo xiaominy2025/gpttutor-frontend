@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { columnName } from './workbook.js';
 import { addressOf, createAnalysis, keyOf } from './mapped-analysis.js';
 import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
@@ -6,6 +6,7 @@ import { downloadWorkbook } from './workbook-export.js';
 import IconAction from './IconAction.jsx';
 import Configuration from './Configuration.jsx';
 import { matchMappingCells } from './mapping-selection.js';
+import { pairingAction, relatedVariableCells } from './variable-pairing.js';
 
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
   : value === null ? '#DIV/0!' : value ?? '';
@@ -28,10 +29,15 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   const [sheetName, setSheetName] = useState(sheets[0].name);
   const [selection, setSelection] = useState([]);
   const [anchor, setAnchor] = useState(null);
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState('read');
+  const editing = mode === 'mapping';
+  const correcting = mode === 'correction';
   const [targets, setTargets] = useState([]);
   const [preview, setPreview] = useState(null);
   const [history, setHistory] = useState([]);
+  const [corrections, setCorrections] = useState([]);
+  const [stale, setStale] = useState(false);
+  const [pairing, setPairing] = useState(null);
   const [edit, setEdit] = useState(null);
   const [error, setError] = useState('');
   const reference = project.reference ?? 0;
@@ -40,7 +46,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   const [curveKey, setCurveKey] = useState('');
   const [narrative, setNarrative] = useState(false);
   const validation = useValidation(sheets, project);
-  const { analysis, current } = validation;
+  const { current } = validation;
+  const analysis = stale ? null : validation.analysis;
   const selected = selection.at(-1);
   const sheet = validation.sheets.find((item) => item.name === sheetName);
   const selectionKeys = new Set(selection.map(keyOf));
@@ -59,9 +66,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
       for (let r = rowLow; r <= rowHigh; r++) for (let c = colLow; c <= colHigh; c++)
         locations.push({ sheet: sheetName, cell: columnName(c) + r });
       next = locations;
-    } else if (event.ctrlKey || event.metaKey) {
-      if (!selectionKeys.has(keyOf(ref)) && selection.length >= 500) { setError('Select up to 500 cells.'); return; }
-      next = selectionKeys.has(keyOf(ref)) ? selection.filter((item) => keyOf(item) !== keyOf(ref)) : [...selection, ref];
     } else next = [ref];
     setSelection(next);
     if (!event.shiftKey) setAnchor({ sheet: sheetName, row, col });
@@ -76,6 +80,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
   }
   function chooseTarget(target, event, registry) {
+    if (pairing) { setError('Review the suggested pair first.'); return; }
     const first = targets[0];
     const sameTable = first?.table && first.table === target.table;
     if (event?.shiftKey && sameTable) {
@@ -88,13 +93,18 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
         picks.push(next);
       }
       setTargets(picks);
-    } else if ((event?.ctrlKey || event?.metaKey) && sameTable) {
-      setTargets(targets.some((item) => item.id === target.id)
-        ? targets.filter((item) => item.id !== target.id) : [...targets, target]);
     } else setTargets([target]);
     setTab('Economic Model'); setSelection([]); setAnchor(null); setPreview(null); setError(''); setEdit(null);
   }
+  function chooseColumn(cells, heading) {
+    if (pairing) { setError('Review the suggested pair first.'); return; }
+    if (!cells.length) { chooseTarget(heading); return; }
+    clearSelection();
+    setTargets(cells.map((item, i) => ({ ...item, row: i + 1, heading })));
+    setTab('Economic Model');
+  }
   function changeMapping(mapping) {
+    setPairing(null);
     setHistory((prior) => [...prior.slice(-29), project]);
     setMapping(mapping);
     clearSelection();
@@ -114,13 +124,29 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     }, project.mapping);
   }
   function applyAssignments(assignments) {
-    try { changeMapping(patchAssignments(assignments)); }
+    try {
+      let mapping = patchAssignments(assignments);
+      let suggestion;
+      const { target, ref } = assignments[0];
+      if (assignments.length === 1 && target.pairing && ref) {
+        const { i, role, patch } = target.pairing;
+        const other = mapping.variables[i]?.[role === 'label' ? 'input' : 'label'];
+        const candidates = relatedVariableCells(validation.sheets, ref, role, resolve)
+          .filter((candidate) => role !== 'label' || ![...mapping.variables, ...mapping.inputs].some((item) =>
+            item !== mapping.variables[i] && keyOf(item.input) === keyOf(candidate)));
+        const action = pairingAction(other, candidates);
+        if (action === 'apply') mapping = patch(mapping, candidates[0]);
+        if (action === 'suggest') suggestion = { candidates: candidates.filter((candidate) => keyOf(candidate) !== keyOf(other)), patch };
+      }
+      changeMapping(mapping);
+      if (suggestion) setPairing(suggestion);
+    }
     catch (failure) { setError(failure.message); }
   }
   function selectSource(refs, extended) {
     if (!editing || !targets.length) return;
     setPreview(null);
-    if (targets.length === 1 && refs.length === 1) {
+    if (targets.length === 1 && refs.length === 1 && !targets[0].heading) {
       applyAssignments([{ target: targets[0], ref: refs[0] }]);
       return;
     }
@@ -138,29 +164,60 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     update({ ...project, mapping: snapshot.mapping, confirmed: snapshot.confirmed, reference: snapshot.reference });
     setNarrative(false); setTrial({}); setDecision(0);
     setHistory((prior) => prior.slice(0, -1));
+    setPairing(null);
     clearSelection();
   }
   function toggleEditing() {
-    setEditing(!editing);
+    setMode(editing ? 'read' : 'mapping');
+    setEdit(null);
     clearSelection();
   }
+  function toggleCorrection() {
+    setMode(correcting ? 'read' : 'correction');
+    setPairing(null); setEdit(null);
+    clearSelection();
+  }
+  useEffect(() => {
+    const escape = (event) => {
+      if (event.key !== 'Escape' || !targets.length) return;
+      event.preventDefault();
+      setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [targets.length]);
   function applyEdit(event) {
     event.preventDefault();
-    if (!selected || edit === null) return;
+    if (!correcting || !selected || edit === null) return;
     const edits = [...project.edits.filter((item) => keyOf(item) !== keyOf(selected)), prepareEdit(selected, edit)];
     try {
       checkWorkbook(sheets, edits);
+      setCorrections((prior) => [...prior.slice(-29), { edits: project.edits, stale }]);
       update({ ...project, edits });
+      setStale(project.confirmed);
       setNarrative(false);
       setEdit(null);
       setError('');
     } catch (failure) { setError(failure.message); }
+  }
+  function undoCorrection() {
+    const snapshot = corrections.at(-1);
+    if (!snapshot) return;
+    update({ ...project, edits: snapshot.edits });
+    setCorrections((prior) => prior.slice(0, -1));
+    setStale(snapshot.stale); setNarrative(false); setEdit(null); setError('');
+  }
+  function refreshAnalysis() {
+    if (validation.mappingError) { setError(validation.mappingError); return; }
+    setStale(false); setMode('read'); setEdit(null); setTab('Scenario Results'); setError('');
   }
   function confirm() {
     try {
       if (!validation.engine) throw Error(validation.workbookError);
       createAnalysis(validation.engine, validation.sheets, project.mapping);
       setMapping(project.mapping, true);
+      setStale(false);
+      setMode('read'); setEdit(null);
       setTab('Scenario Results');
     } catch (failure) { setError(failure.message); }
   }
@@ -191,8 +248,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   return <div className="workbench mapped-workspace">
     <div>
       <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} toggle={toggleEditing}
-        focus={targets} choose={chooseTarget} preview={preview}
-        acceptBatch={() => applyAssignments(preview)} cancel={clearSelection}
+        focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
+        acceptBatch={() => applyAssignments(preview)}
+        pairing={pairing} acceptPair={(ref) => {
+          try { changeMapping(pairing.patch(project.mapping, ref)); } catch (failure) { setError(failure.message); }
+        }} keepPair={() => setPairing(null)}
         clear={() => applyAssignments([{ target: targets[0], ref: null }])}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         confirm={confirm} canCalculate={Boolean(validation.engine)} error={error || validation.workbookError || validation.mappingError || viewError}/>
@@ -228,12 +288,18 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
           <IconAction icon="download" label="Export Complete Analysis" disabled={!analysis} onClick={() => exportModel(true)}>Complete Analysis</IconAction>
         </div>
         {tab === 'Economic Model' && <>
+          <div className="model-mode">
+            <IconAction icon="pencil" label={correcting ? 'Finish model corrections' : 'Correct Model'} onClick={toggleCorrection}>
+              {correcting ? 'Done' : 'Correct Model'}</IconAction>
+            <span className="note" role="status">{correcting ? 'Correct Model mode' : 'Read / Select'}</span>
+            {correcting && corrections.length > 0 && <IconAction icon="reset" label="Undo model correction" onClick={undoCorrection}/>}
+          </div>
           <label>Worksheet<select aria-label="Worksheet" value={sheetName} onChange={(event) => { setSheetName(event.target.value); setEdit(null); }}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select></label>
           <form className="formula-bar" onSubmit={applyEdit}><label>{selected ? addressOf(selected) : 'Cell'} · Formula / value
-            <input disabled={!selected || selection.length !== 1 || targets.length > 0} value={edit ?? (selectedCell?.formula !== undefined
+            <input readOnly={!correcting || !selected || selection.length !== 1} value={edit ?? (selectedCell?.formula !== undefined
               ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')} onChange={(event) => setEdit(event.target.value)}/></label>
-            <IconAction icon="pencil" label="Apply model edit" type="submit" disabled={edit === null || targets.length > 0}/>
+            {correcting && <IconAction icon="pencil" label="Apply model edit" type="submit" disabled={edit === null}/>}
           </form>
           <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}>
             <table className="sheet-grid"><thead><tr><th>Row</th>{Array.from({ length: colCount }, (_, i) =>
@@ -258,6 +324,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
             </table>
           </div>
         </>}
+        {stale && project.confirmed && <p className="model-stale">Analysis is stale after a model correction.{' '}
+          <button onClick={refreshAnalysis}>Refresh analysis</button></p>}
         {tab === 'Scenario Results' && analysis && <Results analysis={analysis}/>}
         {curves && <CurveView curves={curves} analysis={analysis} scope={tab} selected={curveKey} change={setCurveKey}
           reference={reference} trial={trial}/>}

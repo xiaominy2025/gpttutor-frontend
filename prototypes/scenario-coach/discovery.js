@@ -45,7 +45,7 @@ function references(formula) {
       first: first.replaceAll('$', '').toUpperCase(), last: last?.replaceAll('$', '').toUpperCase() }));
 }
 
-function dependencyCounts(sheets, model) {
+export function dependencyCounts(sheets, model) {
   const counts = new Map();
   const mark = (address) => {
     if (Object.hasOwn(model.cells, address)) counts.set(address, (counts.get(address) ?? 0) + 1);

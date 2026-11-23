@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.3
+# Scenario Analysis Coach V0.31
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -11,7 +11,9 @@ Upload either verified reference workbook, or inspect another bounded XLSX model
 
 The model panel edits workbook source data independently from trial scenarios. Select a cell for its value or formula. Numeric, text, blank and supported formula edits recalculate before being applied. In configuration, displayed values and labels resolve from workbook references. A formula-derived variable is shown as a calculated indicator and has no override slider. A numerical decision can use one shared output or a separate output slot for each workbook comparison column. Trial values are temporary and do not modify the workbook. The working V0.2 is preserved on `codex/scenario-v02-checkpoint`, commit `6db9e05`. Existing version 1 projects reopen in their original workspace.
 
-The configuration tables use a balanced desktop split and scroll internally when the mapped columns exceed it. Use the panel's **Edit configuration** control to select mappings. A single Excel cell applies immediately after validation. Use Shift-click to select matching contiguous ranges in configuration and Excel, then review and apply the batch. **Undo mapping change** restores the last configuration change during the session. Row and column removal controls affect configuration only. Clearly labeled parallel decisions appear in one logical row when the workbook's comparison columns establish the correspondence. Each alternative retains its original calculation-column input and outputs.
+The configuration tables use a balanced desktop split and scroll internally when the mapped columns exceed it. Use **Edit Mappings** to select a mapping or a scenario header, then select its Excel cell or contiguous range. A valid single cell applies immediately. Batches show a preview and apply together. Press Escape to cancel the selection. **Undo mapping change** restores the last configuration change during the session. Label/input pairing looks for a nearby text/numeric pair supported by formula dependencies. Existing counterparts stay in place unless the user accepts a suggested replacement. Row and column removal affects configuration only.
+
+The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last correction during the session. Applied corrections mark confirmed analysis stale until it is refreshed. Save/Open continues to recalculate from the restored workbook, corrections, and configuration.
 
 ## Calculation compatibility
 

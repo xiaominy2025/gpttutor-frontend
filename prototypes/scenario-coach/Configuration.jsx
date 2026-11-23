@@ -32,8 +32,8 @@ function replaceInput(category, i) {
   };
 }
 
-export default function Configuration({ project, resolve, inspect, editing, toggle, focus, choose, preview,
-  acceptBatch, cancel, clear, undo, canUndo, change, confirm, canCalculate, error }) {
+export default function Configuration({ project, resolve, inspect, editing, toggle, focus, choose, chooseColumn, preview,
+  acceptBatch, clear, undo, canUndo, change, confirm, canCalculate, error, pairing, acceptPair, keepPair }) {
   const mapping = project.mapping;
   const registry = new Map();
   const scenarioName = (item, i) => resolve(item.name) || 'Scenario ' + (i + 1);
@@ -41,28 +41,36 @@ export default function Configuration({ project, resolve, inspect, editing, togg
   const measure = [mapping.objective, ...mapping.secondary];
   const separated = measure.some(({ paired, cells }) => paired || cells.length > 1);
   const decisions = decisionRows(mapping, resolve);
+  const primarySheet = mapping.variables[0]?.input.sheet ?? mapping.inputs[0]?.input.sheet ?? mapping.objective.cells[0]?.sheet;
 
-  function cell(table, row, col, title, ref, patch, { type = 'numeric', required = false, show, short = false } = {}) {
-    const target = { id: table + ':' + row + ':' + col, table, row, col, title, ref, patch, type, required };
+  function cell(table, row, col, title, ref, patch, { type = 'numeric', required = false, show, pairing, column = false } = {}) {
+    const target = { id: table + ':' + row + ':' + col, table, row, col, title, ref, patch, type, required, pairing };
     registry.set(target.id, target);
     const value = resolve(ref);
     const invalid = Boolean(ref && (type === 'label' ? typeof value !== 'string' || !value.trim() :
       !Number.isFinite(value) || (type === 'decision' && inspect(ref)?.formula !== undefined)));
     const status = invalid ? 'Invalid reference' : !ref ? 'Missing mapping' : project.confirmed ? 'Confirmed' : 'Suggested';
     const active = focus.some(({ id }) => id === target.id);
-    const text = show ?? (ref ? (short ? ref.cell : addressOf(ref)) : '—');
+    const text = show ?? ref?.cell ?? '—';
     const label = title + ': ' + text + ' · ' + status;
-    const display = <>{ref && !show && !short ? <>{ref.cell}<small>{ref.sheet}</small></> : text}
-      {show && ref && <small>{ref.cell}</small>}{invalid && <small>Invalid reference</small>}</>;
+    const detail = ref ? addressOf(ref) + (Number.isFinite(value) ? ' = ' + value : '') : '';
+    const display = <>{text}{show && ref && <small>{ref.cell}</small>}
+      {invalid && <small>Invalid reference</small>}</>;
     return editing ? <button type="button" className="mapping-entry" data-status={status} aria-label={label} aria-pressed={active}
-      title={label} onClick={(event) => choose(target, event, registry)}>{display}</button>
-      : <span className="mapping-entry" data-status={status} title={label}>{display}<span className="sr-only"> · {status}</span></span>;
+      title={[label, detail].filter(Boolean).join(' · ')} onClick={(event) => {
+        if (!column) choose(target, event, registry);
+        else chooseColumn([...registry.values()].filter((item) => item.table === table && item.col === col && item.row > 0), target);
+      }}>{display}{detail && <span className="mapping-tooltip" aria-hidden="true">{detail}</span>}</button>
+      : <span className="mapping-entry" data-status={status} title={[label, detail].filter(Boolean).join(' · ')} tabIndex={ref ? 0 : undefined}>
+        {display}<span className="sr-only"> · {status}{detail && ' · ' + detail}</span>
+        {detail && <span className="mapping-tooltip" aria-hidden="true">{detail}</span>}</span>;
   }
   const icon = (kind, label, action, disabled = false) => editing &&
     <IconAction icon={kind} label={label} onClick={action} disabled={disabled}/>;
   function addInput(category) {
     const type = category === 'variables' ? 'numeric' : 'decision';
     choose({ id: 'add:' + category, title: category === 'variables' ? 'New variable input' : 'New decision input', type, required: true,
+      pairing: category === 'variables' ? { i: mapping.variables.length, role: 'variable', patch: field('variables', mapping.variables.length, 'label') } : undefined,
       patch: (prior, input) => {
         if ([...prior.variables, ...prior.inputs].some((item) => keyOf(item.input) === keyOf(input))) throw Error('This Excel input is already mapped.');
         return { ...prior, [category]: [...prior[category], { input, label: null }] };
@@ -89,17 +97,19 @@ export default function Configuration({ project, resolve, inspect, editing, togg
 
   return <section className="configuration-panel">
     <div className="configuration-header"><h2>Analysis configuration</h2>
-      {editing ? <button onClick={toggle}>Done</button> : <IconAction icon="pencil" label="Edit configuration" onClick={toggle}/>}
+      {editing ? <button onClick={toggle}>Done</button> : <IconAction icon="pencil" label="Edit Mappings" onClick={toggle}/>}
     </div>
     <p className="note" role="status">{project.confirmed ? 'User-confirmed mappings' : 'Suggested mappings · confirm before analysis'}</p>
     {error && <p className="error" role="alert">{error}</p>}
     {editing && <div className="configuration-instructions">
-      <p>{focus.length ? focus.length === 1 ? 'Select an Excel cell for ' + focus[0].title + '.' :
-        focus.length + ' mappings selected. Select an Excel range of the same shape.' :
-        'Select a mapping, then select its Excel cell. Shift-click to select a range.'}</p>
-      {focus.length > 0 && <button onClick={cancel}>Cancel selection</button>}{' '}
+      <p>{focus.length ? focus.length === 1 ? 'Select ' + (focus[0].type === 'label' ? 'an Excel text cell for ' : 'a numeric Excel cell for ') + focus[0].title + '.' :
+        'Select an Excel range for the ' + focus.length + ' selected mappings.' : 'Select a mapping or scenario header. Esc cancels selection.'}</p>
+      {focus[0]?.heading && <button onClick={() => choose(focus[0].heading)}>Map scenario name</button>}{' '}
       {focus.length === 1 && focus[0].ref && !focus[0].required && <button onClick={clear}>Clear mapping</button>}{' '}
       {canUndo && <IconAction icon="reset" label="Undo mapping change" onClick={undo}/>}
+      {pairing && <div className="mapping-preview"><span>Check the suggested label/input pair.</span>{' '}
+        {pairing.candidates.map((ref) => <button key={keyOf(ref)} onClick={() => acceptPair(ref)}>{ref.cell}</button>)}{' '}
+        <button onClick={keepPair}>Keep current</button></div>}
       {preview && <div className="mapping-preview">
         <strong>Review batch assignments</strong>
         <ul>{preview.map(({ target, ref }) => <li key={target.id}>{target.title} → {addressOf(ref)}</li>)}</ul>
@@ -107,25 +117,30 @@ export default function Configuration({ project, resolve, inspect, editing, togg
       </div>}
     </div>}
     <details open><summary>Uncertain Variables &amp; Scenarios</summary>
+      {primarySheet && <p className="note mapping-worksheet">Worksheet: {primarySheet}</p>}
       <div className="mapping-heading">{icon('plus', 'Add scenario', () => change({ ...mapping,
         scenarios: [...mapping.scenarios, { name: null, sources: {} }] }), mapping.scenarios.length >= 20)}</div>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Uncertain Variables and Scenarios">
-        <thead><tr><th scope="col">Label</th><th scope="col">Variable</th>{mapping.scenarios.map((item, i) =>
-          <th scope="col" key={i}><div className="mapping-slot">
-            {cell('scenarios', 0, i + 2, 'Scenario name ' + (i + 1), item.name, field('scenarios', i, 'name'), { type: 'label', show: scenarioName(item, i) })}
+        <thead><tr><th scope="colgroup" colSpan={2}>Variables</th>
+          <th scope="colgroup" colSpan={Math.max(1, mapping.scenarios.length)} className="scenario-divider">Scenarios</th></tr>
+        <tr><th scope="col">Label</th><th scope="col">Variable Input</th>{mapping.scenarios.map((item, i) =>
+          <th scope="col" className={i === 0 ? 'scenario-divider' : undefined} key={i}><div className="mapping-slot">
+            {cell('scenarios', 0, i + 2, 'Scenario name ' + (i + 1), item.name, field('scenarios', i, 'name'), { type: 'label', show: scenarioName(item, i), column: true })}
             {icon('minus', 'Remove scenario ' + scenarioName(item, i), () => change(remove('scenarios', i)(mapping)))}
           </div></th>)}</tr></thead>
         <tbody>{mapping.variables.map((item, i) => {
           const name = resolve(item.label) || item.input.cell;
           const indicator = inspect(item.input)?.formula !== undefined;
           return <tr key={keyOf(item.input)}><th scope="row"><div className="mapping-slot">
-            {cell('scenarios', i + 1, 0, 'Label for ' + name, item.label, field('variables', i, 'label'), { type: 'label', show: resolve(item.label) || '—' })}
+            {cell('scenarios', i + 1, 0, 'Label for ' + name, item.label, field('variables', i, 'label'), { type: 'label', show: resolve(item.label) || '—',
+              pairing: { i, role: 'label', patch: replaceInput('variables', i) } })}
             {icon('minus', 'Remove variable ' + name, () => change(removeInputs(mapping, 'variables', [i])))}
           </div></th>
-          <td>{cell('scenarios', i + 1, 1, 'Variable input for ' + name, item.input, replaceInput('variables', i), { type: 'variable', required: true })}</td>
+          <td>{cell('scenarios', i + 1, 1, 'Variable input for ' + name, item.input, replaceInput('variables', i), { type: 'variable', required: true,
+            pairing: { i, role: 'variable', patch: field('variables', i, 'label') } })}</td>
           {mapping.scenarios.map((scenario, j) => {
             const ref = scenario.sources[keyOf(item.input)];
-            return <td key={j}>{indicator ? 'Calculated' : cell('scenarios', i + 1, j + 2, name + ' for ' + scenarioName(scenario, j),
+            return <td key={j} className={j === 0 ? 'scenario-divider' : undefined}>{indicator ? 'Calculated' : cell('scenarios', i + 1, j + 2, name + ' for ' + scenarioName(scenario, j),
               ref, source('scenarios', j, keyOf(item.input)), { short: true })}
               {ref && keyOf(ref) === keyOf(item.input) && <span className="mapping-info" tabIndex={0}
                 aria-label="This model input also supplies the scenario assumption."
@@ -187,6 +202,6 @@ export default function Configuration({ project, resolve, inspect, editing, togg
         change({ ...mapping, direction: event.target.value })}><option value="max">Maximize</option><option value="min">Minimize</option>
       </select></label>
     </details>
-    {!editing && !project.confirmed && <IconAction icon="play" label="Use Suggested Setup" disabled={!canCalculate} onClick={confirm}>Use Suggested Setup</IconAction>}
+    {!editing && !project.confirmed && <IconAction icon="play" label="Confirm Suggestions" disabled={!canCalculate || Boolean(pairing)} onClick={confirm}>Confirm Suggestions</IconAction>}
   </section>;
 }
