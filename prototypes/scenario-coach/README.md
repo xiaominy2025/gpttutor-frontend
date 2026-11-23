@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.31
+# Scenario Analysis Coach V0.32
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -11,7 +11,9 @@ Upload either verified reference workbook, or inspect another bounded XLSX model
 
 The model panel edits workbook source data independently from trial scenarios. Select a cell for its value or formula. Numeric, text, blank and supported formula edits recalculate before being applied. In configuration, displayed values and labels resolve from workbook references. A formula-derived variable is shown as a calculated indicator and has no override slider. A numerical decision can use one shared output or a separate output slot for each workbook comparison column. Trial values are temporary and do not modify the workbook. The working V0.2 is preserved on `codex/scenario-v02-checkpoint`, commit `6db9e05`. Existing version 1 projects reopen in their original workspace.
 
-The configuration tables use a balanced desktop split and scroll internally when the mapped columns exceed it. Use **Edit Mappings** to select a mapping or a scenario header, then select its Excel cell or contiguous range. A valid single cell applies immediately. Batches show a preview and apply together. Press Escape to cancel the selection. **Undo mapping change** restores the last configuration change during the session. Label/input pairing looks for a nearby text/numeric pair supported by formula dependencies. Existing counterparts stay in place unless the user accepts a suggested replacement. Row and column removal affects configuration only.
+The configuration tables use a balanced desktop split and scroll internally when the mapped columns exceed it. Use **Edit Mappings** to select a mapping or a scenario header, then select its Excel cell or contiguous range. Use Shift-click or drag in either grid. A valid single mapping applies immediately. A batch shows one preview and applies together. Press Escape to clear the selection. **Undo mapping change** restores the last configuration change during the session. Label/input pairing looks for a nearby text/numeric pair supported by formula dependencies. Existing counterparts stay in place unless the user accepts a suggested replacement. Row and column removal affects configuration only.
+
+Map the controllable Excel inputs that together define one proposed decision, then map one cell per economic output and confirm the configuration. Benchmark calculations stay in Excel. Temporary trial values remain available in What-If Analysis. The Decision Exploration tab directs the user there while the comparison view is deferred.
 
 The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last correction during the session. Applied corrections mark confirmed analysis stale until it is refreshed. Save/Open continues to recalculate from the restored workbook, corrections, and configuration.
 
@@ -23,9 +25,9 @@ Comparisons and sweeps run only on confirmed mappings. Sweeps hold other inputs 
 
 ## Project files and exports
 
-New/Open/Save follows the local file toolbar convention. Version 2 projects embed the original workbook, source edits, mapped cell references, and reference scenario. Opening reruns the engine against restored inputs and does not display unverified cached analysis results.
+New/Open/Save follows the local file toolbar convention. Version 3 projects embed the original workbook, source edits, worksheet-qualified mappings, and reference scenario. Multi-alternative version 2 projects require a proposed-decision choice on open. A single alternative whose value sources already point to its model inputs can migrate automatically to review. Migrated copies retain the original mappings and use current workbook values for proposed inputs. Version 1 projects retain their legacy workspace. Opening reruns the calculation from restored inputs.
 
-**Export Excel Model** downloads the edited workbook with original worksheets and formulas. **Export Complete Analysis** adds Scenario Results, Sensitivity Analysis and Decision Comparison worksheets with numeric report tables. Excel chart objects are outside the current export subset. The original input file is never overwritten. Virtual results views and project saves do not add worksheets to the source model.
+**Export Excel Model** downloads the edited workbook with original worksheets and formulas. **Export Complete Analysis** adds Scenario Results and Sensitivity Analysis for a proposed decision. Excel chart objects are outside the current export subset. The original input file is never overwritten. Virtual results views and project saves do not add worksheets to the source model.
 
 ## Validation
 

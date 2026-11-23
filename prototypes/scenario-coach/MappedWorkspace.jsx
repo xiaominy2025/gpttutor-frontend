@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { columnName } from './workbook.js';
 import { addressOf, createAnalysis, keyOf } from './mapped-analysis.js';
 import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
@@ -7,6 +8,7 @@ import IconAction from './IconAction.jsx';
 import Configuration from './Configuration.jsx';
 import { matchMappingCells } from './mapping-selection.js';
 import { pairingAction, relatedVariableCells } from './variable-pairing.js';
+import { inRectangle, useGridDrag } from './grid-selection.js';
 
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
   : value === null ? '#DIV/0!' : value ?? '';
@@ -26,7 +28,10 @@ function useValidation(sheets, project) {
 
 export default function MappedWorkspace({ sheets, project, update, file, bytes }) {
   const [tab, setTab] = useState('Economic Model');
-  const [sheetName, setSheetName] = useState(sheets[0].name);
+  const [sheetName, setSheetName] = useState(() => {
+    const mappedSheet = project.mapping.variables[0]?.input.sheet;
+    return sheets.some(({ name }) => name === mappedSheet) ? mappedSheet : sheets[0].name;
+  });
   const [selection, setSelection] = useState([]);
   const [anchor, setAnchor] = useState(null);
   const [mode, setMode] = useState('read');
@@ -51,17 +56,21 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   const selected = selection.at(-1);
   const sheet = validation.sheets.find((item) => item.name === sheetName);
   const selectionKeys = new Set(selection.map(keyOf));
+  const sheetDrag = useGridDrag('[data-sheet-row]', (first, last) => {
+    choose(Number(last.dataset.sheetRow), Number(last.dataset.sheetCol), { shiftKey: true },
+      { sheet: sheetName, row: Number(first.dataset.sheetRow), col: Number(first.dataset.sheetCol) });
+  });
   const setMapping = (mapping, confirmed = false) => {
     setNarrative(false); setTrial({}); setDecision(0); setError('');
     update({ ...project, mapping, confirmed, reference: 0 });
   };
-  function choose(row, col, event) {
+  function choose(row, col, event, start = anchor) {
     const ref = { sheet: sheetName, cell: columnName(col) + row };
     let next;
-    if (event.shiftKey && anchor?.sheet === sheetName) {
+    if (event.shiftKey && start?.sheet === sheetName) {
       const locations = [];
-      const rowLow = Math.min(row, anchor.row), rowHigh = Math.max(row, anchor.row);
-      const colLow = Math.min(col, anchor.col), colHigh = Math.max(col, anchor.col);
+      const rowLow = Math.min(row, start.row), rowHigh = Math.max(row, start.row);
+      const colLow = Math.min(col, start.col), colHigh = Math.max(col, start.col);
       if ((rowHigh - rowLow + 1) * (colHigh - colLow + 1) > 500) { setError('Select up to 500 cells.'); return; }
       for (let r = rowLow; r <= rowHigh; r++) for (let c = colLow; c <= colHigh; c++)
         locations.push({ sheet: sheetName, cell: columnName(c) + r });
@@ -79,9 +88,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   function clearSelection() {
     setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
   }
-  function chooseTarget(target, event, registry) {
+  function chooseTarget(target, event, registry, start = targets[0]) {
     if (pairing) { setError('Review the suggested pair first.'); return; }
-    const first = targets[0];
+    const first = start;
     const sameTable = first?.table && first.table === target.table;
     if (event?.shiftKey && sameTable) {
       const rowLow = Math.min(first.row, target.row), rowHigh = Math.max(first.row, target.row);
@@ -168,24 +177,26 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     clearSelection();
   }
   function toggleEditing() {
+    if (correcting) return;
     setMode(editing ? 'read' : 'mapping');
     setEdit(null);
     clearSelection();
   }
   function toggleCorrection() {
+    if (editing) return;
     setMode(correcting ? 'read' : 'correction');
     setPairing(null); setEdit(null);
     clearSelection();
   }
   useEffect(() => {
     const escape = (event) => {
-      if (event.key !== 'Escape' || !targets.length) return;
+      if (event.key !== 'Escape' || (!targets.length && !selection.length)) return;
       event.preventDefault();
       setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [targets.length]);
+  }, [targets.length, selection.length]);
   function applyEdit(event) {
     event.preventDefault();
     if (!correcting || !selected || edit === null) return;
@@ -245,9 +256,21 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   const rowCount = Math.min(250, Math.max(editedExtent[0] + 2, 30));
   const colCount = Math.min(40, Math.max(editedExtent[1] + 2, 12));
 
+  const exportToolbar = document.getElementById('scenario-project-exports');
+  const selectedPoints = sheetDrag.extension
+    ? sheetDrag.extension.map((node) => ({ table: sheetName, row: Number(node.dataset.sheetRow), col: Number(node.dataset.sheetCol) }))
+    : [selection[0], selected].map((ref) => {
+      if (!ref || ref.sheet !== sheetName) return null;
+      const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(ref.cell);
+      return { table: sheetName, row: Number(row), col: [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) };
+    });
   return <div className="workbench mapped-workspace">
+    {exportToolbar && createPortal(<div className="view-switch export-actions">
+      <IconAction icon="download" label="Export Excel Model" disabled={!current} onClick={() => exportModel(false)}/>
+      <IconAction icon="download" label="Export Complete Analysis" disabled={!analysis} onClick={() => exportModel(true)}/>
+    </div>, exportToolbar)}
     <div>
-      <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} toggle={toggleEditing}
+      <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} correcting={correcting} toggle={toggleEditing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         acceptBatch={() => applyAssignments(preview)}
         pairing={pairing} acceptPair={(ref) => {
@@ -262,8 +285,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
           update({ ...project, reference: Number(event.target.value) }); setTrial({}); setNarrative(false);
         }}>
           {analysis.scenarios.map(({ title }, i) => <option key={i} value={i}>{title}</option>)}</select></label>
-        <label>Explore decision<select value={decision} onChange={(event) => { setDecision(Number(event.target.value)); setTrial({}); }}>
-          {analysis.alternatives.map(({ title }, i) => <option key={i} value={i}>{title}</option>)}</select></label>
+        {!analysis.proposed && <label>Explore decision<select value={decision} onChange={(event) => { setDecision(Number(event.target.value)); setTrial({}); }}>
+          {analysis.alternatives.map(({ title }, i) => <option key={i} value={i}>{title}</option>)}</select></label>}
         {analysis.variables.filter(({ indicator }) => !indicator).map((variable) => <Trial key={variable.key}
           variable={variable} values={analysis.scenarios.map(({ title, values }) => [title, values[variable.key]])}
           value={trial[variable.key] ?? analysis.scenarios[reference].values[variable.key]} change={(value) => setTrial({ ...trial, [variable.key]: value })}/>)}
@@ -279,36 +302,33 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     <div className="output-panel">
       <section>
         <div className="view-switch" role="group" aria-label="Workbook views">
-          {['Economic Model', 'Scenario Results', 'Sensitivity', 'Decision Comparison'].map((view) =>
+          {['Economic Model', 'Scenario Results', 'Sensitivity', 'Decision Exploration'].map((view) =>
             <button key={view} disabled={view !== 'Economic Model' && !analysis} aria-pressed={tab === view}
               onClick={() => { setTab(view); setCurveKey(''); }}>{view}</button>)}
         </div>
-        <div className="view-switch export-actions">
-          <IconAction icon="download" label="Export Excel Model" disabled={!current} onClick={() => exportModel(false)}>Excel Model</IconAction>
-          <IconAction icon="download" label="Export Complete Analysis" disabled={!analysis} onClick={() => exportModel(true)}>Complete Analysis</IconAction>
-        </div>
         {tab === 'Economic Model' && <>
-          <div className="model-mode">
-            <IconAction icon="pencil" label={correcting ? 'Finish model corrections' : 'Correct Model'} onClick={toggleCorrection}>
-              {correcting ? 'Done' : 'Correct Model'}</IconAction>
-            <span className="note" role="status">{correcting ? 'Correct Model mode' : 'Read / Select'}</span>
-            {correcting && corrections.length > 0 && <IconAction icon="reset" label="Undo model correction" onClick={undoCorrection}/>}
-          </div>
-          <label>Worksheet<select aria-label="Worksheet" value={sheetName} onChange={(event) => { setSheetName(event.target.value); setEdit(null); }}>
-            {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select></label>
-          <form className="formula-bar" onSubmit={applyEdit}><label>{selected ? addressOf(selected) : 'Cell'} · Formula / value
-            <input readOnly={!correcting || !selected || selection.length !== 1} value={edit ?? (selectedCell?.formula !== undefined
-              ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')} onChange={(event) => setEdit(event.target.value)}/></label>
-            {correcting && <IconAction icon="pencil" label="Apply model edit" type="submit" disabled={edit === null}/>}
+          <form className="data-model-toolbar" onSubmit={applyEdit}>
+          <h2>Data &amp; Model</h2>
+          <select aria-label="Worksheet" value={sheetName} onChange={(event) => { setSheetName(event.target.value); setSelection([]); setEdit(null); }}>
+            {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
+            <output aria-label="Selected cell">{selected?.cell ?? '—'}</output>
+            <input aria-label="Formula / value" readOnly={!correcting || !selected || selection.length !== 1} value={edit ?? (selectedCell?.formula !== undefined
+              ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')} onChange={(event) => setEdit(event.target.value)}/>
+            <IconAction icon="reset" label="Undo model correction" disabled={!correcting || !corrections.length} onClick={undoCorrection}/>
+            <IconAction icon="pencil" label="Correct Model" aria-pressed={correcting} disabled={editing} onClick={toggleCorrection}/>
+            {correcting && edit !== null && <IconAction icon="check" label="Apply model edit" type="submit"/>}
           </form>
-          <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}>
+          <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}
+            data-dragging={Boolean(sheetDrag.extension)} {...sheetDrag.handlers}>
             <table className="sheet-grid"><thead><tr><th>Row</th>{Array.from({ length: colCount }, (_, i) =>
               <th scope="col" key={i}>{columnName(i + 1)}</th>)}</tr></thead>
               <tbody>{Array.from({ length: rowCount }, (_, row) => <tr key={row}><th scope="row">{row + 1}</th>
                 {Array.from({ length: colCount }, (_, col) => {
                   const cell = columnName(col + 1) + (row + 1), ref = { sheet: sheetName, cell };
                   const value = fmt(resolve(ref));
+                  const range = inRectangle(...selectedPoints, sheetName, row + 1, col + 1);
                   return <td key={col}><button aria-label={cell + (value ? ' ' + value : '')} data-cell={cell}
+                    data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
                     aria-pressed={selectionKeys.has(keyOf(ref))} onClick={(event) => choose(row + 1, col + 1, event)}
                     onKeyDown={(event) => {
@@ -327,6 +347,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
         {stale && project.confirmed && <p className="model-stale">Analysis is stale after a model correction.{' '}
           <button onClick={refreshAnalysis}>Refresh analysis</button></p>}
         {tab === 'Scenario Results' && analysis && <Results analysis={analysis}/>}
+        {tab === 'Decision Exploration' && analysis && <p>Use the decision input trial values in What-If Analysis to evaluate changes to the proposed decision. Comparison across predefined alternatives is unavailable in this configuration.</p>}
         {curves && <CurveView curves={curves} analysis={analysis} scope={tab} selected={curveKey} change={setCurveKey}
           reference={reference} trial={trial}/>}
       </section>
@@ -338,8 +359,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
         })}
         <h3>Which variables matter most, and where are the economic boundaries?</h3>
         <BoundarySummary analysis={analysis} reference={reference}/>
-        <h3>Which decision performs best under different scenarios?</h3>
-        {analysis.rows.map(({ scenario, preferred }, i) => <p key={i}>{scenario.title}: {preferred.map((index) => analysis.alternatives[index].title).join(' / ')}.</p>)}
         <h2>Management Actions</h2>
         <button onClick={() => setNarrative(true)}>Generate mock management narrative</button>
         {narrative && <Narrative analysis={analysis} reference={reference}/>}
@@ -372,15 +391,15 @@ function Results({ analysis }) {
   const x = (value) => (value - low) / (high - low || 1) * 100;
   return <><h2>Scenario Results</h2><figure aria-hidden="true">{analysis.rows.map(({ scenario, entries, preferred }, i) =>
     <div key={i} className="chart-group">{scenario.title}{entries.map(({ values }, j) => <div className="track" key={j}>
-      <div className={'bar' + (preferred.includes(j) ? ' best-bar' : '')} style={{ background: colors[j % colors.length],
+      <div className={'bar' + (!analysis.proposed && preferred.includes(j) ? ' best-bar' : '')} style={{ background: colors[j % colors.length],
         left: Math.min(x(values[0]), x(0)) + '%', width: Math.abs(x(values[0]) - x(0)) + '%' }}/></div>)}</div>)}</figure>
-    <div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Decision</th>
+    <div className="table-wrap"><table><thead><tr><th>Scenario</th>{!analysis.proposed && <th>Decision</th>}
       {analysis.measures.map(({ title }, i) => <th key={i}>{title}</th>)}
-      {analysis.variables.filter(({ indicator }) => indicator).map(({ title, key }) => <th key={key}>{title}</th>)}<th>Preference</th></tr></thead>
+      {analysis.variables.filter(({ indicator }) => indicator).map(({ title, key }) => <th key={key}>{title}</th>)}{!analysis.proposed && <th>Preference</th>}</tr></thead>
       <tbody>{analysis.rows.flatMap(({ scenario, entries, preferred }, i) => entries.map(({ values, indicators }, j) =>
-        <tr key={i + '-' + j} className={preferred.includes(j) ? 'preferred' : ''}><th scope="row">{scenario.title}</th><td>{analysis.alternatives[j].title}</td>
+        <tr key={i + '-' + j} className={!analysis.proposed && preferred.includes(j) ? 'preferred' : ''}><th scope="row">{scenario.title}</th>{!analysis.proposed && <td>{analysis.alternatives[j].title}</td>}
           {values.map((value, k) => <td key={k}>{fmt(value)}</td>)}{Object.entries(indicators).map(([key, value]) => <td key={key}>{fmt(value)}</td>)}
-          <td>{preferred.includes(j) ? preferred.length > 1 ? 'Tie' : 'Preferred' : '—'}</td></tr>))}</tbody></table></div></>;
+          {!analysis.proposed && <td>{preferred.includes(j) ? preferred.length > 1 ? 'Tie' : 'Preferred' : '—'}</td>}</tr>))}</tbody></table></div></>;
 }
 
 function CurveView({ curves, analysis, scope, selected, change, reference, trial }) {
@@ -414,7 +433,7 @@ function CurveView({ curves, analysis, scope, selected, change, reference, trial
     {current && <p>At {fmt(position)}: {analysis.alternatives.map(({ title }, i) => title + ' ' + fmt(current[i])).join(' · ')}.
       {scope === 'Decision Comparison' && current.length === 2 && ' Decision 2 minus Decision 1: ' + fmt(current[1] - current[0]) + '.'}</p>}
     <p>{analysis.alternatives.map(({ title }, i) => title + ' sampled downside ' + fmt(curve.downside[i])).join(' · ')}.</p>
-    <p>Boundary indication: {crossingIntervals(curve).join(' · ') || 'No sampled preference reversal'}.</p>
+    {!analysis.proposed && <p>Boundary indication: {crossingIntervals(curve).join(' · ') || 'No sampled preference reversal'}.</p>}
   </>;
 }
 
@@ -433,6 +452,10 @@ function crossingIntervals(curve) {
 
 function BoundarySummary({ analysis, reference }) {
   try {
+    if (analysis.proposed) {
+      const strongest = analysis.curves(reference, false)[0];
+      return <p>{strongest ? strongest.variable.title + ' produced the largest sampled change in the objective.' : 'No controllable uncertainty variable is mapped.'}</p>;
+    }
     const strongest = analysis.curves(reference, true)[0];
     return <p>{strongest ? strongest.variable.title + ' produced the largest sampled change in the decision gap. ' +
       (crossingIntervals(strongest).length ? 'Preference reversal brackets: ' + crossingIntervals(strongest).join(', ') + '.'
@@ -443,9 +466,8 @@ function BoundarySummary({ analysis, reference }) {
 function Narrative({ analysis, reference }) {
   const row = analysis.rows[reference];
   return <div aria-live="polite">
-    <h3>Objectives</h3><p>Use {analysis.measures[0].title} to compare decisions against the management objective.</p>
-    <h3>Analysis</h3><p>Under {row.scenario.title}, the preferred outcome is from {row.preferred.map((index) => analysis.alternatives[index].title).join(' / ')}.
-      Review the lower and upper scenario outcomes for each alternative before accepting the downside.</p>
-    <h3>Human Judgment</h3><p>Revisit the decision if an assumption moves toward a preference reversal. A staged commitment is a possibility that requires further model analysis.</p>
+    <h3>Objectives</h3><p>Evaluate the proposed decision using {analysis.measures[0].title}.</p>
+    <h3>Analysis</h3><p>Under {row.scenario.title}, the objective is {fmt(row.entries[0].values[0])}. Review the range across scenarios before accepting the downside.</p>
+    <h3>Human Judgment</h3><p>Revisit the proposal as assumptions change. A staged commitment is a possibility that requires further model analysis.</p>
   </div>;
 }

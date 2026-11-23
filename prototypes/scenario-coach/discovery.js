@@ -187,5 +187,5 @@ export function discover(sheets) {
   }
   const preferredSecondary = outputs.slice(1).filter((item) => item.cells.length === outputs[0]?.cells.length);
   return { sheet: model.name, variables: inputs, decisions: chosen, objective: outputs.slice(0, 1),
-    secondary: preferredSecondary.slice(0, 3), scenarios: scenarios.slice(0, 20) };
+    secondary: preferredSecondary.slice(0, 3), scenarios: scenarios.slice(0, 20), outputs };
 }

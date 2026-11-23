@@ -65,18 +65,19 @@ function reportSheets(analysis, reference) {
   if (!analysis) return [];
   const decisions = analysis.alternatives.map(({ title }) => title);
   const indicators = analysis.variables.filter(({ indicator }) => indicator);
-  const scenarioRows = [['Scenario', 'Decision', ...analysis.measures.map(({ title }) => title),
-    ...indicators.map(({ title }) => title), 'Preference']];
+  const scenarioRows = [['Scenario', ...(analysis.proposed ? [] : ['Decision']), ...analysis.measures.map(({ title }) => title),
+    ...indicators.map(({ title }) => title), ...(analysis.proposed ? [] : ['Preference'])]];
   for (const { scenario, entries, preferred } of analysis.rows) entries.forEach(({ values, indicators: result }, i) =>
-    scenarioRows.push([scenario.title, decisions[i], ...values, ...indicators.map(({ key }) => result[key]),
-      preferred.includes(i) ? preferred.length > 1 ? 'Tie' : 'Preferred' : '']));
+    scenarioRows.push([scenario.title, ...(analysis.proposed ? [] : [decisions[i]]), ...values, ...indicators.map(({ key }) => result[key]),
+      ...(analysis.proposed ? [] : [preferred.includes(i) ? preferred.length > 1 ? 'Tie' : 'Preferred' : ''])]));
   const curveRows = (compare) => [
     ['Reference scenario', analysis.scenarios[reference].title],
     ['Variable', 'Trial value', ...decisions, ...(compare && decisions.length === 2 ? ['Decision 2 minus Decision 1'] : [])],
     ...analysis.curves(reference, compare).flatMap(({ variable, points }) => points.map(({ x, values }) =>
       [variable.title, x, ...values, ...(compare && decisions.length === 2 ? [values[1] - values[0]] : [])])),
   ];
-  return [['Scenario Results', scenarioRows], ['Sensitivity Analysis', curveRows(false)], ['Decision Comparison', curveRows(true)]];
+  return [['Scenario Results', scenarioRows], ['Sensitivity Analysis', curveRows(false)],
+    ...(analysis.proposed ? [] : [['Decision Comparison', curveRows(true)]])];
 }
 
 export function buildWorkbookExport(bytes, edits, checked, analysis = null, reference = 0) {

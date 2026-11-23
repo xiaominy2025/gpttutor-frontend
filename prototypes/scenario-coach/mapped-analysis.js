@@ -28,6 +28,10 @@ export function suggestMappings(discovery) {
 const unique = (items) => new Set(items).size === items.length;
 
 export function createAnalysis(engine, sheets, mapping) {
+  const proposed = mapping && !Object.hasOwn(mapping, 'alternatives');
+  if (proposed && !mapping.inputs.length) throw Error('Map at least one controllable input for the proposed decision.');
+  if (proposed) mapping = { ...mapping, alternatives: [{ name: null, slot: 0,
+    sources: Object.fromEntries(mapping.inputs.map(({ input }) => [keyOf(input), input])) }] };
   if (!mapping || !['max', 'min'].includes(mapping.direction) || !mapping.objective || !Array.isArray(mapping.secondary) ||
       !Array.isArray(mapping.variables) || !Array.isArray(mapping.inputs) || !Array.isArray(mapping.scenarios) ||
       !Array.isArray(mapping.alternatives) || !mapping.scenarios.length || !mapping.alternatives.length ||
@@ -72,7 +76,7 @@ export function createAnalysis(engine, sheets, mapping) {
     const sources = Object.entries(item.sources).filter(([, source]) => source);
     if (inputs.length && !sources.length) throw Error('Select an Excel value for the decision alternative.');
     return {
-      title: label(item.name, 'Decision ' + (index + 1)), slot: item.slot,
+      title: label(item.name, proposed ? 'Proposed decision' : 'Decision ' + (index + 1)), slot: item.slot,
       values: Object.fromEntries(sources.map(([key, ref]) => {
         if (!inputs.some((input) => input.key === key)) throw Error('Decision source has no mapped input.');
         return [key, value(ref)];
@@ -131,5 +135,5 @@ export function createAnalysis(engine, sheets, mapping) {
       return { variable, low, high, points, ranges, downside, score: Math.max(0, ...(decisionComparison ? gaps : ranges)) };
     }).sort((a, b) => b.score - a.score);
   }
-  return { variables, inputs, scenarios, alternatives, measures, rows, evaluate, curves };
+  return { proposed, variables, inputs, scenarios, alternatives, measures, rows, evaluate, curves };
 }

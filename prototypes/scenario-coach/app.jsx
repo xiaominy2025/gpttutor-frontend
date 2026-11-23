@@ -12,7 +12,8 @@ import { confirmDiscoveredSetup, reviewConfirmedSetup } from './discovery-setup.
 import DiscoveryReview from './DiscoveryReview.jsx';
 import MappedWorkspace from './MappedWorkspace.jsx';
 import IconAction from './IconAction.jsx';
-import { createAnalysis, suggestMappings } from './mapped-analysis.js';
+import { createAnalysis, keyOf } from './mapped-analysis.js';
+import { migrateDecision, proposedMapping } from './proposed-decision.js';
 import { checkWorkbook, editedSheets } from './workbook-state.js';
 import { mockNarrative } from './advisor.js';
 import './style.css';
@@ -122,13 +123,19 @@ function App() {
         const saved = await openProject(await chosen.text());
         const bytes = Uint8Array.from(atob(saved.file.data), (char) => char.charCodeAt(0));
         const tabs = readWorkbook(bytes);
-        if (saved.version === 2) {
+        if (saved.version >= 2) {
           if (saved.workspace.confirmed) {
             const checked = checkWorkbook(tabs, saved.workspace.edits);
             createAnalysis(checked.engine, checked.sheets, saved.workspace.mapping);
           } else editedSheets(tabs, saved.workspace.edits);
           replace(saved.file, tabs, structuredClone(initialSettings), false, 'Project opened');
-          setMapped(saved.workspace);
+          if (saved.version === 2) {
+            const legacyMapping = saved.workspace.mapping;
+            const single = legacyMapping.alternatives.length === 1 && Object.entries(legacyMapping.alternatives[0].sources)
+              .every(([key, ref]) => ref && keyOf(ref) === key);
+            setMapped({ ...saved.workspace, legacyMapping, confirmed: false, migration: !single,
+              ...(single && { mapping: migrateDecision(legacyMapping, 0) }) });
+          } else setMapped(saved.workspace);
           setOriginalBytes(bytes);
         } else replace(saved.file, tabs, saved.settings, false, 'Project opened');
       } else {
@@ -141,7 +148,7 @@ function App() {
         replace({ name: chosen.name, data: encodeWorkbook(bytes) }, tabs,
           structuredClone(initialSettings), true, 'Review the suggested setup');
         if (!legacyUpload) {
-          setMapped({ mapping: suggestMappings(suggested), edits: [], confirmed: false });
+          setMapped({ mapping: proposedMapping(suggested, tabs), edits: [], confirmed: false });
           setOriginalBytes(bytes);
           return;
         }
@@ -156,7 +163,7 @@ function App() {
   function save() {
     try {
       const text = mapped
-        ? JSON.stringify({ application: 'engent-labs-scenario-coach', version: 2, file, workspace: mapped })
+        ? JSON.stringify({ application: 'engent-labs-scenario-coach', version: 3, file, workspace: mapped })
         : serializeProject(file, settings);
       const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       const link = document.createElement('a');
@@ -215,8 +222,9 @@ function App() {
           <ProjectAction kind="new" name="New Project" disabled={busy} onClick={() =>
             canReplace() && replace(null, [], structuredClone(initialSettings), false, 'New project')}/>
           <ProjectAction kind="open" name="Open Project" disabled={busy} onClick={() => projectPicker.current.click()}/>
-          <ProjectAction kind="save" name="Save Project" disabled={busy || !file || Boolean(draft)} onClick={save}/>
+          <ProjectAction kind="save" name="Save Project" disabled={busy || !file || Boolean(draft) || mapped?.migration} onClick={save}/>
           <input hidden ref={projectPicker} type="file" accept=".json" onChange={(event) => load(event, true)}/>
+          <div id="scenario-project-exports"/>
         </div>
       </div>
       <div className="file-line">
@@ -227,7 +235,22 @@ function App() {
           <p role="status">{busy ? 'Reading local file…' : status}</p></div>
       </div>
       {(error || analysis.error) && <p className="error" role="alert">{error || analysis.error}</p>}
-      {file && mapped && <MappedWorkspace key={workspaceKey} sheets={sheets} project={mapped} file={file}
+      {file && mapped?.migration && <section>
+        <h2>Review the proposed decision</h2>
+        <p>Choose which prior alternative to carry forward. Review its input values in Excel before confirming. The original project and its alternative mappings are preserved.</p>
+        {mapped.legacyMapping.alternatives.map((item, index) => <button key={index} onClick={() => {
+          setMapped({ ...mapped, mapping: migrateDecision(mapped.legacyMapping, index), migration: false });
+          setDirty(true); setStatus('Review migrated mappings');
+        }}>{(item.name && sheets.find(({ name }) => name === item.name.sheet)?.cells[item.name.cell]?.value) || 'Alternative ' + (index + 1)}
+          {' · '}{Object.values(item.sources).filter(Boolean).map(({ sheet, cell }) => sheet + '!' + cell).join(', ')}</button>)}
+        {!mapped.legacyMapping.alternatives.length && <button onClick={() => {
+          const { alternatives, ...mapping } = mapped.legacyMapping;
+          setMapped({ ...mapped, mapping: { ...mapping, objective: { ...mapping.objective, paired: false, cells: mapping.objective.cells.slice(0, 1) },
+            secondary: mapping.secondary.map((item) => ({ ...item, paired: false, cells: item.cells.slice(0, 1) })) }, migration: false });
+          setDirty(true);
+        }}>Review mappings</button>}
+      </section>}
+      {file && mapped && !mapped.migration && <MappedWorkspace key={workspaceKey} sheets={sheets} project={mapped} file={file}
         bytes={originalBytes} update={(next) => {
           setMapped(next); setDirty(true); setStatus('Unsaved changes');
         }}/>}

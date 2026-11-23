@@ -15,6 +15,39 @@ main { max-width: 1440px; }
 .exploration-heading { align-items: center; justify-content: space-between; }
 .configuration-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .configuration-header h2 { margin: 0; }
+.configuration-header { flex-wrap: wrap; }
+.configuration-header p { flex: 1 1 8rem; margin: 0; }
+.configuration-error { color: #8a2334; font-size: .85rem; }
+.configuration-confirm { display: flex; gap: .6rem; align-items: center; justify-content: flex-end; }
+.configuration-confirm [data-confirmed="true"] { background: #e2f5e9; color: #146347; }
+.configuration-confirm .scenario-icon-tooltip, .configuration-header .scenario-icon-tooltip,
+.mapping-heading .scenario-icon-tooltip, .data-model-toolbar .scenario-icon-tooltip { left: auto; right: 0; }
+.scenario-icon-action[aria-pressed="true"] { background: #ffdf71; border-color: #a17a26; }
+.scenario-icon-action:disabled { background: #edf0ef; color: #677572; }
+.configuration-panel .compact-mapping th.mapping-group { background: #fff; }
+.configuration-panel .compact-mapping td, .configuration-panel .compact-mapping th { padding: .15rem .25rem; }
+.configuration-panel .mapping-entry, .sheet-grid { user-select: none; }
+.configuration-panel button.mapping-entry { width: 100%; min-height: 29px; border: 0; border-radius: 0; }
+.configuration-panel .mapping-slot > .mapping-entry { flex: 1; }
+[data-range] { background: #e7f0fc !important; --range-top: transparent; --range-right: transparent;
+  --range-bottom: transparent; --range-left: transparent;
+  box-shadow: inset 0 2px var(--range-top), inset 0 -2px var(--range-bottom),
+    inset 2px 0 var(--range-left), inset -2px 0 var(--range-right); }
+[data-range~="top"] { --range-top: #2859a0; }
+[data-range~="bottom"] { --range-bottom: #2859a0; }
+[data-range~="left"] { --range-left: #2859a0; }
+[data-range~="right"] { --range-right: #2859a0; }
+.sheet-grid button[data-range] { border-color: transparent; border-radius: 0; }
+.configuration-panel .compact-mapping td:has(> button.mapping-entry[data-range]) { padding: 0; }
+.data-model-toolbar { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
+.data-model-toolbar h2 { font-size: 1rem; margin: 0; }
+.data-model-toolbar :is(select,input) { width: auto; min-width: 4rem; flex: 1 1 9rem; min-height: 36px; margin: 0; }
+.data-model-toolbar input { flex: 2 1 11rem; }
+.data-model-toolbar output { min-width: 2.3rem; text-align: center; }
+.data-model-toolbar .scenario-icon-action { width: 38px; min-width: 38px; height: 38px; min-height: 38px; }
+#scenario-project-exports:empty { display: none; }
+#scenario-project-exports .export-actions { margin: 0; }
+.mapped-workspace .sheet-scroll { max-height: clamp(300px, 65vh, 720px); }
 .configuration-instructions { background: #f4f8f5; border: 1px solid #d5e0e6; border-radius: 6px; padding: .5rem; }
 .configuration-instructions p { margin: 0 0 .4rem; }
 .mapping-preview { margin-top: .45rem; }
@@ -26,12 +59,9 @@ main { max-width: 1440px; }
 .configuration-panel button.mapping-entry { min-height: 36px; border: 1px solid transparent; }
 .configuration-panel .mapping-entry small { max-width: 8rem; white-space: normal; overflow-wrap: anywhere; }
 .configuration-panel button.mapping-entry:hover { border-color: #bac7bd; }
-.configuration-panel .mapping-entry[data-status="Suggested"]::after {
-  content: ''; position: absolute; top: .2rem; right: .05rem; width: 5px; height: 5px; border-radius: 50%; background: #a16812;
-}
 .configuration-panel .mapping-entry[data-status="Missing mapping"] { color: #596976; }
 .configuration-panel .mapping-entry[data-status="Invalid reference"] { background: #fbe9eb; color: #881f31; }
-.configuration-panel .mapping-entry[aria-pressed="true"] { outline: 2px solid #2859a0; outline-offset: -2px; }
+.configuration-panel .mapping-entry[aria-pressed="true"]:not([data-range]) { outline: 2px solid #2859a0; outline-offset: -2px; }
 .mapping-worksheet { margin: .25rem 0; }
 .configuration-panel .scenario-divider { border-left: 2px solid #9eb3ae; }
 .configuration-panel .mapping-tooltip { display: none; }
@@ -39,6 +69,10 @@ main { max-width: 1440px; }
   display: block; position: absolute; z-index: 7; left: 0; top: 100%; padding: .25rem .4rem;
   background: #263d37; color: white; border-radius: 4px; font-size: .73rem; white-space: normal; width: max-content; max-width: 13rem;
 }
+.configuration-panel[data-dragging="true"] .mapping-entry .mapping-tooltip,
+.configuration-panel[data-extending="true"] .mapping-entry .mapping-tooltip { display: none; }
+.configuration-panel .mapping-entry:has(sup) { padding-right: .95rem; }
+.configuration-panel .mapping-entry sup { position: absolute; top: .2rem; right: .12rem; font-size: .65rem; }
 .model-mode { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
 .model-stale { margin: .5rem 0; }
 .configuration-panel .compact-mapping .scenario-icon-action { width: 30px; min-width: 30px; height: 36px; min-height: 36px; border-color: transparent; }

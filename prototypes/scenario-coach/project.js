@@ -3,16 +3,17 @@ import { validateSettings, validateWorkbook, workbookSizeLimit } from './model.j
 const validRef = (ref) => ref !== null && typeof ref === 'object' && typeof ref.sheet === 'string' &&
   /^[A-Z]{1,3}[1-9]\d{0,6}$/.test(ref.cell);
 const optional = (ref) => ref == null || validRef(ref);
-function validMapping(mapping) {
+function validMapping(mapping, version) {
   if (!mapping || !['min', 'max'].includes(mapping.direction)) return false;
   const item = (entry) => entry && validRef(entry.input) && optional(entry.label);
   const source = (entry) => entry && optional(entry.name) && entry.sources && typeof entry.sources === 'object' &&
     !Array.isArray(entry.sources) && Object.values(entry.sources).every(optional);
-  const output = (entry) => entry && optional(entry.label) && Array.isArray(entry.cells) && entry.cells.every(optional);
+  const output = (entry) => entry && optional(entry.label) && Array.isArray(entry.cells) && entry.cells.every(optional) &&
+    (version === 2 || entry.cells.length <= 1 && !entry.paired);
   return [['variables', item, 12], ['inputs', item, 12], ['scenarios', source, 20],
-    ['alternatives', (entry) => source(entry) && Number.isInteger(entry.slot), 10], ['secondary', output, 5]]
+    ...(version === 2 ? [['alternatives', (entry) => source(entry) && Number.isInteger(entry.slot), 10]] : []), ['secondary', output, 5]]
     .every(([key, validate, limit]) => Array.isArray(mapping[key]) && mapping[key].length <= limit && mapping[key].every(validate))
-    && output(mapping.objective);
+    && output(mapping.objective) && (version === 2 || !Object.hasOwn(mapping, 'alternatives'));
 }
 
 export function serializeProject(file, settings) {
@@ -23,7 +24,7 @@ export function serializeProject(file, settings) {
 export async function openProject(text) {
   if (text.length > 3_000_000) throw Error('Project exceeds the 3 MB local limit.');
   const project = JSON.parse(text);
-  if (project?.application !== 'engent-labs-scenario-coach' || ![1, 2].includes(project.version)
+  if (project?.application !== 'engent-labs-scenario-coach' || ![1, 2, 3].includes(project.version)
     || typeof project.file?.name !== 'string' || !project.file.name || project.file.name.length > 255
     || typeof project.file.data !== 'string' || project.file.data.length > Math.ceil(workbookSizeLimit / 3) * 4) {
     throw Error('Choose a valid Scenario Analysis Coach project.');
@@ -36,7 +37,7 @@ export async function openProject(text) {
     const { workspace } = project;
     const { mapping } = workspace ?? {};
     if (!workspace || typeof workspace.confirmed !== 'boolean' || !Array.isArray(workspace.edits) ||
-      !validMapping(mapping) ||
+      !validMapping(mapping, project.version) ||
       (workspace.reference !== undefined && (!Number.isInteger(workspace.reference) || workspace.reference < 0 ||
         workspace.reference >= Math.max(1, mapping.scenarios.length)))) throw Error('Choose a valid worksheet-mapped project.');
   }
