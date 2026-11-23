@@ -14,7 +14,10 @@ export function matchMappingCells(targets, refs) {
   if (new Set(targets.map(({ table }) => table)).size !== 1 || new Set(refs.map(({ sheet }) => sheet)).size !== 1) {
     throw Error('Use one configuration table and one Excel worksheet for each batch.');
   }
-  if (new Set(targets.map(({ type }) => type)).size !== 1) throw Error('Select one type of mapping per batch.');
+  const ids = new Set(targets.map(({ id }) => id));
+  if (new Set(targets.map(({ type }) => type)).size !== 1 && !targets.every(({ pairing }) => pairing && ids.has(pairing.id))) {
+    throw Error('Select one type of mapping per batch, or complete related pairs.');
+  }
   const coords = (ref) => {
     const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(ref.cell);
     return [Number(row), [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0)];

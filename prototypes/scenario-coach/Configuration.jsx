@@ -37,7 +37,7 @@ function replaceInput(category, i) {
 }
 
 export default function Configuration({ project, resolve, inspect, editing, correcting, toggle, focus, choose, chooseColumn, preview,
-  acceptBatch, clear, undo, canUndo, change, confirm, canCalculate, error, pairing, acceptPair, keepPair, review }) {
+  applyPreview, cancelPreview, clear, undo, canUndo, change, confirm, canCalculate, error, review }) {
   const mapping = project.mapping;
   const registry = new Map();
   const drag = useGridDrag('[data-mapping-id]', (first, last) => {
@@ -48,6 +48,7 @@ export default function Configuration({ project, resolve, inspect, editing, corr
   const decisionName = (item, i) => resolve(item.name) || 'Decision ' + (i + 1);
   const measure = [mapping.objective, ...mapping.secondary];
   const primarySheet = mapping.variables[0]?.input.sheet ?? mapping.inputs[0]?.input.sheet ?? mapping.objective.cells[0]?.sheet;
+  const pair = (table, row, col, group, index, role, patch) => ({ id: table + ':' + row + ':' + col, group, index, role, patch });
   const hasSharedInput = mapping.variables.some(({ input }) => mapping.scenarios.some((scenario) =>
     keyOf(scenario.sources[keyOf(input)]) === keyOf(input)));
 
@@ -57,7 +58,7 @@ export default function Configuration({ project, resolve, inspect, editing, corr
     registry.set(target.id, target);
     const value = resolve(ref);
     const invalid = Boolean(ref && (type === 'label' ? typeof value !== 'string' || !value.trim() :
-      !Number.isFinite(value) || (type === 'decision' && inspect(ref)?.formula !== undefined)));
+      !Number.isFinite(value) || (['decision', 'variable'].includes(type) && inspect(ref)?.formula !== undefined)));
     const status = invalid ? 'Invalid reference' : !ref ? 'Missing mapping' : project.confirmed ? 'Confirmed' : 'Suggested';
     const active = focus.some(({ id }) => id === target.id);
     const endpoints = drag.extension?.map((element) => registry.get(element.dataset.mappingId));
@@ -88,9 +89,11 @@ export default function Configuration({ project, resolve, inspect, editing, corr
   const icon = (kind, label, action, disabled = false) => editing &&
     <IconAction icon={kind} label={label} onClick={action} disabled={disabled}/>;
   function addInput(category) {
-    const type = category === 'variables' ? 'numeric' : 'decision';
+    const type = category === 'variables' ? 'variable' : 'decision';
+    const i = mapping[category].length;
     choose({ id: 'add:' + category, title: category === 'variables' ? 'New variable input' : 'New decision input', type, required: true,
-      pairing: category === 'variables' ? { i: mapping.variables.length, role: 'variable', patch: field('variables', mapping.variables.length, 'label') } : undefined,
+      pairing: pair(category === 'variables' ? 'scenarios' : 'decisions', category === 'variables' ? i + 1 : i,
+        0, category, i, 'input', field(category, i, 'label')),
       patch: (prior, input) => {
         if ([...prior.variables, ...prior.inputs].some((item) => keyOf(item.input) === keyOf(input))) throw Error('This Excel input is already mapped.');
         return { ...prior, [category]: [...prior[category], { input, label: null }] };
@@ -99,13 +102,7 @@ export default function Configuration({ project, resolve, inspect, editing, corr
   const changeMeasure = (i, action) => (prior, value) => i === 0
     ? { ...prior, objective: action(prior.objective, value) }
     : { ...prior, secondary: at(prior.secondary, i - 1, (item) => action(item, value)) };
-  function outputCell(item, i, slot, col) {
-    return cell('outputs', i, col, 'Map output cell', item.cells[slot], changeMeasure(i, (prior, value) => {
-      const cells = Array.from({ length: Math.max(prior.cells.length, slot + 1) }, (_, index) => prior.cells[index] ?? null);
-      cells[slot] = value;
-      return { ...prior, cells };
-    }), { short: true });
-  }
+  const mapOutput = (i) => changeMeasure(i, (item, value) => ({ ...item, cells: [value] }));
 
   return <section className="configuration-panel" data-dragging={Boolean(drag.extension)} data-extending={focus.length > 1} {...drag.handlers}>
     <div className="configuration-header"><h2>Analysis configuration</h2>
@@ -116,16 +113,21 @@ export default function Configuration({ project, resolve, inspect, editing, corr
       <IconAction icon="reset" label="Undo mapping change" disabled={!editing || !canUndo} onClick={undo}/>
       <IconAction icon="pencil" label="Edit Mappings" aria-pressed={editing} disabled={correcting} onClick={toggle}/>
     </div>
-    {editing && (focus[0]?.heading || (focus.length === 1 && focus[0].ref && !focus[0].required) || pairing || preview) ? <div className="configuration-instructions">
-      {focus[0]?.heading && <button onClick={() => choose(focus[0].heading)}>Map scenario name</button>}{' '}
-      {focus.length === 1 && focus[0].ref && !focus[0].required && <button onClick={clear}>Clear mapping</button>}{' '}
-      {pairing && <div className="mapping-preview"><span>Check the suggested label/input pair.</span>{' '}
-        {pairing.candidates.map((ref) => <button key={keyOf(ref)} onClick={() => acceptPair(ref)}>{ref.cell}</button>)}{' '}
-        <button onClick={keepPair}>Keep current</button></div>}
+    {editing && (focus[0]?.heading || (focus.length === 1 && focus[0].ref && !focus[0].required) || preview) ? <div className="configuration-instructions">
+      {!preview && focus[0]?.heading && <button onClick={() => choose(focus[0].heading)}>Map scenario name</button>}{' '}
+      {!preview && focus.length === 1 && focus[0].ref && !focus[0].required && <button onClick={clear}>Clear mapping</button>}{' '}
       {preview && <div className="mapping-preview">
-        <strong>Review batch assignments</strong>
-        <ul>{preview.map(({ target, ref }) => <li key={target.id} title={addressOf(ref)}>{target.title} → {ref.cell}</li>)}</ul>
-        <button onClick={acceptBatch}>Apply batch</button>
+        <strong>{preview.batch ? 'Review batch assignments' : 'Suggested related mapping'}</strong>
+        <div className="table-wrap"><table><thead><tr><th>Selected mapping</th><th>Cell</th><th>Content</th></tr></thead><tbody>
+          {preview.assignments.map(({ target, ref }) => <tr key={target.id}><td>{target.title}</td><td>{ref.cell}</td><td>{formatExcelValue(resolve(ref), inspect(ref)?.format)}</td></tr>)}
+          {preview.suggestions.map(({ id, role, ref, explicit }) => <tr key={id}><td>Suggested {role.toLowerCase()}{preview.batch && ' for ' + explicit.cell}</td>
+            <td>{ref.cell}</td><td>{formatExcelValue(resolve(ref), inspect(ref)?.format)}</td></tr>)}
+        </tbody></table></div>
+        <div className="mapping-slot">
+          <IconAction icon="check" label={preview.batch ? 'Apply batch' : 'Accept related mapping'} onClick={() => applyPreview(true)}/>
+          {preview.suggestions.length > 0 && <IconAction icon="close" label={preview.batch ? 'Apply batch without suggestions' : 'Decline related mapping'} onClick={() => applyPreview(false)}/>}
+          {preview.batch && <button onClick={cancelPreview}>Cancel batch</button>}
+        </div>
       </div>}
     </div> : null}
     <details open><summary>Uncertain Variables &amp; Scenarios</summary>
@@ -145,10 +147,10 @@ export default function Configuration({ project, resolve, inspect, editing, corr
           const indicator = inspect(item.input)?.formula !== undefined;
           return <tr key={keyOf(item.input)}>
             {cell('scenarios', i + 1, 0, 'Label for ' + name, item.label, field('variables', i, 'label'), { type: 'label', show: resolve(item.label) || '—',
-              scope: 'row', pairing: { i, role: 'label', patch: replaceInput('variables', i) },
+              scope: 'row', pairing: pair('scenarios', i + 1, 1, 'variables', i, 'label', replaceInput('variables', i)),
               actions: icon('minus', 'Remove variable ' + name, () => change(removeInputs(mapping, 'variables', [i]))) })}
           {cell('scenarios', i + 1, 1, 'Variable input for ' + name, item.input, replaceInput('variables', i), { type: 'variable', required: true,
-            pairing: { i, role: 'variable', patch: field('variables', i, 'label') } })}
+            pairing: pair('scenarios', i + 1, 0, 'variables', i, 'input', field('variables', i, 'label')) })}
           {mapping.scenarios.map((scenario, j) => {
             const ref = scenario.sources[keyOf(item.input)];
             const className = j === 0 ? 'scenario-divider' : undefined;
@@ -166,10 +168,10 @@ export default function Configuration({ project, resolve, inspect, editing, corr
           const title = resolve(item.label) || item.input.cell;
           return <tr key={keyOf(item.input)}>
             {cell('decisions', i, 0, 'Decision label for ' + title, item.label, field('inputs', i, 'label'),
-              { scope: 'row', type: 'label', show: resolve(item.label) || '—',
+              { scope: 'row', type: 'label', show: resolve(item.label) || '—', pairing: pair('decisions', i, 1, 'inputs', i, 'label', replaceInput('inputs', i)),
                 actions: icon('minus', 'Remove decision variable ' + title, () => change(removeInputs(mapping, 'inputs', [i]))) })}
             {cell('decisions', i, 1, 'Decision input for ' + title, item.input, replaceInput('inputs', i),
-            { type: 'decision', required: true })}</tr>;
+            { type: 'decision', required: true, pairing: pair('decisions', i, 0, 'inputs', i, 'input', field('inputs', i, 'label')) })}</tr>;
         })}</tbody>
       </table></div>
       {icon('plus', 'Add decision variable', () => addInput('inputs'), mapping.inputs.length >= 12)}
@@ -180,8 +182,10 @@ export default function Configuration({ project, resolve, inspect, editing, corr
         <tbody>{measure.map((item, i) => {
           const title = resolve(item.label) || '—';
           return <tr key={i}>{cell('outputs', i, 0, 'Output label ' + (i + 1), item.label,
-            changeMeasure(i, (output, label) => ({ ...output, label })), { scope: 'row', type: 'label', show: title })}
-          {outputCell(item, i, 0, 1)}
+            changeMeasure(i, (output, label) => ({ ...output, label })), { scope: 'row', type: 'label', show: title,
+              pairing: pair('outputs', i, 1, 'outputs', i, 'label', mapOutput(i)) })}
+          {cell('outputs', i, 1, 'Map output cell', item.cells[0], mapOutput(i), { pairing: pair('outputs', i, 0, 'outputs', i, 'output',
+            changeMeasure(i, (output, label) => ({ ...output, label }))) })}
           <td><div className="mapping-slot">{i === 0 ? 'Primary' : editing ?
             <button type="button" className="objective-role" aria-label={'Make ' + title + ' primary'}
               onClick={() => change(promoteObjective(mapping, i - 1))}>Secondary</button> : 'Secondary'}
@@ -193,7 +197,7 @@ export default function Configuration({ project, resolve, inspect, editing, corr
     </details>
     <div className="configuration-confirm">
       <span role="status">{project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
-      <IconAction icon="check" label="Confirm Configuration" data-confirmed={project.confirmed} disabled={!canCalculate || Boolean(pairing)}
+      <IconAction icon="check" label="Confirm Configuration" data-confirmed={project.confirmed} disabled={!canCalculate || Boolean(preview) || correcting}
         onClick={confirm}/>
     </div>
   </section>;

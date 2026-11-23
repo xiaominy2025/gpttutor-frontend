@@ -68,8 +68,25 @@ async function check() {
       await page.getByRole('button', { name: 'Edit Mappings' }).click();
       assert.ok(await page.getByRole('button', { name: 'Correct Model' }).isDisabled());
       await page.getByRole('button', { name: 'Edit Mappings' }).click();
+      const divider = page.getByRole('separator', { name: 'Resize workspace panels' });
+      let priorSplit = '50';
+      if (width === 1440) {
+        assert.equal(await divider.getAttribute('aria-valuenow'), priorSplit);
+        await divider.scrollIntoViewIfNeeded();
+        const box = await divider.boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + 45);
+        await page.mouse.down(); await page.mouse.move(box.x + 64, box.y + 45); await page.mouse.up();
+        priorSplit = await divider.getAttribute('aria-valuenow');
+        assert.ok(Number(priorSplit) > 50);
+      }
       await page.getByRole('button', { name: 'Correct Model' }).click();
       assert.ok(await page.getByRole('button', { name: 'Edit Mappings' }).isDisabled());
+      assert.ok(await page.getByRole('button', { name: 'Confirm Configuration' }).isDisabled());
+      if (width === 1440) {
+        assert.equal(await divider.getAttribute('aria-valuenow'), '25');
+        await divider.focus(); await page.keyboard.press('ArrowRight');
+        assert.equal(await divider.getAttribute('aria-valuenow'), '28');
+      }
       await page.locator('.sheet-grid td[data-cell="B47"]').click();
       await page.getByLabel('Formula / value').fill('Revised profit label');
       await page.getByRole('button', { name: 'Apply model edit' }).click();
@@ -77,12 +94,23 @@ async function check() {
         .getByRole('rowheader', { name: /^Output label 1: Revised profit label/ }).waitFor();
       await page.getByRole('button', { name: 'Undo model correction' }).click();
       await page.getByRole('cell', { name: /^C35 / }).click();
-      if (output) await page.locator('.output-panel > section').first().screenshot({ path: resolve(output, label + '-correct-model.png') });
+      if (output) await page.screenshot({ path: resolve(output, label + '-expanded-correction.png') });
+      await page.getByLabel('Formula / value').fill('=NOT_SUPPORTED(1)');
+      await page.getByRole('button', { name: 'Confirm Model Corrections' }).click();
+      await page.locator('.model-confirm [role="alert"]').waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Correct Model' }).getAttribute('aria-pressed'), 'true');
+      await page.keyboard.press('Escape');
       await page.getByLabel("Formula / value").fill('=B35*1.02+1000');
       await page.getByRole('button', { name: 'Apply model edit' }).click();
-      await page.getByText(/Analysis is stale/).waitFor();
+      assert.equal(await page.getByText(/Analysis is stale/).count(), 0);
       await page.getByRole('button', { name: 'Undo model correction' }).click();
       assert.equal(await page.getByText(/Analysis is stale/).count(), 0);
+      await page.getByLabel('Formula / value').fill('=B35*1.02+2000');
+      await page.getByRole('button', { name: 'Apply model edit' }).click();
+      await page.getByRole('button', { name: 'Correct Model' }).click();
+      await page.getByRole('button', { name: 'Discard corrections' }).click();
+      await page.getByRole('cell', { name: /^C35 4,080,000/ }).waitFor();
+      await page.getByRole('button', { name: 'Correct Model' }).click();
       await page.getByLabel("Formula / value").fill('=B35*1.02+10000');
       await page.getByRole('button', { name: 'Apply model edit' }).click();
       await page.getByRole('cell', { name: /^C35 4,090,000/ }).waitFor();
@@ -91,6 +119,15 @@ async function check() {
       await page.getByRole('button', { name: 'Apply model edit' }).click();
       await page.getByRole('cell', { name: /^A1 V0.3 export validation/ }).waitFor();
       assert.ok(await page.getByRole('button', { name: 'Scenario Results', exact: true }).isDisabled());
+      assert.ok(await page.getByRole('button', { name: 'Save Project' }).isDisabled());
+      await page.getByRole('button', { name: 'Correct Model' }).click();
+      await page.getByRole('group', { name: 'Pending model corrections' }).waitFor();
+      await page.getByRole('button', { name: 'Continue correcting' }).click();
+      await page.getByRole('button', { name: 'Confirm Model Corrections' }).click();
+      await page.getByText(/Analysis is stale/).waitFor();
+      await page.getByText('Configuration confirmed').waitFor();
+      if (width === 1440) assert.equal(await divider.getAttribute('aria-valuenow'), priorSplit);
+      if (output) await page.screenshot({ path: resolve(output, label + '-restored-workspace.png') });
       await page.getByRole('button', { name: 'Refresh analysis' }).click();
 
       for (const [control, suffix] of [['Export Excel Model', 'model'], ['Export Complete Analysis', 'analysis']]) {
@@ -126,6 +163,9 @@ async function check() {
       if (output) await configuration.screenshot({ path: resolve(output, label + '-single-selection.png') });
       if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Capital planning economic model');
       await page.getByRole('cell', { name: /^C38 / }).click();
+      await page.getByText('Suggested related mapping').waitFor();
+      if (output) await configuration.screenshot({ path: resolve(output, label + '-related-confirmation.png') });
+      await page.getByRole('button', { name: 'Decline related mapping' }).click();
       await objective.getByRole('cell', { name: /^Map output cell: C38/ }).waitFor();
       await objective.locator('th[data-review]').waitFor();
       if (output) await configuration.screenshot({ path: resolve(output, label + '-related-review.png') });
@@ -138,10 +178,20 @@ async function check() {
         await outputCells.getByRole('cell', { name: /^Map output cell: C19/ }).click({ modifiers: ['Shift'] });
         await page.getByRole('cell', { name: /^C38 / }).click();
         await page.getByRole('cell', { name: /^C39 / }).click({ modifiers: ['Shift'] });
-        await page.getByRole('button', { name: 'Apply batch' }).click();
+        await page.getByText('Review batch assignments').waitFor();
+        if (output) await configuration.screenshot({ path: resolve(output, label + '-batch-related-confirmation.png') });
+        await page.getByRole('button', { name: 'Apply batch without suggestions' }).click();
         assert.equal(await outputCells.locator('th[data-review]').count(), 2);
         await page.getByRole('button', { name: 'Undo mapping change' }).click();
         assert.equal(await outputCells.locator('th[data-review]').count(), 0);
+        await outputCells.getByRole('cell', { name: /^Map output cell: C47/ }).click();
+        await outputCells.getByRole('cell', { name: /^Map output cell: C19/ }).click({ modifiers: ['Shift'] });
+        await page.getByRole('cell', { name: /^C38 / }).click();
+        await page.getByRole('cell', { name: /^C39 / }).click({ modifiers: ['Shift'] });
+        await page.getByRole('button', { name: 'Apply batch', exact: true }).click();
+        assert.equal(await outputCells.locator('th[data-review]').count(), 0);
+        await outputCells.getByRole('rowheader', { name: /^Output label 1: Total cost/ }).waitFor();
+        await page.getByRole('button', { name: 'Undo mapping change' }).click();
       }
 
       const scenarios = page.getByRole('table', { name: 'Uncertain Variables and Scenarios' });
@@ -156,6 +206,7 @@ async function check() {
       const inputAddress = label === 'original' ? 'B8' : secondCells[0];
       await scenarios.getByRole('cell', { name: new RegExp('^Variable input for ' + inputAddress + ':') }).click();
       await page.locator('.sheet-grid').getByRole('cell', { name: new RegExp('^' + inputAddress + ' ') }).click();
+      await page.getByRole('button', { name: 'Accept related mapping' }).click();
       await scenarios.getByRole('rowheader', { name: /^Label for Sales demand growth:/ }).waitFor();
       if (width === 1440) {
         await drag(page, scenarios.getByRole('cell', { name: /^Sales demand growth for Likely case:/ }),
@@ -173,7 +224,7 @@ async function check() {
         page.getByRole('cell', { name: new RegExp('^' + columns[2] + ' ') }));
       else await page.getByRole('cell', { name: new RegExp('^' + columns[2] + ' ') }).click({ modifiers: ['Shift'] });
       await page.getByText('Review batch assignments').waitFor();
-      assert.equal(await page.locator('.mapping-preview li').count(), 4);
+      assert.equal(await page.locator('.mapping-preview tbody tr').count(), 4);
       if (output) await configuration.screenshot({ path: resolve(output, label + '-selection.png') });
       await page.getByRole('button', { name: 'Apply batch' }).click();
       await page.getByText(/Configuration requires review/).waitFor();

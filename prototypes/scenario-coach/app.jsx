@@ -55,6 +55,7 @@ function App() {
   const [verified, setVerified] = useState(false);
   const [revising, setRevising] = useState(false);
   const [mapped, setMapped] = useState(null);
+  const [pendingCorrection, setPendingCorrection] = useState(false);
   const [originalBytes, setOriginalBytes] = useState(null);
   const [workspaceKey, setWorkspaceKey] = useState(0);
   const projectPicker = useRef(null);
@@ -219,10 +220,10 @@ function App() {
       <div className="workbench-top">
         <h1>Scenario Analysis Coach</h1>
         <div className="toolbar" role="group" aria-label="Project controls">
-          <ProjectAction kind="new" name="New Project" disabled={busy} onClick={() =>
+          <ProjectAction kind="new" name="New Project" disabled={busy || pendingCorrection} onClick={() =>
             canReplace() && replace(null, [], structuredClone(initialSettings), false, 'New project')}/>
-          <ProjectAction kind="open" name="Open Project" disabled={busy} onClick={() => projectPicker.current.click()}/>
-          <ProjectAction kind="save" name="Save Project" disabled={busy || !file || Boolean(draft) || mapped?.migration} onClick={save}/>
+          <ProjectAction kind="open" name="Open Project" disabled={busy || pendingCorrection} onClick={() => projectPicker.current.click()}/>
+          <ProjectAction kind="save" name="Save Project" disabled={busy || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={save}/>
           <input hidden ref={projectPicker} type="file" accept=".json" onChange={(event) => load(event, true)}/>
           <div id="scenario-project-exports"/>
         </div>
@@ -230,7 +231,7 @@ function App() {
       <div className="file-line">
         <input hidden ref={workbookPicker} aria-label="Excel economic model" disabled={busy}
           type="file" accept=".xlsx" onChange={(event) => load(event, false)}/>
-        <IconAction icon="upload" label="Upload Excel" disabled={busy} onClick={() => workbookPicker.current.click()}>Upload Excel</IconAction>
+        <IconAction icon="upload" label="Upload Excel" disabled={busy || pendingCorrection} onClick={() => workbookPicker.current.click()}>Upload Excel</IconAction>
         <div><span>{file?.name ?? 'No Excel workbook loaded.'}</span>
           <p role="status">{busy ? 'Reading local file…' : status}</p></div>
       </div>
@@ -251,7 +252,7 @@ function App() {
         }}>Review mappings</button>}
       </section>}
       {file && mapped && !mapped.migration && <MappedWorkspace key={workspaceKey} sheets={sheets} project={mapped} file={file}
-        bytes={originalBytes} update={(next) => {
+        bytes={originalBytes} onCorrectionPending={setPendingCorrection} update={(next) => {
           setMapped(next); setDirty(true); setStatus('Unsaved changes');
         }}/>}
       {file && !mapped && <div className="workbench" aria-busy={busy}>

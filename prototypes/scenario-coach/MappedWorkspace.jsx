@@ -6,9 +6,9 @@ import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
 import { downloadWorkbook } from './workbook-export.js';
 import IconAction from './IconAction.jsx';
 import Configuration from './Configuration.jsx';
-import { carryReview, relatedReview } from './configuration-review.js';
+import { carryReview } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
-import { pairingAction, relatedVariableCells } from './variable-pairing.js';
+import { planRelatedMappings } from './variable-pairing.js';
 import { inRectangle, useGridDrag } from './grid-selection.js';
 
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
@@ -27,7 +27,7 @@ function useValidation(sheets, project) {
   }, [sheets, project]);
 }
 
-export default function MappedWorkspace({ sheets, project, update, file, bytes }) {
+export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending }) {
   const [tab, setTab] = useState('Economic Model');
   const [sheetName, setSheetName] = useState(() => {
     const mappedSheet = project.mapping.variables[0]?.input.sheet;
@@ -43,18 +43,30 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   const [history, setHistory] = useState([]);
   const review = project.review ?? [];
   const [corrections, setCorrections] = useState([]);
+  const [pendingEdits, setPendingEdits] = useState(null);
+  const [exitCorrection, setExitCorrection] = useState(false);
+  const [split, setSplit] = useState(50);
+  const [correctionSplit, setCorrectionSplit] = useState(25);
   const [stale, setStale] = useState(false);
-  const [pairing, setPairing] = useState(null);
   const [edit, setEdit] = useState(null);
   const [error, setError] = useState('');
+  const hasPending = correcting && Boolean(pendingEdits || edit !== null);
+  useEffect(() => {
+    onCorrectionPending(hasPending);
+    if (!hasPending) return;
+    const warn = (event) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => { window.removeEventListener('beforeunload', warn); onCorrectionPending(false); };
+  }, [hasPending, onCorrectionPending]);
   const reference = project.reference ?? 0;
   const [trial, setTrial] = useState({});
   const [decision, setDecision] = useState(0);
   const [curveKey, setCurveKey] = useState('');
   const [narrative, setNarrative] = useState(false);
-  const validation = useValidation(sheets, project);
+  const draftProject = useMemo(() => pendingEdits ? { ...project, edits: pendingEdits } : project, [project, pendingEdits]);
+  const validation = useValidation(sheets, draftProject);
   const { current } = validation;
-  const analysis = stale ? null : validation.analysis;
+  const analysis = stale || correcting ? null : validation.analysis;
   const selected = selection.at(-1);
   const sheet = validation.sheets.find((item) => item.name === sheetName);
   const selectionKeys = new Set(selection.map(keyOf));
@@ -67,6 +79,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     update({ ...project, mapping, confirmed, reference: 0, review: nextReview });
   };
   function choose(row, col, event, start = anchor) {
+    if (correcting && edit !== null) { setError('Apply the cell edit or press Escape to clear it.'); return; }
     const ref = { sheet: sheetName, cell: columnName(col) + row };
     let next;
     if (event.shiftKey && start?.sheet === sheetName) {
@@ -91,7 +104,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
   }
   function chooseTarget(target, event, registry, start = targets[0]) {
-    if (pairing) { setError('Review the suggested pair first.'); return; }
+    if (preview) { setError('Review or cancel the current mapping first.'); return; }
     const first = start;
     const sameTable = first?.table && first.table === target.table;
     if (event?.shiftKey && sameTable) {
@@ -108,17 +121,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     setTab('Economic Model'); setSelection([]); setAnchor(null); setPreview(null); setError(''); setEdit(null);
   }
   function chooseColumn(cells, heading) {
-    if (pairing) { setError('Review the suggested pair first.'); return; }
+    if (preview) { setError('Review or cancel the current mapping first.'); return; }
     if (!cells.length) { chooseTarget(heading); return; }
     clearSelection();
     setTargets(cells.map((item, i) => ({ ...item, row: i + 1, heading })));
     setTab('Economic Model');
   }
-  function changeMapping(mapping, track = false) {
-    setPairing(null);
+  function changeMapping(mapping, nextReview = carryReview(review, project.mapping, mapping)) {
     setHistory((prior) => [...prior.slice(-29), { ...project, review }]);
-    const nextReview = track ? [...new Set([...review, ...relatedReview(project.mapping, mapping)])]
-      : carryReview(review, project.mapping, mapping);
     setMapping(mapping, false, nextReview);
     clearSelection();
   }
@@ -129,45 +139,39 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
       } else {
         const value = resolve(ref);
         const valid = target.type === 'label' ? typeof value === 'string' && value.trim()
-          : Number.isFinite(value) && (target.type !== 'decision' || inspect(ref)?.formula === undefined);
+          : Number.isFinite(value) && (!['decision', 'variable'].includes(target.type) || inspect(ref)?.formula === undefined);
         if (!valid) throw Error(target.title + ': select ' + (target.type === 'label' ? 'an Excel text cell.'
-          : target.type === 'decision' ? 'a controllable numerical input cell.' : 'a numerical Excel cell.'));
+          : ['decision', 'variable'].includes(target.type) ? 'a controllable numerical input cell.' : 'a numerical Excel cell.'));
       }
       return target.patch(mapping, ref);
     }, project.mapping);
   }
-  function applyAssignments(assignments) {
+  function applyPreview(plan, accept) {
     try {
-      let mapping = patchAssignments(assignments);
-      let suggestion;
-      const { target, ref } = assignments[0];
-      if (assignments.length === 1 && target.pairing && ref) {
-        const { i, role, patch } = target.pairing;
-        const other = mapping.variables[i]?.[role === 'label' ? 'input' : 'label'];
-        const candidates = relatedVariableCells(validation.sheets, ref, role, resolve)
-          .filter((candidate) => role !== 'label' || ![...mapping.variables, ...mapping.inputs].some((item) =>
-            item !== mapping.variables[i] && keyOf(item.input) === keyOf(candidate)));
-        const action = pairingAction(other, candidates);
-        if (action === 'apply') mapping = patch(mapping, candidates[0]);
-        if (action === 'suggest') suggestion = { candidates: candidates.filter((candidate) => keyOf(candidate) !== keyOf(other)), patch };
-      }
-      changeMapping(mapping, true);
-      if (suggestion) setPairing(suggestion);
-    }
-    catch (failure) { setError(failure.message); }
+      const approved = accept ? plan.suggestions : [];
+      const mapping = approved.reduce((next, { patch, ref }) => patch(next, ref), plan.mapping);
+      const cleared = new Set([...plan.cleared, ...approved.map(({ id }) => id)]);
+      changeMapping(mapping, [...new Set([...review, ...plan.review])].filter((id) => !cleared.has(id)));
+    } catch (failure) { setError(failure.message); }
+  }
+  function propose(assignments, batch = false) {
+    const mapping = patchAssignments(assignments);
+    const related = planRelatedMappings(assignments, mapping, validation.sheets, resolve);
+    const plan = { ...related, assignments, mapping, batch };
+    if (batch || related.suggestions.length) setPreview(plan);
+    else applyPreview(plan, false);
   }
   function selectSource(refs, extended) {
-    if (!editing || !targets.length) return;
-    setPreview(null);
+    if (!editing || !targets.length || preview) return;
     if (targets.length === 1 && refs.length === 1 && !targets[0].heading) {
-      applyAssignments([{ target: targets[0], ref: refs[0] }]);
+      try { propose([{ target: targets[0], ref: refs[0] }]); }
+      catch (failure) { setError(failure.message); }
       return;
     }
     if (refs.length !== targets.length && !extended) return;
     try {
       const assignments = matchMappingCells(targets, refs);
-      patchAssignments(assignments);
-      setPreview(assignments);
+      propose(assignments, true);
       setError('');
     } catch (failure) { setError(failure.message); }
   }
@@ -177,7 +181,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
     update({ ...project, mapping: snapshot.mapping, confirmed: snapshot.confirmed, reference: snapshot.reference, review: snapshot.review });
     setNarrative(false); setTrial({}); setDecision(0);
     setHistory((prior) => prior.slice(0, -1));
-    setPairing(null);
     clearSelection();
   }
   function toggleEditing() {
@@ -188,39 +191,66 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   }
   function toggleCorrection() {
     if (editing) return;
-    setMode(correcting ? 'read' : 'correction');
-    setPairing(null); setEdit(null);
-    clearSelection();
+    if (correcting) {
+      if (pendingEdits || edit !== null) setExitCorrection(true);
+      else finishCorrection();
+      return;
+    }
+    setCorrectionSplit(25);
+    setMode('correction');
+    setError('');
+  }
+  function finishCorrection() {
+    setPendingEdits(null); setCorrections([]); setEdit(null); setExitCorrection(false);
+    setMode('read'); setError('');
+  }
+  function correctionEdits() {
+    const edits = pendingEdits ?? project.edits;
+    return edit === null || !selected ? edits : [...edits.filter((item) => keyOf(item) !== keyOf(selected)), prepareEdit(selected, edit)];
   }
   useEffect(() => {
     const escape = (event) => {
       if (event.key !== 'Escape' || (!targets.length && !selection.length)) return;
       event.preventDefault();
+      if (correcting && edit !== null) { setEdit(null); setError(''); return; }
       setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [targets.length, selection.length]);
+  }, [targets.length, selection.length, correcting, edit]);
   function applyEdit(event) {
     event.preventDefault();
     if (!correcting || !selected || edit === null) return;
-    const edits = [...project.edits.filter((item) => keyOf(item) !== keyOf(selected)), prepareEdit(selected, edit)];
+    const edits = correctionEdits();
     try {
       checkWorkbook(sheets, edits);
-      setCorrections((prior) => [...prior.slice(-29), { edits: project.edits, stale }]);
-      update({ ...project, edits });
-      setStale(project.confirmed);
-      setNarrative(false);
+      setCorrections((prior) => [...prior.slice(-29), pendingEdits]);
+      setPendingEdits(edits);
       setEdit(null);
       setError('');
     } catch (failure) { setError(failure.message); }
   }
   function undoCorrection() {
-    const snapshot = corrections.at(-1);
-    if (!snapshot) return;
-    update({ ...project, edits: snapshot.edits });
+    if (!corrections.length) return;
+    setPendingEdits(corrections.at(-1));
     setCorrections((prior) => prior.slice(0, -1));
-    setStale(snapshot.stale); setNarrative(false); setEdit(null); setError('');
+    setEdit(null); setError('');
+  }
+  function confirmCorrections() {
+    try {
+      const edits = correctionEdits();
+      if (edits === project.edits) { finishCorrection(); return; }
+      const checked = checkWorkbook(sheets, edits);
+      let mappingError;
+      if (project.confirmed) {
+        try { createAnalysis(checked.engine, checked.sheets, project.mapping); }
+        catch (failure) { mappingError = failure.message; }
+      }
+      update({ ...project, edits, confirmed: project.confirmed && !mappingError });
+      setStale(project.confirmed && !mappingError); setNarrative(false); setTrial({});
+      finishCorrection();
+      if (mappingError) setError('Review configuration: ' + mappingError);
+    } catch (failure) { setError(failure.message); }
   }
   function refreshAnalysis() {
     if (validation.mappingError) { setError(validation.mappingError); return; }
@@ -238,6 +268,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   }
   async function exportModel(includeResults) {
     try {
+      if (correcting) return;
       if (!current) throw Error(validation.workbookError);
       if (includeResults && !analysis) throw Error('Confirm a valid analysis setup before exporting results.');
       await downloadWorkbook(bytes, project.edits, validation, includeResults ? analysis : null, reference, file.name);
@@ -268,21 +299,26 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
       const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(ref.cell);
       return { table: sheetName, row: Number(row), col: [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) };
     });
-  return <div className="workbench mapped-workspace">
+  const proportion = correcting ? correctionSplit : split;
+  function resize(value) {
+    const updateSplit = correcting ? setCorrectionSplit : setSplit;
+    updateSplit(Math.min(70, Math.max(20, value)));
+  }
+  return <div className="workbench mapped-workspace" data-correcting={correcting}
+    style={{ '--config-share': proportion + 'fr', '--model-share': (100 - proportion) + 'fr' }}>
     {exportToolbar && createPortal(<div className="view-switch export-actions">
-      <IconAction icon="download" label="Export Excel Model" disabled={!current} onClick={() => exportModel(false)}/>
+      <IconAction icon="download" label="Export Excel Model" disabled={!current || correcting} onClick={() => exportModel(false)}/>
       <IconAction icon="download" label="Export Complete Analysis" disabled={!analysis} onClick={() => exportModel(true)}/>
     </div>, exportToolbar)}
     <div>
       <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} correcting={correcting} toggle={toggleEditing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
-        acceptBatch={() => applyAssignments(preview)}
-        review={review} pairing={pairing} acceptPair={(ref) => {
-          try { changeMapping(pairing.patch(project.mapping, ref), true); } catch (failure) { setError(failure.message); }
-        }} keepPair={() => setPairing(null)}
-        clear={() => applyAssignments([{ target: targets[0], ref: null }])}
+        applyPreview={(accept) => applyPreview(preview, accept)} cancelPreview={clearSelection} review={review}
+        clear={() => {
+          try { propose([{ target: targets[0], ref: null }]); } catch (failure) { setError(failure.message); }
+        }}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
-        confirm={confirm} canCalculate={Boolean(validation.engine)} error={error || validation.workbookError || validation.mappingError || viewError}/>
+        confirm={confirm} canCalculate={Boolean(validation.engine)} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
       {analysis && <section><div className="mapping-heading exploration-heading"><h2>What-If Analysis</h2>
         <IconAction icon="reset" label="Reset exploration" disabled={!Object.keys(trial).length} onClick={() => setTrial({})}/></div>
         <label>Load scenario<select value={reference} onChange={(event) => {
@@ -303,6 +339,17 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
         {live && <p>Live {analysis.measures[0].title}: <strong>{fmt(live.values[0])}</strong></p>}
       </section>}
     </div>
+    <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
+      aria-valuemin={20} aria-valuemax={70} aria-valuenow={proportion} tabIndex={0}
+      onPointerDown={(event) => { if (event.button === 0) { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); } }}
+      onPointerMove={(event) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const box = event.currentTarget.parentElement.getBoundingClientRect();
+        resize((event.clientX - box.left) / box.width * 100);
+      }} onKeyDown={(event) => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
+      }}/>
     <div className="output-panel">
       <section>
         <div className="view-switch" role="group" aria-label="Workbook views">
@@ -313,7 +360,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
         {tab === 'Economic Model' && <>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
           <h2>Data &amp; Model</h2>
-          <select aria-label="Worksheet" value={sheetName} onChange={(event) => { setSheetName(event.target.value); setSelection([]); setEdit(null); }}>
+          <select aria-label="Worksheet" value={sheetName} onChange={(event) => {
+            if (correcting && edit !== null) { setError('Apply the cell edit or press Escape to clear it.'); return; }
+            setSheetName(event.target.value); setSelection([]); setEdit(null);
+          }}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
             <output aria-label="Selected cell">{selected?.cell ?? '—'}</output>
             <input aria-label="Formula / value" readOnly={!correcting || !selected || selection.length !== 1} value={edit ?? (selectedCell?.formula !== undefined
@@ -348,6 +398,16 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
                 })}</tr>)}</tbody>
             </table>
           </div>
+          {correcting && <div className="configuration-confirm model-confirm">
+            {error && <p role="alert" className="configuration-error">{error}</p>}
+            {exitCorrection && <div className="correction-exit" role="group" aria-label="Pending model corrections">
+              <span>Pending corrections</span>
+              <button onClick={confirmCorrections}>Confirm corrections</button>
+              <button onClick={finishCorrection}>Discard corrections</button>
+              <button onClick={() => setExitCorrection(false)}>Continue correcting</button>
+            </div>}
+            <IconAction icon="check" label="Confirm Model Corrections" onClick={confirmCorrections}/>
+          </div>}
         </>}
         {stale && project.confirmed && <p className="model-stale">Analysis is stale after a model correction.{' '}
           <button onClick={refreshAnalysis}>Refresh analysis</button></p>}

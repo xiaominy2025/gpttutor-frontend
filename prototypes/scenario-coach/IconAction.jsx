@@ -1,6 +1,7 @@
 import React from 'react';
 
 const paths = {
+  close: 'm6 6 12 12M18 6 6 18',
   plus: 'M12 5v14M5 12h14',
   check: 'm5 12 4 4L19 6',
   minus: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12h8',

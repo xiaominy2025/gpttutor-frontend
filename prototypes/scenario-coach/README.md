@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.33
+# Scenario Analysis Coach V0.34
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -18,6 +18,10 @@ Map the controllable Excel inputs that together define one proposed decision, th
 The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last correction during the session. Applied corrections mark confirmed analysis stale until it is refreshed. Save/Open continues to recalculate from the restored workbook, corrections, and configuration.
 
 ## Calculation compatibility
+
+Paired-mapping suggestions use nearby workbook cells, their types, and formula references for variable, decision, and output mappings. Accept applies the suggested counterpart with the explicit selection. Decline keeps the explicit selection and leaves only the unresolved counterpart highlighted. Batches present one preview, and Undo restores the complete mapping operation. If the workbook supports multiple plausible matches, map the counterpart manually.
+
+The desktop divider can be dragged or moved with the arrow keys. Correct Model opens with approximately 75% of the workspace and restores the earlier split when it closes. Cell edits are staged until **Confirm Model Corrections**. Clicking the active pencil with pending corrections offers confirmation, discard, and continuation. An invalid formula leaves the draft in place. Confirmed edits that invalidate a mapping require configuration review before analysis can run again.
 
 The generalized evaluator resolves worksheet-qualified references, single-cell names, arithmetic, concatenation, MIN and SUM, and bounded ranges. It detects unsupported formula syntax, unknown worksheets, circular or overly deep dependencies, unsupported array/shared/data-table formulas, external workbook links, connections, and iterative calculation. Users can inspect a workbook even when calculation is unavailable. Before analysis the evaluator checks source formula results against the workbook's saved Excel caches. A match on a new workbook should be followed by independent desktop Excel checks across edited inputs before relying on scenario results for decisions.
 
