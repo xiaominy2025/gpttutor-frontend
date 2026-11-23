@@ -35,9 +35,23 @@ async function check() {
       assert.equal(await page.getByRole('table', { name: 'Uncertain Variables and Scenarios' })
         .getByText('Unit price growth', { exact: true }).count(), 1);
       assert.equal(await page.getByRole('button', { name: 'Upload Excel' }).count(), 1);
+      const workspaceViews = page.getByRole('group', { name: 'Workbook views' });
+      assert.equal(await workspaceViews.getByRole('button').count(), 4);
+      assert.equal(await page.locator('.output-panel').getByRole('group', { name: 'Workbook views' }).count(), 0);
+      if (width === 1440) {
+        const nav = await workspaceViews.boundingBox();
+        const upload = await page.getByRole('button', { name: 'Upload Excel' }).boundingBox();
+        const left = await page.locator('.configuration-panel').boundingBox();
+        const right = await page.locator('.output-panel > section').boundingBox();
+        assert.equal(nav.x, right.x);
+        assert.equal(upload.x, left.x);
+        assert.equal(left.y, right.y);
+        assert.ok(Math.abs(upload.y - nav.y) < 10);
+        if (output) await page.screenshot({ path: resolve(output, 'workspace-navigation.png') });
+      }
       assert.equal(await page.getByRole('button', { name: 'Edit Mappings' }).evaluate((element) => element.offsetWidth), 44);
       assert.equal(await decisions.getByText('Output slot').count(), 0);
-      if (output) await page.locator('.mapped-workspace > div:first-child > section').first()
+      if (output) await page.locator('.configuration-panel')
         .screenshot({ path: resolve(output, label + '-configuration.png') });
       if (output) await decisions.screenshot({ path: resolve(output, label + '-decision-variables.png') });
       if (output) await page.getByRole('table', { name: 'Objectives and Outputs' })
@@ -45,6 +59,11 @@ async function check() {
       assert.ok(await page.getByRole('button', { name: 'Scenario Results', exact: true }).isDisabled());
       await page.getByRole('button', { name: 'Edit Mappings' }).click();
       await page.getByRole('radio', { name: 'Make Profit change primary' }).check();
+      const radio = await page.getByRole('radio', { name: 'Make Profit change primary' }).boundingBox();
+      assert.equal(radio.width, 17);
+      assert.equal(radio.height, 17);
+      if (output) await page.getByRole('table', { name: 'Objectives and Outputs' })
+        .screenshot({ path: resolve(output, label + '-compact-primary.png') });
       await page.getByRole('button', { name: 'Edit Mappings' }).click();
       await page.getByRole('button', { name: 'Confirm Configuration' }).click();
       if (!await page.getByText('Configuration confirmed').count())
@@ -81,6 +100,10 @@ async function check() {
         await page.mouse.down(); await page.mouse.move(box.x + 64, box.y + 45); await page.mouse.up();
         priorSplit = await divider.getAttribute('aria-valuenow');
         assert.ok(Number(priorSplit) > 50);
+        const resizedNav = await workspaceViews.boundingBox();
+        const resizedRight = await page.locator('.output-panel > section').boundingBox();
+        assert.equal(resizedNav.x, resizedRight.x);
+        assert.equal((await page.locator('.configuration-panel').boundingBox()).y, resizedRight.y);
         const column = page.getByRole('separator', { name: 'Resize column A' });
         const initialWidth = Number(await column.getAttribute('aria-valuenow'));
         await column.scrollIntoViewIfNeeded();
@@ -257,6 +280,35 @@ async function check() {
       await sourceCell(secondInput).click();
       await sourceCell(thirdInput).click({ modifiers: ['Shift'] });
       await page.getByRole('button', { name: 'Apply batch', exact: true }).click();
+      if (label === 'second' && firstInput === 'B9') {
+        const dialog = page.getByRole('dialog', { name: 'Suggested related mappings' });
+        const variableSuggestions = dialog.getByRole('checkbox', { name: /^Accept label/ });
+        const scenarioSuggestions = dialog.getByRole('checkbox', { name: /^Accept scenario assumption/ });
+        assert.equal(await variableSuggestions.count(), 2);
+        assert.equal(await scenarioSuggestions.count(), 6);
+        if (output) {
+          await page.setViewportSize({ width: 1440, height: 1000 });
+          await dialog.screenshot({ path: resolve(output, 'combined-suggestions.png') });
+          await page.setViewportSize({ width, height: 900 });
+        }
+        await variableSuggestions.first().uncheck();
+        assert.equal(await scenarioSuggestions.count(), 3);
+        await scenarioSuggestions.last().uncheck();
+        await dialog.getByRole('button', { name: 'Accept selected suggestions' }).click();
+        const firstRow = slot(secondInput).locator('..');
+        const secondRow = slot(thirdInput).locator('..');
+        assert.equal(await firstRow.locator('td[data-review]').count(), 3);
+        assert.equal(await secondRow.locator('td[data-review]').count(), 1);
+        await page.getByRole('button', { name: 'Confirm Configuration' }).click();
+        await page.getByRole('alert').filter({ hasText: 'Resolve the highlighted mapping relationships' }).waitFor();
+        await secondRow.locator('td[data-review]').click();
+        await page.getByRole('button', { name: 'Keep current assumption' }).click();
+        assert.equal(await secondRow.locator('td[data-review]').count(), 0);
+        await page.getByRole('button', { name: 'Undo mapping change' }).click();
+        assert.equal(await secondRow.locator('td[data-review]').count(), 1);
+        await page.getByRole('button', { name: 'Undo mapping change' }).click();
+        assert.equal(await slot(firstInput).count(), 0);
+      }
       await declineSuggestions();
       await slot(thirdInput).waitFor();
       assert.equal(await slot(firstInput).count(), 0);
@@ -271,7 +323,7 @@ async function check() {
       assert.equal(await scenarios.locator('[aria-selected="true"]').count(), 0);
       await scenarios.getByRole('rowheader', { name: /^Label for Sales demand growth:/ }).click();
       await page.getByRole('button', { name: 'Clear mapping' }).click();
-      assert.equal(await scenarios.locator('td[data-review]').count(), 1);
+      assert.equal(await scenarios.locator('td[data-review][data-mapping-id="scenarios:1:1"]').count(), 1);
 
 
       await scenarios.getByRole('cell', { name: new RegExp('^Variable input for ' + inputAddress + ':') }).click();

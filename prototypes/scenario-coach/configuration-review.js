@@ -28,6 +28,8 @@ export function carryReview(ids, before, after) {
     const [table, row, col] = id.split(':');
     const offset = Number(table === 'scenarios');
     const index = rows(after, table).indexOf(rows(before, table)[Number(row) - offset]);
-    return index < 0 ? [] : [table + ':' + (index + offset) + ':' + col];
+    const scenarioColumn = table === 'scenarios' && Number(col) >= 2 && before.scenarios.length !== after.scenarios.length;
+    const column = scenarioColumn ? after.scenarios.indexOf(before.scenarios[Number(col) - 2]) + 2 : Number(col);
+    return index < 0 || (scenarioColumn && column < 2) ? [] : [table + ':' + (index + offset) + ':' + column];
   });
 }

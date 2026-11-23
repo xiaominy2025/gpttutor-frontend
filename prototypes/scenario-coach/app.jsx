@@ -211,6 +211,14 @@ function App() {
   const activeLabel = (key) => settings.confirmedSetup?.variables.find(({ cell }) => cell === key)?.label ?? variables[key];
   const chosenSheet = sheets.find((sheet) => sheet.name === sheetName);
   const objective = (row) => edit({ ...settings, objective: row, secondary: settings.secondary.filter((cell) => cell !== row) });
+  const mappedWorkspace = file && mapped && !mapped.migration;
+  const upload = <div className="file-line">
+    <input hidden ref={workbookPicker} aria-label="Excel economic model" disabled={busy}
+      type="file" accept=".xlsx" onChange={(event) => load(event, false)}/>
+    <IconAction icon="upload" label="Upload Excel" disabled={busy || pendingCorrection} onClick={() => workbookPicker.current.click()}>Upload Excel</IconAction>
+    <div><span>{file?.name ?? 'No Excel workbook loaded.'}</span>
+      <p role="status">{busy ? 'Reading local file…' : status}</p></div>
+  </div>;
   return <>
     <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Decision Tools</a>}>
@@ -228,13 +236,7 @@ function App() {
           <div id="scenario-project-exports"/>
         </div>
       </div>
-      <div className="file-line">
-        <input hidden ref={workbookPicker} aria-label="Excel economic model" disabled={busy}
-          type="file" accept=".xlsx" onChange={(event) => load(event, false)}/>
-        <IconAction icon="upload" label="Upload Excel" disabled={busy || pendingCorrection} onClick={() => workbookPicker.current.click()}>Upload Excel</IconAction>
-        <div><span>{file?.name ?? 'No Excel workbook loaded.'}</span>
-          <p role="status">{busy ? 'Reading local file…' : status}</p></div>
-      </div>
+      {!mappedWorkspace && upload}
       {(error || analysis.error) && <p className="error" role="alert">{error || analysis.error}</p>}
       {file && mapped?.migration && <section>
         <h2>Review the proposed decision</h2>
@@ -251,7 +253,7 @@ function App() {
           setDirty(true);
         }}>Review mappings</button>}
       </section>}
-      {file && mapped && !mapped.migration && <MappedWorkspace key={workspaceKey} sheets={sheets} project={mapped} file={file}
+      {mappedWorkspace && <MappedWorkspace key={workspaceKey} sheets={sheets} project={mapped} file={file} upload={upload}
         bytes={originalBytes} onCorrectionPending={setPendingCorrection} update={(next) => {
           setMapped(next); setDirty(true); setStatus('Unsaved changes');
         }}/>}

@@ -10,6 +10,7 @@ import { carryReview } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
 import { planRelatedMappings } from './variable-pairing.js';
 import { replaceInputs, trackPrimary, validateUniqueInputs } from './mapping-transaction.js';
+import { applyScenarioMappings, planScenarioMappings } from './scenario-pairing.js';
 import { inRectangle, useGridDrag } from './grid-selection.js';
 import { formatExcelValue } from './excel-display.js';
 
@@ -29,7 +30,7 @@ function useValidation(sheets, project) {
   }, [sheets, project]);
 }
 
-export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending }) {
+export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload }) {
   const [tab, setTab] = useState('Economic Model');
   const [sheetName, setSheetName] = useState(() => {
     const mappedSheet = project.mapping.variables[0]?.input.sheet;
@@ -159,22 +160,46 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     return result;
   }
   function applyExplicit(plan) {
-    const cleared = new Set(plan.cleared);
-    changeMapping(plan.mapping, [...new Set([...review, ...plan.review])].filter((id) => !cleared.has(id)), true);
-    if (plan.suggestions.length) setPreview({ stage: 'suggestions', suggestions: plan.suggestions,
-      accepted: plan.suggestions.map(({ id }) => id) });
+    const explicit = new Set(plan.assignments.map(({ target }) => target.id));
+    const scenarioPlan = planScenarioMappings(project.mapping, plan.mapping, validation.sheets, resolve, explicit);
+    const cleared = new Set([...plan.cleared, ...scenarioPlan.cleared]);
+    changeMapping(plan.mapping, [...new Set([...review, ...plan.review, ...scenarioPlan.review])].filter((id) => !cleared.has(id)), true);
+    const related = { stage: 'suggestions', before: project.mapping, mapping: plan.mapping, explicit, variableSuggestions: plan.suggestions };
+    const accepted = plan.suggestions.map(({ id }) => id);
+    const scenarios = relatedScenarios(related, accepted);
+    if (plan.suggestions.length || scenarios.suggestions.length) setPreview({ ...related, scenarios,
+      accepted: [...accepted, ...scenarios.suggestions.map(({ id }) => id)] });
+  }
+  function applyRelatedVariables(plan, accepted) {
+    const approved = plan.variableSuggestions.filter(({ id }) => accepted.includes(id));
+    const replacements = approved.filter(({ inputTarget }) => inputTarget).map(({ inputTarget, ref }) => ({ ...inputTarget, ref }));
+    const next = approved.filter(({ inputTarget }) => !inputTarget)
+      .reduce((mapping, { patch, ref }) => patch(mapping, ref), plan.mapping);
+    return replacements.length ? replaceInputs(next, replacements) : next;
+  }
+  function relatedScenarios(plan, accepted) {
+    return planScenarioMappings(plan.before, applyRelatedVariables(plan, accepted), validation.sheets, resolve, plan.explicit);
+  }
+  function toggleSuggestion(id) {
+    try {
+      const accepted = preview.accepted.includes(id) ? preview.accepted.filter((item) => item !== id) : [...preview.accepted, id];
+      const scenarios = relatedScenarios(preview, accepted);
+      const retained = new Set(scenarios.suggestions.filter((item) => preview.scenarios.suggestions.some((previous) =>
+        item.id === previous.id && keyOf(item.ref) === keyOf(previous.ref))).map((item) => item.id));
+      const variableIds = new Set(preview.variableSuggestions.map((item) => item.id));
+      setPreview({ ...preview, scenarios, accepted: accepted.filter((item) => variableIds.has(item) || retained.has(item)) });
+      setError('');
+    } catch (failure) { setError(failure.message); }
   }
   function applyPreview() {
     if (preview.stage === 'explicit') { applyExplicit(preview); return; }
     try {
-      const approved = preview.suggestions.filter(({ id }) => preview.accepted.includes(id));
-      if (!approved.length) { clearSelection(); return; }
-      const replacements = approved.filter(({ inputTarget }) => inputTarget).map(({ inputTarget, ref }) => ({ ...inputTarget, ref }));
-      const labelsAndOutputs = approved.filter(({ inputTarget }) => !inputTarget);
-      let mapping = labelsAndOutputs.reduce((next, { patch, ref }) => patch(next, ref), project.mapping);
-      if (replacements.length) mapping = replaceInputs(mapping, replacements);
+      if (!preview.accepted.length) { clearSelection(); return; }
+      const approvedScenarios = preview.scenarios.suggestions.filter(({ id }) => preview.accepted.includes(id));
+      const mapping = applyScenarioMappings(applyRelatedVariables(preview, preview.accepted), approvedScenarios);
       validateUniqueInputs(mapping);
-      changeMapping(mapping, review.filter((id) => !preview.accepted.includes(id)), true);
+      const resolved = new Set([...preview.accepted, ...preview.scenarios.cleared]);
+      changeMapping(mapping, [...new Set([...review, ...preview.scenarios.review])].filter((id) => !resolved.has(id)), true);
     } catch (failure) { setError(failure.message); }
   }
   function propose(assignments, batch = false) {
@@ -347,12 +372,16 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       <IconAction icon="download" label="Export Excel Model" disabled={!current || correcting} onClick={() => exportModel(false)}/>
       <IconAction icon="download" label="Export Complete Analysis" disabled={!analysis} onClick={() => exportModel(true)}/>
     </div>, exportToolbar)}
-    <div>
+    {upload}
+    <div className="configuration-stack">
       <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} correcting={correcting} toggle={toggleEditing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
-        toggleSuggestion={(id) => setPreview((prior) => ({ ...prior, accepted: prior.accepted.includes(id)
-          ? prior.accepted.filter((item) => item !== id) : [...prior.accepted, id] }))}
+        toggleSuggestion={toggleSuggestion} retainAssumption={() => {
+          const target = targets[0];
+          if (targets.length !== 1 || !target?.scenario || !Number.isFinite(resolve(target.ref))) return;
+          changeMapping(project.mapping, review.filter((id) => id !== target.id));
+        }}
         clear={() => {
           try { propose([{ target: targets[0], ref: null }]); } catch (failure) { setError(failure.message); }
         }}
@@ -389,13 +418,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
       }}/>
+    <div className="view-switch workspace-views" role="group" aria-label="Workbook views">
+      {['Economic Model', 'Scenario Results', 'Sensitivity', 'Decision Exploration'].map((view) =>
+        <button key={view} disabled={view !== 'Economic Model' && !analysis} aria-pressed={tab === view}
+          onClick={() => { setTab(view); setCurveKey(''); }}>{view}</button>)}
+    </div>
     <div className="output-panel">
       <section>
-        <div className="view-switch" role="group" aria-label="Workbook views">
-          {['Economic Model', 'Scenario Results', 'Sensitivity', 'Decision Exploration'].map((view) =>
-            <button key={view} disabled={view !== 'Economic Model' && !analysis} aria-pressed={tab === view}
-              onClick={() => { setTab(view); setCurveKey(''); }}>{view}</button>)}
-        </div>
         {tab === 'Economic Model' && <>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
           <h2>Data &amp; Model</h2>
