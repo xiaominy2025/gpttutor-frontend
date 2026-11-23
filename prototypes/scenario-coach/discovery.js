@@ -31,9 +31,12 @@ function describe(sheet, address) {
     return binding.slice(split + 1).toUpperCase() === address && (split < 0 || tab === sheet.name);
   }).map(({ name }) => name);
   const left = (labelsBySheet.get(sheet).get(row) ?? []).filter(([c]) =>
-    c.length < col.length || (c.length === col.length && c < col)).at(-1)?.[1];
-  const above = [row - 1, row - 2].map((line) => shortLabel(sheet.cells[col + line]?.value)).find(Boolean);
-  return { label: left || above || names[0] || address, nearby: [left, above, ...names].filter(Boolean).join(' '), names };
+    c.length < col.length || (c.length === col.length && c < col)).at(-1);
+  const aboveCell = [row - 1, row - 2].map((line) => col + line).find((key) => shortLabel(sheet.cells[key]?.value));
+  const above = aboveCell && shortLabel(sheet.cells[aboveCell]?.value);
+  return { label: left?.[1] || above || names[0] || address,
+    labelCell: left ? left[0] + row : aboveCell,
+    nearby: [left?.[1], above, ...names].filter(Boolean).join(' '), names };
 }
 
 function references(formula) {
@@ -86,7 +89,7 @@ function tableScenarios(sheets, model, inputs) {
     for (const [address, item] of Object.entries(sheet.cells)) {
       if (!shortLabel(item.value) || item.formula || !caseLabel.test(item.value)) continue;
       const [col, row] = parts(address);
-      const values = {};
+      const values = {}, valueCells = {};
       for (const input of inputs) {
         const matches = [...(relevant.get(normalize(input.label)) ?? []),
           ...(sheet.name === model.name ? [] : relevant.get(normalize(input.cell)) ?? [])];
@@ -96,11 +99,15 @@ function tableScenarios(sheets, model, inputs) {
           return left && labelRow > row && labelRow - row <= 15;
         });
         const val = match && sheet.cells[col + parts(match)[1]];
-        if (val && !val.formula && Number.isFinite(val.value)) values[input.cell] = val.value;
+        if (val && !val.formula && Number.isFinite(val.value)) {
+          values[input.cell] = val.value;
+          valueCells[input.cell] = { sheet: sheet.name, cell: col + parts(match)[1] };
+        }
       }
       if (Object.keys(values).length >= Math.min(2, inputs.length) && inputs.length) {
         const name = item.value.trim();
-        hits.set(normalize(name), { name, values, reason: 'Values aligned with labeled assumption rows in ' + sheet.name + '.', source: sheet.name + '!' + address });
+        hits.set(normalize(name), { name, values, valueCells, nameCell: { sheet: sheet.name, cell: address },
+          reason: 'Values aligned with labeled assumption rows in ' + sheet.name + '.', source: sheet.name + '!' + address });
       }
     }
     results.push(...hits.values());
@@ -123,15 +130,15 @@ export function discover(sheets) {
   const candidates = Object.entries(model.cells).filter(([key, cell]) => ref.test(key) && !cell.formula &&
     Number.isFinite(cell.value) && (counts.has(key) || changing.has(key)));
   for (const [cell, item] of candidates) {
-    const { label, nearby, names } = describe(model, cell);
+    const { label, labelCell, nearby, names } = describe(model, cell);
     const businessText = nearby.replace(/[_-]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
     const format = item.format?.includes('%') ? ' Percentage format.' : '';
     const named = names.length ? ' Named range: ' + names.join(', ') + '.' : '';
     if (changing.has(cell) || uncertainty.test(businessText) && (format || /growth|forecast|assumption|uncertain/i.test(businessText))) {
-      variables.push({ cell, label, value: item.value, score: changing.has(cell) ? 100 : counts.get(cell) ?? 0,
+      variables.push({ cell, label, labelCell, value: item.value, score: changing.has(cell) ? 100 : counts.get(cell) ?? 0,
         reason: (changing.has(cell) ? 'Excel Scenario Manager changes this cell.' : 'An assumption label and formula references identify this input.') + format + named });
     } else if (decision.test(businessText)) {
-      decisions.push({ cell, label, value: item.value, score: (/additional |order quantity|decision|allocation/i.test(businessText) ? 20 : 0) + (counts.get(cell) ?? 0),
+      decisions.push({ cell, label, labelCell, value: item.value, score: (/additional |order quantity|decision|allocation/i.test(businessText) ? 20 : 0) + (counts.get(cell) ?? 0),
         reason: 'A decision-related label identifies this numeric input, which formulas reference.' + named });
     }
   }
@@ -143,26 +150,34 @@ export function discover(sheets) {
   const outputRows = new Map();
   for (const [cell, item] of Object.entries(model.cells)) {
     if (!item.formula || !Number.isFinite(item.value)) continue;
-    const { label, nearby } = describe(model, cell);
+    const { label, labelCell, nearby } = describe(model, cell);
     if (!outcome.test(label) && !outcome.test(nearby)) continue;
     const [col, row] = parts(cell);
     if (!outputRows.has(row)) outputRows.set(row, []);
-    outputRows.get(row).push({ cell, col, label, format: item.format, terminal: !counts.has(cell) });
+    outputRows.get(row).push({ cell, col, label, labelCell, format: item.format, terminal: !counts.has(cell) });
   }
   const outputs = [...outputRows.values()].map((row) => {
     const aligned = row.filter((item) => columns.includes(item.col));
     const selected = aligned.length ? aligned : row;
     const first = selected[0];
     const paired = selected.length > 1;
-    return { cells: selected.map(({ cell }) => cell), label: first.label,
+    return { cells: selected.map(({ cell }) => cell), label: first.label, labelCell: first.labelCell,
       score: (priority.test(first.label) ? 100 : 0) + (paired ? 25 : 0) + (selected.every((item) => item.terminal) ? 10 : 0),
       reason: 'Calculated economic output' + (paired ? ' aligned across comparison columns.' : ' identified by its label.')
         + (first.format?.includes('%') ? ' Percentage format.' : /[$€£¥]/.test(first.format) ? ' Currency format.' : '') };
   }).sort((a, b) => b.score - a.score);
   const inputs = variables.slice(0, 12);
-  const scenarios = manager.map((item) => ({ ...item, reason: 'Workbook Scenario Manager provides these changing-cell values.' }));
+  const table = tableScenarios(sheets, model, inputs);
+  const scenarios = manager.map((item) => {
+    const sameValues = (candidate) => inputs.every(({ cell }) =>
+      Number.isFinite(candidate.values[cell]) && candidate.values[cell] === item.values[cell]);
+    const matching = table.find((candidate) => sameValues(candidate) && normalize(candidate.name) === normalize(item.name)) ??
+      table.find(sameValues);
+    return { ...item, nameCell: matching?.nameCell, valueCells: matching?.valueCells,
+      reason: 'Workbook Scenario Manager provides these changing-cell values.' };
+  });
   const seen = new Set(scenarios.map(({ name }) => normalize(name)));
-  for (const item of tableScenarios(sheets, model, inputs)) {
+  for (const item of table) {
     const name = normalize(item.name);
     const duplicate = scenarios.some((scenario) =>
       inputs.every(({ cell }) => Number.isFinite(item.values[cell]) && item.values[cell] === scenario.values[cell]));

@@ -10,12 +10,16 @@ import { readWorkbook, columnName } from './workbook.js';
 import { discover } from './discovery.js';
 import { confirmDiscoveredSetup, reviewConfirmedSetup } from './discovery-setup.js';
 import DiscoveryReview from './DiscoveryReview.jsx';
+import MappedWorkspace from './MappedWorkspace.jsx';
+import { createAnalysis, suggestMappings } from './mapped-analysis.js';
+import { checkWorkbook, editedSheets } from './workbook-state.js';
 import { mockNarrative } from './advisor.js';
 import './style.css';
 import './workspace.css';
 
 const economicSheet = 'Capital planning economic model';
 const keys = Object.keys(variables);
+const legacyUpload = new URLSearchParams(window.location.search).has('legacy');
 const slots = ['C', 'D'];
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 const fmt = (value) => typeof value === 'number' ? number.format(value) : value ?? '#DIV/0!';
@@ -51,6 +55,9 @@ function App() {
   const [draft, setDraft] = useState(null);
   const [verified, setVerified] = useState(false);
   const [revising, setRevising] = useState(false);
+  const [mapped, setMapped] = useState(null);
+  const [originalBytes, setOriginalBytes] = useState(null);
+  const [workspaceKey, setWorkspaceKey] = useState(0);
   const projectPicker = useRef(null);
   const canReplace = () => !dirty || window.confirm('Discard unsaved project changes?');
   useEffect(() => {
@@ -94,6 +101,9 @@ function App() {
     setSheetName(economicSheet);
     setSelected('B8');
     setDraft(null);
+    setMapped(null);
+    setOriginalBytes(null);
+    setWorkspaceKey((key) => key + 1);
     setRevising(false);
     setVerified(Boolean(nextFile));
     setAdvisor(false);
@@ -112,16 +122,30 @@ function App() {
         if (chosen.size > 3_000_000) throw Error('Project exceeds the 3 MB local limit.');
         const saved = await openProject(await chosen.text());
         const bytes = Uint8Array.from(atob(saved.file.data), (char) => char.charCodeAt(0));
-        replace(saved.file, readWorkbook(bytes), saved.settings, false, 'Project opened');
+        const tabs = readWorkbook(bytes);
+        if (saved.version === 2) {
+          if (saved.workspace.confirmed) {
+            const checked = checkWorkbook(tabs, saved.workspace.edits);
+            createAnalysis(checked.engine, checked.sheets, saved.workspace.mapping);
+          } else editedSheets(tabs, saved.workspace.edits);
+          replace(saved.file, tabs, structuredClone(initialSettings), false, 'Project opened');
+          setMapped(saved.workspace);
+          setOriginalBytes(bytes);
+        } else replace(saved.file, tabs, saved.settings, false, 'Project opened');
       } else {
         if (chosen.size > workbookSizeLimit) throw Error('Workbook exceeds the 2 MB local limit.');
         const bytes = new Uint8Array(await chosen.arrayBuffer());
-        const checked = await validateWorkbook(bytes).then(() => true, () => false);
+        const checked = legacyUpload && await validateWorkbook(bytes).then(() => true, () => false);
         let tabs, suggested;
         try { tabs = readWorkbook(bytes); suggested = discover(tabs); }
         catch (failure) { throw Error('Unsupported workbook: ' + failure.message); }
         replace({ name: chosen.name, data: encodeWorkbook(bytes) }, tabs,
           structuredClone(initialSettings), true, 'Review the suggested setup');
+        if (!legacyUpload) {
+          setMapped({ mapping: suggestMappings(suggested), edits: [], confirmed: false });
+          setOriginalBytes(bytes);
+          return;
+        }
         setDraft(suggested);
         setVerified(checked);
         setSheetName(suggested.sheet);
@@ -132,7 +156,10 @@ function App() {
   }
   function save() {
     try {
-      const url = URL.createObjectURL(new Blob([serializeProject(file, settings)], { type: 'application/json' }));
+      const text = mapped
+        ? JSON.stringify({ application: 'engent-labs-scenario-coach', version: 2, file, workspace: mapped })
+        : serializeProject(file, settings);
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = file.name.replace(/\.xlsx$/i, '') + '.scenario.json';
@@ -194,13 +221,17 @@ function App() {
         </div>
       </div>
       <div className="file-line">
-        <label>Upload Economic Model<input aria-label="Verified capital planning workbook" disabled={busy}
+        <label>Upload Economic Model<input aria-label="Excel economic model" disabled={busy}
           type="file" accept=".xlsx" onChange={(event) => load(event, false)}/></label>
-        <div><span>{file?.name ?? 'Choose the verified capital planning workbook.'}</span>
+        <div><span>{file?.name ?? 'Choose an Excel economic model (.xlsx).'}</span>
           <p role="status">{busy ? 'Reading local file…' : status}</p></div>
       </div>
       {(error || analysis.error) && <p className="error" role="alert">{error || analysis.error}</p>}
-      {file && <div className="workbench" aria-busy={busy}>
+      {file && mapped && <MappedWorkspace key={workspaceKey} sheets={sheets} project={mapped} file={file}
+        bytes={originalBytes} update={(next) => {
+          setMapped(next); setDirty(true); setStatus('Unsaved changes');
+        }}/>}
+      {file && !mapped && <div className="workbench" aria-busy={busy}>
         {draft ? <DiscoveryReview draft={draft} selected={selected} worksheet={chosenSheet} verify={verified}
           cancel={revising ? () => { setDraft(null); setRevising(false); setError(''); } : undefined}
           onChange={(next) => { setDraft(next); setError(''); }} confirm={() => {

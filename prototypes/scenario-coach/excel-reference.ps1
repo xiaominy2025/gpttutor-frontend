@@ -1,14 +1,17 @@
-param([Parameter(Mandatory)][string]$Workbook, [Parameter(Mandatory)][string]$Output)
+param([Parameter(Mandatory)][string]$Workbook, [Parameter(Mandatory)][string]$Output, [switch]$SecondReference)
 $ErrorActionPreference = 'Stop'
-if ((Get-FileHash -LiteralPath $Workbook).Hash.ToLowerInvariant() -ne '2998115abd77888ab5fc2d3248d81b60f2ee6c428bfcac29338546ec92f0892b') { throw 'Reference workbook hash mismatch.' }
+$expected = if ($SecondReference) { '227837ebb1140fddb7e7e0d8308d5e249bb7ba53702f407982ff11f59d84ca37' } else { '2998115abd77888ab5fc2d3248d81b60f2ee6c428bfcac29338546ec92f0892b' }
+$file = [IO.File]::Open($Workbook, 'Open', 'Read', 'ReadWrite')
+try { $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($file)).ToLowerInvariant() } finally { $file.Dispose() }
+if ($hash -ne $expected) { throw 'Reference workbook hash mismatch.' }
 $excel = New-Object -ComObject Excel.Application
 try {
     $excel.DisplayAlerts = $false
     $excel.AutomationSecurity = 3
     $book = $excel.Workbooks.Open($Workbook, 0, $true)
     try {
-        $sheet = $book.Worksheets.Item('Capital planning economic model')
-        $cells = @('B8','B9','B10','B11','C43','D43')
+        $sheet = if ($SecondReference) { $book.Worksheets.Item(1) } else { $book.Worksheets.Item('Capital planning economic model') }
+        $cells = if ($SecondReference) { @('I9','I10','I11','I12','C43','D43') } else { @('B8','B9','B10','B11','C43','D43') }
         $cases = @(
             @{ name='Likely'; inputs=@(.06,.02,.02,.02,4,0) }
             @{ name='Worst'; inputs=@(.02,.01,.01,.01,4,0) }

@@ -42,7 +42,9 @@ async function check() {
     for (const width of [1440, 390]) {
       const page = await browser.newPage({ viewport: { width, height: 920 }, acceptDownloads: true });
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4173/');
+      const url = new URL(process.env.SCENARIO_URL || 'http://127.0.0.1:4173/');
+      url.searchParams.set('legacy', '1');
+      await page.goto(url.href);
       const menu = page.getByLabel('Account: Session unavailable');
       await menu.focus();
       await page.keyboard.press('Enter');
@@ -51,7 +53,7 @@ async function check() {
       assert.ok(await menu.evaluate((element) => document.activeElement === element && !element.parentElement.open));
       assert.equal(await page.getByRole('button', { name: 'New Project' }).evaluate((element) => element.offsetWidth), 44);
 
-      const upload = page.getByLabel('Verified capital planning workbook');
+      const upload = page.getByLabel('Excel economic model');
       await upload.setInputFiles(workbook);
       await page.getByRole('heading', { name: 'Review Suggested Setup' }).waitFor();
       assert.ok(await page.getByRole('button', { name: 'Results', exact: true }).isDisabled());

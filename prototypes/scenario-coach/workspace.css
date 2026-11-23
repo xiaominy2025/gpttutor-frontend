@@ -3,6 +3,21 @@ main { max-width: 1440px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .discovery-item { border-bottom: 1px solid #d5e0e6; padding: .45rem 0; margin-bottom: .45rem; }
 .discovery-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1rem; }
+.mapped-workspace details { border-top: 1px solid #d5e0e6; margin-block: .6rem; padding-top: .55rem; }
+.mapped-workspace summary { font-weight: 700; margin-bottom: .45rem; }
+.mapped-workspace .table-wrap { margin-block: .5rem; }
+.mapped-workspace td, .mapped-workspace th { padding: .45rem; vertical-align: top; }
+.mapped-workspace .sheet-grid td, .mapped-workspace .sheet-grid th { padding: 0; }
+.mapped-cell small, .mapping-reference small, .mapped-workspace th small { display: block; font-weight: 400; color: #425a68; }
+.mapped-cell { display: flex; gap: .2rem; align-items: center; margin-block: .25rem; }
+.mapped-cell button { min-height: 34px; font-size: .82rem; max-width: 11rem; }
+.mapped-cell small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mapping-reason { max-width: 13rem; font-size: .75rem; }
+.mapped-cell .remove-mapping { min-width: 28px; padding-inline: .4rem; }
+.mapping-reference { display: block; margin-bottom: .3rem; }
+.mapping-heading { display: flex; justify-content: end; }
+.mapping-picker { border: 1px solid #829eac; padding: .5rem; margin-block: .5rem; border-radius: 6px; }
+.export-actions { margin-block: .6rem; }
 .workbench-top, .file-line, .view-heading, .view-switch, .control-heading {
   display: flex; align-items: center; gap: .65rem; flex-wrap: wrap;
 }

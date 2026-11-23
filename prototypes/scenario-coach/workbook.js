@@ -2,7 +2,11 @@ import { unzipSync, strFromU8 } from 'fflate';
 
 export function readWorkbook(bytes) {
   let expanded = 0;
+  const incompatible = new Set();
   const parts = unzipSync(bytes, { filter: ({ name, originalSize }) => {
+    if (/^xl\/externalLinks\//i.test(name)) incompatible.add('External workbook links are unsupported.');
+    if (/^xl\/vbaProject\.bin$/i.test(name)) incompatible.add('Macro-enabled workbooks are unsupported.');
+    if (/^xl\/(?:connections\.xml|queryTables\/)/i.test(name)) incompatible.add('External data connections are unsupported.');
     if (!/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|styles\.xml|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(name)) return false;
     expanded += originalSize;
     if (expanded > 12_000_000) throw Error('Workbook XML exceeds the inspection limit.');
@@ -20,6 +24,9 @@ export function readWorkbook(bytes) {
   const relationships = Object.fromEntries(nodes(parse('xl/_rels/workbook.xml.rels'), 'Relationship')
     .map((item) => [item.getAttribute('Id'), item.getAttribute('Target')]));
   const book = parse('xl/workbook.xml');
+  if (['1', 'true'].includes(nodes(book, 'calcPr')[0]?.getAttribute('iterate'))) {
+    incompatible.add('Iterative calculations are unsupported.');
+  }
   const names = nodes(book, 'definedName').filter((item) => !item.getAttribute('name').startsWith('_xlnm.')).map((item) => ({
     name: item.getAttribute('name'), target: item.textContent,
     scope: item.hasAttribute('localSheetId') ? Number(item.getAttribute('localSheetId')) : null,
@@ -47,7 +54,9 @@ export function readWorkbook(bytes) {
         : raw === undefined ? '' : type && type !== 'n' ? raw : Number(raw);
       const formatId = cellStyles[Number(item.getAttribute('s') ?? 0)];
       const format = formats[formatId] ?? ({ 9: '0%', 10: '0.00%', 5: '$', 6: '$', 7: '$', 8: '$' })[formatId] ?? '';
-      return [item.getAttribute('r'), { value, format, formula: nodes(item, 'f')[0]?.textContent }];
+      const formula = nodes(item, 'f')[0];
+      return [item.getAttribute('r'), { value, format, formula: formula?.textContent,
+        formulaType: formula?.getAttribute('t'), error: type === 'e' }];
     }));
     const rowCount = Math.max(1, ...Object.keys(cells).map((key) => Number(key.match(/\d+$/)[0])));
     const colCount = Math.max(1, ...Object.keys(cells).map((key) => [...key.match(/^[A-Z]+/)[0]]
@@ -60,7 +69,7 @@ export function readWorkbook(bytes) {
         return input.hasAttribute('r') && value?.trim() && Number.isFinite(Number(value));
       }).map((input) => [input.getAttribute('r').replaceAll('$', ''), Number(input.getAttribute('val'))])),
     }));
-    return { name: sheet.getAttribute('name'), cells, rowCount, colCount, scenarios,
+    return { name: sheet.getAttribute('name'), cells, rowCount, colCount, scenarios, incompatible: [...incompatible],
       names: names.filter((item) => item.scope === null || item.scope === index) };
   });
 }
