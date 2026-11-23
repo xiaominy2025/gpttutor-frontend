@@ -13,19 +13,31 @@ main { max-width: 1440px; }
 .mapped-workspace th small { display: block; font-weight: 400; color: #425a68; }
 .mapping-heading { display: flex; justify-content: end; }
 .exploration-heading { align-items: center; justify-content: space-between; }
+.configuration-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.configuration-header h2 { margin: 0; }
+.configuration-instructions { background: #f4f8f5; border: 1px solid #d5e0e6; border-radius: 6px; padding: .5rem; }
+.configuration-instructions p { margin: 0 0 .4rem; }
+.mapping-preview { margin-top: .45rem; }
+.configuration-panel .mapping-entry {
+  position: relative; display: inline-flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 30px; padding: 3px 5px;
+  background: transparent; font: inherit; color: #263d37; text-align: left; white-space: nowrap; border-radius: 4px;
+}
+.configuration-panel .table-wrap { position: relative; max-width: 100%; }
+.configuration-panel button.mapping-entry { min-height: 36px; border: 1px solid transparent; }
+.configuration-panel .mapping-entry small { max-width: 8rem; white-space: normal; overflow-wrap: anywhere; }
+.configuration-panel button.mapping-entry:hover { border-color: #bac7bd; }
+.configuration-panel .mapping-entry[data-status="Suggested"] { background: #fff4d7; }
+.configuration-panel .mapping-entry[data-status="Missing mapping"] { color: #596976; }
+.configuration-panel .mapping-entry[data-status="Invalid reference"] { background: #fbe9eb; color: #881f31; }
+.configuration-panel .mapping-entry[aria-pressed="true"] { outline: 2px solid #087167; outline-offset: -2px; }
+.configuration-panel .compact-mapping .scenario-icon-action { width: 30px; min-width: 30px; height: 36px; min-height: 36px; border-color: transparent; }
+.configuration-panel .compact-mapping .scenario-icon-action svg { width: 16px; height: 16px; }
+.mapping-info { margin-left: .15rem; font-size: .8rem; color: #34584a; }
+.configuration-panel .mapping-heading:empty { display: none; }
 .mapping-table { width: max-content; min-width: 100%; }
 .mapping-table th { white-space: normal; }
 .mapped-workspace .mapping-table td, .mapped-workspace .mapping-table th { padding: .3rem; }
 .mapping-slot { display: flex; align-items: center; gap: .2rem; }
-.mapping-value { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .3rem; align-items: center;
-  min-width: 44px; min-height: 44px; border: 1px solid transparent; background: transparent; color: #263d37; text-align: left;
-  line-height: 1.15; font-size: .85rem; padding: 3px 5px; }
-.mapping-value small { grid-column: 1; font-size: .73rem; color: #425a68; }
-.mapping-value span { overflow-wrap: anywhere; }
-.mapping-table thead .mapping-value { max-width: 5.5rem; }
-.mapping-table tbody th .mapping-value { max-width: 8rem; }
-.mapping-value svg { grid-column: 2; grid-row: 1 / span 2; width: 15px; height: 15px; color: #34584a; }
-.mapping-value:hover { background: #e6ede4; border-color: #bac7bd; }
 .scenario-icon-action { display: inline-flex; flex: 0 0 auto; position: relative; align-items: center; justify-content: center; gap: .4rem;
   width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 1px solid #bac7bd;
   border-radius: 8px; background: white; color: #34584a; }
@@ -35,7 +47,6 @@ main { max-width: 1440px; }
 .scenario-icon-tooltip { display: none; position: absolute; z-index: 8; bottom: calc(100% + 4px); left: 0; width: max-content;
   max-width: 14rem; background: #263d37; color: white; border-radius: 4px; padding: .25rem .45rem; font-size: .75rem; white-space: normal; }
 .scenario-icon-action:not(.has-label):is(:hover, :focus-visible) .scenario-icon-tooltip { display: block; }
-.mapping-picker { border: 1px solid #829eac; padding: .5rem; margin-block: .5rem; border-radius: 6px; }
 .export-actions { margin-block: .6rem; }
 .workbench-top, .file-line, .view-heading, .view-switch, .control-heading {
   display: flex; align-items: center; gap: .65rem; flex-wrap: wrap;
@@ -93,5 +104,4 @@ main { max-width: 1440px; }
   .workbench, .mapped-workspace.workbench { grid-template-columns: minmax(0, 1fr); }
   .output-panel { grid-row: 1; }
   .sheet-scroll { max-height: 320px; }
-  .mapping-table tbody th .mapping-value { max-width: 6.5rem; }
 }

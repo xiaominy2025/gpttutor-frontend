@@ -2,6 +2,7 @@ import React from 'react';
 
 const paths = {
   plus: 'M12 5v14M5 12h14',
+  minus: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12h8',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7',
   map: 'M12 3v4m0 10v4M3 12h4m10 0h4M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z',
   pencil: 'm4 16 11-11 4 4-11 11H4v-4Zm9-9 4 4',

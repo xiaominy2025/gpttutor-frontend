@@ -3,8 +3,9 @@ import { columnName } from './workbook.js';
 import { addressOf, createAnalysis, keyOf } from './mapped-analysis.js';
 import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
 import { downloadWorkbook } from './workbook-export.js';
-import IconAction, { Glyph } from './IconAction.jsx';
-import { addAlternative, decisionRows, removeAlternative } from './decision-mapping.js';
+import IconAction from './IconAction.jsx';
+import Configuration from './Configuration.jsx';
+import { matchMappingCells } from './mapping-selection.js';
 
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
   : value === null ? '#DIV/0!' : value ?? '';
@@ -27,7 +28,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   const [sheetName, setSheetName] = useState(sheets[0].name);
   const [selection, setSelection] = useState([]);
   const [anchor, setAnchor] = useState(null);
-  const [picker, setPicker] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [targets, setTargets] = useState([]);
+  const [preview, setPreview] = useState(null);
+  const [history, setHistory] = useState([]);
   const [edit, setEdit] = useState(null);
   const [error, setError] = useState('');
   const reference = project.reference ?? 0;
@@ -46,6 +50,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
   };
   function choose(row, col, event) {
     const ref = { sheet: sheetName, cell: columnName(col) + row };
+    let next;
     if (event.shiftKey && anchor?.sheet === sheetName) {
       const locations = [];
       const rowLow = Math.min(row, anchor.row), rowHigh = Math.max(row, anchor.row);
@@ -53,26 +58,91 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
       if ((rowHigh - rowLow + 1) * (colHigh - colLow + 1) > 500) { setError('Select up to 500 cells.'); return; }
       for (let r = rowLow; r <= rowHigh; r++) for (let c = colLow; c <= colHigh; c++)
         locations.push({ sheet: sheetName, cell: columnName(c) + r });
-      setSelection(locations);
+      next = locations;
     } else if (event.ctrlKey || event.metaKey) {
       if (!selectionKeys.has(keyOf(ref)) && selection.length >= 500) { setError('Select up to 500 cells.'); return; }
-      setSelection(selectionKeys.has(keyOf(ref)) ? selection.filter((item) => keyOf(item) !== keyOf(ref)) : [...selection, ref]);
-    } else setSelection([ref]);
+      next = selectionKeys.has(keyOf(ref)) ? selection.filter((item) => keyOf(item) !== keyOf(ref)) : [...selection, ref];
+    } else next = [ref];
+    setSelection(next);
     if (!event.shiftKey) setAnchor({ sheet: sheetName, row, col });
     setEdit(null);
+    selectSource(next, event.shiftKey);
   }
   const resolve = (ref) => !ref ? undefined : current ? current.get(ref)
     : validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.value;
-  const selectedCell = selected && validation.sheets.find(({ name }) => name === selected.sheet)?.cells[selected.cell];
-  const request = (title, apply, { multiple = false, clear } = {}) => {
-    setTab('Economic Model'); setPicker({ title, apply, multiple, clear }); setError('');
-  };
-  function applySelection() {
-    if (!selection.length || !picker.multiple && selection.length !== 1) {
-      setError(picker.multiple ? 'Select workbook cells.' : 'Select one workbook cell.'); return;
-    }
-    try { picker.apply(selection); setPicker(null); setError(''); }
+  const inspect = (ref) => ref && validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell];
+  const selectedCell = inspect(selected);
+  function clearSelection() {
+    setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
+  }
+  function chooseTarget(target, event, registry) {
+    const first = targets[0];
+    const sameTable = first?.table && first.table === target.table;
+    if (event?.shiftKey && sameTable) {
+      const rowLow = Math.min(first.row, target.row), rowHigh = Math.max(first.row, target.row);
+      const colLow = Math.min(first.col, target.col), colHigh = Math.max(first.col, target.col);
+      const picks = [];
+      for (let r = rowLow; r <= rowHigh; r++) for (let c = colLow; c <= colHigh; c++) {
+        const next = registry.get(target.table + ':' + r + ':' + c);
+        if (!next) { setError('Select a range containing only mapping cells.'); return; }
+        picks.push(next);
+      }
+      setTargets(picks);
+    } else if ((event?.ctrlKey || event?.metaKey) && sameTable) {
+      setTargets(targets.some((item) => item.id === target.id)
+        ? targets.filter((item) => item.id !== target.id) : [...targets, target]);
+    } else setTargets([target]);
+    setTab('Economic Model'); setSelection([]); setAnchor(null); setPreview(null); setError(''); setEdit(null);
+  }
+  function changeMapping(mapping) {
+    setHistory((prior) => [...prior.slice(-29), project]);
+    setMapping(mapping);
+    clearSelection();
+  }
+  function patchAssignments(assignments) {
+    return assignments.reduce((mapping, { target, ref }) => {
+      if (!ref) {
+        if (target.required) throw Error('This mapping needs an Excel cell.');
+      } else {
+        const value = resolve(ref);
+        const valid = target.type === 'label' ? typeof value === 'string' && value.trim()
+          : Number.isFinite(value) && (target.type !== 'decision' || inspect(ref)?.formula === undefined);
+        if (!valid) throw Error(target.title + ': select ' + (target.type === 'label' ? 'an Excel text cell.'
+          : target.type === 'decision' ? 'a controllable numerical input cell.' : 'a numerical Excel cell.'));
+      }
+      return target.patch(mapping, ref);
+    }, project.mapping);
+  }
+  function applyAssignments(assignments) {
+    try { changeMapping(patchAssignments(assignments)); }
     catch (failure) { setError(failure.message); }
+  }
+  function selectSource(refs, extended) {
+    if (!editing || !targets.length) return;
+    setPreview(null);
+    if (targets.length === 1 && refs.length === 1) {
+      applyAssignments([{ target: targets[0], ref: refs[0] }]);
+      return;
+    }
+    if (refs.length !== targets.length && !extended) return;
+    try {
+      const assignments = matchMappingCells(targets, refs);
+      patchAssignments(assignments);
+      setPreview(assignments);
+      setError('');
+    } catch (failure) { setError(failure.message); }
+  }
+  function undo() {
+    const snapshot = history.at(-1);
+    if (!snapshot) return;
+    update({ ...project, mapping: snapshot.mapping, confirmed: snapshot.confirmed, reference: snapshot.reference });
+    setNarrative(false); setTrial({}); setDecision(0);
+    setHistory((prior) => prior.slice(0, -1));
+    clearSelection();
+  }
+  function toggleEditing() {
+    setEditing(!editing);
+    clearSelection();
   }
   function applyEdit(event) {
     event.preventDefault();
@@ -102,76 +172,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
       setError('');
     } catch (failure) { setError(failure.message); }
   }
-  const mapping = project.mapping;
-  const rows = decisionRows(mapping, resolve);
-  const measures = [mapping.objective, ...mapping.secondary];
-  const separate = measures.some(({ cells, paired }) => paired || cells.length > 1);
-  const scenarioName = (scenario, i) => fmt(resolve(scenario.name)) || 'Scenario ' + (i + 1);
-  const alternativeName = (item, i) => fmt(resolve(item.name)) || 'Decision ' + (i + 1);
-  const bind = (title, ref, change, display, { required = false, iconOnly = false } = {}) =>
-    <MappingCell title={title} refValue={ref} display={display ?? (ref ? displayedCell(ref) : undefined)} iconOnly={iconOnly} select={() =>
-      request(title, ([picked]) => change(picked), { clear: ref && !required ? () => change(null) : undefined })}/>;
-  const pickOutput = (output, change, slot) => {
-    const paired = output.paired || output.cells.length > 1;
-    const ref = output.cells[slot];
-    const set = (picked) => {
-      const cells = Array.from({ length: Math.max(output.cells.length, slot + 1) }, (_, i) => output.cells[i] ?? null);
-      cells[slot] = picked;
-      change({ ...output, paired, cells });
-    };
-    return <MappingCell title="Map outputs" refValue={ref} display={ref?.cell} hideRef select={() => request('Output cell or range', (refs) => {
-      if (refs.length === 1) set(refs[0]);
-      else change({ ...output, paired: true, cells: refs });
-    }, { clear: ref ? () => set(null) : undefined, multiple: true })}/>;
-  };
-  function displayedCell(ref) {
-    const value = resolve(ref);
-    const format = validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.format;
-    return typeof value === 'number' && format?.includes('%') ? fmt(value * 100) + '%' : fmt(value);
-  }
-  function addScenario() {
-    request('Scenario source cells in variable row order', (refs) => {
-      const scenarios = [...mapping.scenarios];
-      const variableKeys = mapping.variables.filter(({ input }) => {
-        const item = validation.sheets.find(({ name }) => name === input.sheet)?.cells[input.cell];
-        return item?.formula === undefined;
-      }).map(({ input }) => keyOf(input));
-      const grouped = groupScenarios(refs, variableKeys, resolve);
-      if (scenarios.length + grouped.length > 20) throw Error('Map up to 20 scenarios.');
-      scenarios.push(...grouped);
-      setMapping({ ...mapping, scenarios });
-    }, { multiple: true });
-  }
-  function changeItem(category, index, item) {
-    setMapping({ ...mapping, [category]: mapping[category].map((prior, i) => i === index ? item : prior) });
-  }
-  function removeInput(category, indexes) {
-    const keys = new Set(indexes.map((index) => keyOf(mapping[category][index].input)));
-    const related = category === 'variables' ? 'scenarios' : 'alternatives';
-    setMapping({ ...mapping, [category]: mapping[category].filter((_, i) => !indexes.includes(i)),
-      [related]: mapping[related].map((item) => ({ ...item,
-        sources: Object.fromEntries(Object.entries(item.sources).filter(([name]) => !keys.has(name))) })) });
-  }
-  function replaceInput(category, index, input) {
-    if (!input) { removeInput(category, [index]); return; }
-    if (!Number.isFinite(resolve(input))) throw Error('Select a numerical workbook cell.');
-    const before = mapping[category][index], original = keyOf(before.input), nextKey = keyOf(input);
-    if (original === nextKey) return;
-    if (mapping[category].some((entry) => keyOf(entry.input) === nextKey)) throw Error('This input is already mapped.');
-    const related = category === 'variables' ? 'scenarios' : 'alternatives';
-    setMapping({ ...mapping, [category]: mapping[category].map((entry, i) => i === index ? { ...before, input } : entry),
-      [related]: mapping[related].map((entry) => ({ ...entry, sources: Object.fromEntries(
-        Object.entries(entry.sources).map(([key, ref]) => [key === original ? nextKey : key, ref])) })) });
-  }
-  function addInputs(category) {
-    request(category === 'variables' ? 'Variable model cells' : 'Decision input cells', (refs) => {
-      if (refs.some((ref) => !Number.isFinite(resolve(ref)))) throw Error('Select numerical workbook cells.');
-      const known = new Set(mapping[category].map(({ input }) => keyOf(input)));
-      const next = [...mapping[category], ...refs.filter((ref) => !known.has(keyOf(ref))).map((input) => ({ input, label: null }))];
-      if (next.length > 12) throw Error('Map up to 12 inputs in this category.');
-      setMapping({ ...mapping, [category]: next });
-    }, { multiple: true });
-  }
   let live, curves, viewError;
   try {
     if (analysis) {
@@ -190,100 +190,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
 
   return <div className="workbench mapped-workspace">
     <div>
-      <section>
-        <h2>Analysis configuration</h2>
-        <p className="note">{project.confirmed ? 'User-confirmed mappings' : 'Provisional mappings · confirm before analysis'}</p>
-        {validation.workbookError && <p className="error" role="alert">{validation.workbookError}</p>}
-        {(error || validation.mappingError || viewError) && <p className="error" role="alert">{error || validation.mappingError || viewError}</p>}
-        <details open><summary>Uncertain Variables &amp; Scenarios</summary>
-          <div className="mapping-heading"><IconAction icon="plus" label="Add scenario" disabled={mapping.scenarios.length >= 20} onClick={addScenario}/></div>
-          <div className="table-wrap"><table className="mapping-table" aria-label="Uncertain Variables and Scenarios">
-            <thead><tr><th scope="col">Variable</th>{mapping.scenarios.map((scenario, i) =>
-              <th scope="col" key={i}><div className="mapping-slot">
-                {bind('Map scenario name', scenario.name, (name) => changeItem('scenarios', i, { ...scenario, name }), scenarioName(scenario, i))}
-                <IconAction icon="trash" label={'Remove scenario ' + scenarioName(scenario, i)}
-                  onClick={() => setMapping({ ...mapping, scenarios: mapping.scenarios.filter((_, index) => index !== i) })}/>
-              </div></th>)}</tr></thead>
-            <tbody>{mapping.variables.map((variable, i) => {
-              const title = fmt(resolve(variable.label)) || variable.input.cell;
-              const indicator = validation.sheets.find(({ name }) => name === variable.input.sheet)?.cells[variable.input.cell]?.formula !== undefined;
-              return <tr key={keyOf(variable.input)}><th scope="row"><div className="mapping-slot">
-                {bind('Map variable input for ' + title, variable.input, (input) => replaceInput('variables', i, input), title, { required: true })}
-                {bind('Map variable label for ' + title, variable.label, (label) => changeItem('variables', i, { ...variable, label }), null, { iconOnly: true })}
-                <IconAction icon="trash" label={'Remove variable ' + title} onClick={() => removeInput('variables', [i])}/>
-              </div></th>
-              {mapping.scenarios.map((scenario, j) => <td key={j}>{indicator ? 'Calculated' : bind(
-                'Map ' + title + ' for ' + scenarioName(scenario, j),
-                scenario.sources[keyOf(variable.input)], (ref) => changeItem('scenarios', j, { ...scenario,
-                  sources: { ...scenario.sources, [keyOf(variable.input)]: ref } }))}</td>)}</tr>;
-            })}</tbody>
-          </table></div>
-          <IconAction icon="plus" label="Add variable" onClick={() => addInputs('variables')}/>
-        </details>
-        <details open><summary>Decisions</summary>
-          <div className="mapping-heading"><IconAction icon="plus" label="Add alternative" disabled={mapping.alternatives.length >= 10}
-            onClick={() => setMapping(addAlternative(mapping))}/></div>
-          <div className="table-wrap"><table className="mapping-table" aria-label="Decision Variables and Alternatives"><thead><tr>
-            <th scope="col">Decision variable</th>{mapping.alternatives.map((alternative, i) => <th scope="col" key={i}><div className="mapping-slot">
-              {bind('Map alternative name', alternative.name, (name) => changeItem('alternatives', i, { ...alternative, name }), alternativeName(alternative, i))}
-              <IconAction icon="trash" label={'Remove alternative ' + alternativeName(alternative, i)} onClick={() => {
-                const next = removeAlternative(mapping, i);
-                const obsolete = new Set(rows.filter((row) => row.indices.length > 1).flatMap((row) =>
-                  row.indices.filter((index) => {
-                    const key = keyOf(mapping.inputs[index].input);
-                    return mapping.alternatives[i].sources[key] && !next.alternatives.some((item) => item.sources[key]);
-                  })));
-                setMapping({ ...next, inputs: next.inputs.filter((_, index) => !obsolete.has(index)) });
-              }}/>
-            </div></th>)}</tr></thead><tbody>
-            {rows.map(({ indices }) => {
-              const i = indices[0], input = mapping.inputs[i];
-              const title = fmt(resolve(input.label)) || input.input.cell;
-              return <tr key={keyOf(input.input)}><th scope="row"><div className="mapping-slot">
-                {bind('Map decision input for ' + title, input.input, (ref) => replaceInput('inputs', i, ref), title, { required: true })}
-                {bind('Map decision label for ' + title, input.label, (label) =>
-                  setMapping({ ...mapping, inputs: mapping.inputs.map((item, index) =>
-                    indices.includes(index) ? { ...item, label } : item) }), null, { iconOnly: true })}
-                <IconAction icon="trash" label={'Remove decision variable ' + title} onClick={() => removeInput('inputs', indices)}/>
-              </div></th>
-              {mapping.alternatives.map((alternative, j) => {
-                const target = indices.map((index) => mapping.inputs[index]).find((item) => alternative.sources[keyOf(item.input)]) ?? input;
-                const key = keyOf(target.input), value = alternative.sources[key];
-                return <td key={j}>{bind('Map ' + title + ' for ' + alternativeName(alternative, j), value, (ref) =>
-                  changeItem('alternatives', j, { ...alternative, sources: { ...alternative.sources, [key]: ref } }))}</td>;
-              })}</tr>;
-            })}
-          </tbody></table></div>
-          <IconAction icon="plus" label="Add decision variable" onClick={() => addInputs('inputs')}/>
-        </details>
-        <details open><summary>Objectives &amp; Outputs</summary>
-          <div className="mapping-heading"><IconAction icon="plus" label="Add output" disabled={mapping.secondary.length >= 5}
-            onClick={() => setMapping({ ...mapping, secondary: [...mapping.secondary, { label: null, cells: [] }] })}/></div>
-          <div className="table-wrap"><table className="mapping-table" aria-label="Objectives and Outputs">
-            <thead><tr><th scope="col">Economic output</th>
-              {separate && mapping.alternatives.length ? mapping.alternatives.map((alt, i) => <th scope="col" key={i}>{alternativeName(alt, i)}</th>)
-                : <th scope="col">Output cell</th>}<th scope="col">Role</th></tr></thead>
-            <tbody>{measures.map((output, i) => {
-              const title = fmt(resolve(output.label)) || (i ? 'Output ' + i : 'Primary objective');
-              const change = (item) => i ? changeItem('secondary', i - 1, item) : setMapping({ ...mapping, objective: item });
-              return <tr key={i}><th scope="row">{bind('Map label for ' + title, output.label,
-                (label) => change({ ...output, label }), title)}</th>
-                {separate && mapping.alternatives.length && (output.paired || output.cells.length > 1)
-                  ? mapping.alternatives.map((alt, index) => <td key={index}>{pickOutput(output, change, alt.slot)}</td>)
-                  : <td colSpan={separate ? Math.max(1, mapping.alternatives.length) : 1}>{pickOutput(output, change, 0)}</td>}
-                <td><div className="mapping-slot">{i ? 'Secondary' : 'Primary'}
-                  {i > 0 && <IconAction icon="trash" label={'Remove output ' + title}
-                    onClick={() => setMapping({ ...mapping, secondary: mapping.secondary.filter((_, index) => index !== i - 1) })}/>}
-                </div></td>
-              </tr>;
-            })}</tbody>
-          </table></div>
-          <label>Preference<select value={mapping.direction} onChange={(event) => setMapping({ ...mapping, direction: event.target.value })}>
-            <option value="max">Maximize</option><option value="min">Minimize</option>
-          </select></label>
-        </details>
-        {!project.confirmed && <IconAction icon="play" label="Use Suggested Setup" disabled={!validation.engine} onClick={confirm}>Use Suggested Setup</IconAction>}
-      </section>
+      <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} toggle={toggleEditing}
+        focus={targets} choose={chooseTarget} preview={preview}
+        acceptBatch={() => applyAssignments(preview)} cancel={clearSelection}
+        clear={() => applyAssignments([{ target: targets[0], ref: null }])}
+        undo={undo} canUndo={history.length > 0} change={changeMapping}
+        confirm={confirm} canCalculate={Boolean(validation.engine)} error={error || validation.workbookError || validation.mappingError || viewError}/>
       {analysis && <section><div className="mapping-heading exploration-heading"><h2>What-If Analysis</h2>
         <IconAction icon="reset" label="Reset exploration" disabled={!Object.keys(trial).length} onClick={() => setTrial({})}/></div>
         <label>Load scenario<select value={reference} onChange={(event) => {
@@ -315,18 +227,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
           <IconAction icon="download" label="Export Excel Model" disabled={!current} onClick={() => exportModel(false)}>Excel Model</IconAction>
           <IconAction icon="download" label="Export Complete Analysis" disabled={!analysis} onClick={() => exportModel(true)}>Complete Analysis</IconAction>
         </div>
-        {picker && <div className="mapping-picker"><p>{picker.title}. {picker.multiple ? 'Use Shift+Click for a range or Ctrl+Click for separate cells.' : 'Select one cell.'}</p>
-          <p>{selection.map(addressOf).join(', ') || 'No cells selected'}</p>
-          <button onClick={applySelection}>Apply selected mapping</button>{' '}
-          {picker.clear && <button onClick={() => { picker.clear(); setPicker(null); }}>Clear mapping</button>}{' '}
-          <button onClick={() => setPicker(null)}>Cancel selection</button></div>}
         {tab === 'Economic Model' && <>
           <label>Worksheet<select aria-label="Worksheet" value={sheetName} onChange={(event) => { setSheetName(event.target.value); setEdit(null); }}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select></label>
           <form className="formula-bar" onSubmit={applyEdit}><label>{selected ? addressOf(selected) : 'Cell'} · Formula / value
-            <input disabled={!selected || selection.length !== 1 || Boolean(picker)} value={edit ?? (selectedCell?.formula !== undefined
+            <input disabled={!selected || selection.length !== 1 || targets.length > 0} value={edit ?? (selectedCell?.formula !== undefined
               ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')} onChange={(event) => setEdit(event.target.value)}/></label>
-            <IconAction icon="pencil" label="Apply model edit" type="submit" disabled={edit === null || Boolean(picker)}/>
+            <IconAction icon="pencil" label="Apply model edit" type="submit" disabled={edit === null || targets.length > 0}/>
           </form>
           <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}>
             <table className="sheet-grid"><thead><tr><th>Row</th>{Array.from({ length: colCount }, (_, i) =>
@@ -371,32 +278,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes }
       </section>}
     </div>
   </div>;
-}
-
-function groupScenarios(refs, keys, resolve) {
-  const groups = new Map();
-  for (const ref of refs) {
-    const column = ref.cell.match(/^[A-Z]+/)[0], key = ref.sheet + '!' + column;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(ref);
-  }
-  return [...groups.values()].map((group) => {
-    const values = group.filter((ref) => Number.isFinite(resolve(ref)));
-    const names = group.filter((ref) => typeof resolve(ref) === 'string' && resolve(ref).trim());
-    if (!values.length || values.length !== keys.length || names.length > 1) {
-      if (refs.length === 1) return { name: names[0] ?? null, sources: values.length && keys.length ? { [keys[0]]: values[0] } : {} };
-      throw Error('Select one value per variable per scenario column, with at most one name cell. Map ambiguous values individually.');
-    }
-    return { name: names[0] ?? null, sources: Object.fromEntries(keys.map((key, index) => [key, values[index]])) };
-  });
-}
-
-function MappingCell({ title, refValue, select, display, iconOnly, hideRef }) {
-  if (iconOnly || !refValue && !display) return <IconAction icon="map" label={title} onClick={select}/>;
-  return <button className="mapping-value" type="button" aria-label={title}
-    title={title + (refValue ? ' · ' + addressOf(refValue) : '')} onClick={select}>
-    <span>{display}</span>{refValue && !hideRef && <small>{refValue.cell}</small>}<Glyph icon="map"/>
-  </button>;
 }
 
 function Trial({ variable, values, value, change, step = 'any' }) {

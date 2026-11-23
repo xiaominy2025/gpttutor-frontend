@@ -18,14 +18,14 @@ async function check() {
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
       const [upload] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Upload Excel' }).click()]);
       await upload.setFiles(filename);
-      await page.getByText(/Provisional mappings/).waitFor();
+      await page.getByText(/Suggested mappings/).waitFor();
       const decisions = page.getByRole('table', { name: 'Decision Variables and Alternatives' });
       assert.equal(await decisions.locator('tbody tr').count(), 1);
-      assert.equal(await decisions.getByRole('button', { name: /Remove decision variable/ }).count(), 1);
-      assert.equal(await decisions.getByRole('columnheader').count(), 3);
+      assert.equal(await decisions.getByRole('button').count(), 0);
+      assert.equal(await decisions.getByRole('columnheader').count(), 4);
       assert.equal(await page.getByRole('table', { name: 'Uncertain Variables and Scenarios' }).getByRole('rowheader').count(), 4);
       assert.equal(await page.getByRole('button', { name: 'Upload Excel' }).count(), 1);
-      assert.equal(await page.getByRole('button', { name: 'Add scenario' }).evaluate((element) => element.offsetWidth), 44);
+      assert.equal(await page.getByRole('button', { name: 'Edit configuration' }).evaluate((element) => element.offsetWidth), 44);
       assert.equal(await decisions.getByText('Output slot').count(), 0);
       if (output) await page.locator('.mapped-workspace > div:first-child > section').first()
         .screenshot({ path: resolve(output, label + '-configuration.png') });
@@ -72,20 +72,42 @@ async function check() {
       await page.getByRole('button', { name: 'Scenario Results', exact: true }).click();
       await page.getByRole('cell', { name: '17,044,400', exact: true }).waitFor();
 
+      const configuration = page.locator('.configuration-panel');
+      await page.getByRole('button', { name: 'Edit configuration' }).click();
+      assert.equal(await decisions.getByRole('button', { name: /Remove decision variable/ }).count(), 1);
+      if (output) await configuration.screenshot({ path: resolve(output, label + '-configuration-edit.png') });
       const objective = page.getByRole('table', { name: 'Objectives and Outputs' }).locator('tbody tr').first();
-      await objective.getByRole('button', { name: 'Map outputs' }).first().click();
+      await objective.getByRole('button', { name: /^Map output cell: C39/ }).click();
       if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Capital planning economic model');
-      await page.getByRole('button', { name: /^C39 / }).click();
-      await page.getByRole('button', { name: /^D39 / }).click({ modifiers: ['Shift'] });
-      await page.getByRole('button', { name: 'Apply selected mapping' }).click();
-      await page.getByText(/Provisional mappings/).waitFor();
+      await page.getByRole('button', { name: /^C38 / }).click();
+      await objective.getByRole('button', { name: /^Map output cell: C38/ }).waitFor();
+      await page.getByRole('button', { name: 'Undo mapping change' }).click();
+      await objective.getByRole('button', { name: /^Map output cell: C39/ }).waitFor();
+
+      const scenarios = page.getByRole('table', { name: 'Uncertain Variables and Scenarios' });
+      await scenarios.getByRole('button', { name: /^Sales demand growth for Likely case:/ }).click();
+      await scenarios.getByRole('button', { name: /^Fixed cost price growth for Likely case:/ }).click({ modifiers: ['Shift'] });
+      if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Scenario Summary');
+      const columns = label === 'original' ? ['E6', 'E8', 'E9'] : ['I9', 'I11', 'I12'];
+      await page.getByRole('button', { name: new RegExp('^' + columns[0] + ' ') }).click();
+      await page.getByRole('button', { name: new RegExp('^' + columns[1] + ' ') }).click({ modifiers: ['Shift'] });
+      await page.getByRole('alert').filter({ hasText: 'same number' }).waitFor();
+      await page.getByRole('button', { name: new RegExp('^' + columns[2] + ' ') }).click({ modifiers: ['Shift'] });
+      await page.getByText('Review batch assignments').waitFor();
+      assert.equal(await page.locator('.mapping-preview li').count(), 4);
+      await page.getByRole('button', { name: 'Apply batch' }).click();
+      await page.getByText(/Suggested mappings/).waitFor();
+      await page.getByRole('button', { name: 'Done', exact: true }).click();
       await page.getByRole('button', { name: 'Use Suggested Setup' }).click();
       await page.getByText('User-confirmed mappings').waitFor();
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        'Wide configuration tables must scroll internally on ' + width + 'px screens.');
       assert.deepEqual(errors, []);
       if (output) await page.screenshot({ path: resolve(output, label + '-v03-results.png'), fullPage: true });
+      await page.getByRole('button', { name: 'Edit configuration' }).click();
       await decisions.getByRole('button', { name: 'Remove alternative Decision 1', exact: true }).click();
       assert.equal(await decisions.locator('tbody tr').count(), 1);
+      await page.getByRole('button', { name: 'Done', exact: true }).click();
       await page.getByRole('button', { name: 'Use Suggested Setup' }).click();
       await page.getByRole('cell', { name: '15,820,200', exact: true }).waitFor();
       await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project' }).click()]);
