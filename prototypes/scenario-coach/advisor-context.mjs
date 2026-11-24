@@ -1,7 +1,7 @@
 import { directionEvidence } from './advisor-direction-evidence.mjs';
 
-export const advisorContextVersion = 'scenario-advisor-context-v070';
-export const selectionRulesVersion = 'scenario-advisor-selection-v1';
+export const advisorContextVersion = 'scenario-advisor-context-v070-stage2';
+export const selectionRulesVersion = 'scenario-advisor-selection-v2';
 
 const unit = (format = '') => format.split(';')[0].replace(/"[^"]*"|\[[^\]]*\]/g, '').includes('%')
   ? '%' : format.match(/[$€£¥]/)?.[0] ?? 'unknown';
@@ -18,7 +18,7 @@ const range = (values, format) => {
   return { values: values.map((value) => quantity(value, symbol)), unit: symbol };
 };
 
-function summarizeExposure(facts, objectiveUnit) {
+function summarizeExposure(facts, objectiveUnit, magnitudes) {
   const exposure = facts.exposure;
   if (!exposure) {
     const outcomes = facts.outcomes.map(({ original }) => original);
@@ -31,7 +31,9 @@ function summarizeExposure(facts, objectiveUnit) {
     balance: order(downside, upside),
     ...(downside === 0 || upside === 0 ? { downside: quantity(downside, objectiveUnit), upside: quantity(upside, objectiveUnit) }
       : Math.max(downside, upside) >= 2 * Math.min(downside, upside)
-        ? { largerAtLeastTwiceSmaller: true } : {}),
+        ? { largerAtLeastTwiceSmaller: true, ...(magnitudes && {
+          largerToSmallerRatio: displayPrecision(Math.max(downside, upside) / Math.min(downside, upside)),
+        }) } : {}),
     ...(facts.zeroIsMeaningful && facts.outcomes.some(({ original }) => original < 0) && { evaluatedIncrementalLoss: true }),
   };
 }
@@ -55,7 +57,7 @@ function summarizeUncertainty(facts, selection) {
   };
 }
 
-function summarizeAlternative(facts, selection, calculated) {
+function summarizeAlternative(facts, selection, calculated, objectiveUnit, magnitudes) {
   const selected = calculated.userAlternative;
   if (selected) {
     const comparisons = selected.comparisons;
@@ -81,6 +83,10 @@ function summarizeAlternative(facts, selection, calculated) {
       } }),
       ...(gain && loss && { testedTradeoff: Math.abs(gain[3]) > Math.abs(loss[3]) ? 'largest improvement exceeds largest deterioration'
         : Math.abs(gain[3]) < Math.abs(loss[3]) ? 'largest deterioration exceeds largest improvement' : 'largest improvement and deterioration have equal magnitude' }),
+      ...(magnitudes && gain && loss && { effectMagnitudes: {
+        largestImprovement: quantity(Math.abs(gain[3]), objectiveUnit),
+        largestDeterioration: quantity(Math.abs(loss[3]), objectiveUnit),
+      } }),
       ...(facts.alternative.spread !== undefined && facts.sensitivity && {
         sampledSensitivity: compareSpread(facts.alternative.spread, facts.sensitivity.spread),
       }),
@@ -92,12 +98,16 @@ function summarizeAlternative(facts, selection, calculated) {
     decision: { variable: label(screen.variable, 'Decision ' + (facts.decision.findIndex(({ variable }) => variable === screen.variable) + 1)),
       value: quantity(screen.alternative, unit(screen.format)), unit: unit(screen.format) },
     leastFavorableOutcome: screen.worstOutcome[3], mostFavorableOutcome: screen.bestOutcome[3],
+    ...(magnitudes && { effectMagnitudes: {
+      leastFavorableOutcome: quantity(Math.abs(screen.worstOutcome[2]), objectiveUnit),
+      mostFavorableOutcome: quantity(Math.abs(screen.bestOutcome[2]), objectiveUnit),
+    } }),
   };
   return { source: selection.alternative === 'evaluation_unavailable' ? 'evaluation_unavailable' : 'none' };
 }
 
 // The caller must supply the current confirmed facts object, not the snapshot's own revision identifier.
-export function buildAdvisorContext(insights, { currentFacts, businessContext = '' } = {}) {
+export function buildAdvisorContext(insights, { currentFacts, businessContext = '', magnitudes = false } = {}) {
   if (!insights?.facts || insights.facts !== currentFacts || !insights.selection) {
     throw Error('Current confirmed Discover Insights are required.');
   }
@@ -105,15 +115,15 @@ export function buildAdvisorContext(insights, { currentFacts, businessContext = 
   const { calculated } = directionEvidence(facts, '');
   const objectiveUnit = unit(facts.format);
   return {
-    versions: { context: advisorContextVersion, rules: selectionRulesVersion },
+    versions: { context: advisorContextVersion, rules: selectionRulesVersion, magnitudes },
     generationContext: {
       objective: { measure: label(facts.objective, 'Primary economic objective'), direction: directions[facts.direction] ?? 'unspecified', unit: objectiveUnit },
       controllableDecisions: facts.decision.map(({ variable, original, format: known }, index) =>
         ({ variable: label(variable, 'Decision ' + (index + 1)), original: quantity(original, unit(known)), unit: unit(known) })),
       discoverInsights: {
-        originalExposure: summarizeExposure(facts, objectiveUnit),
+        originalExposure: summarizeExposure(facts, objectiveUnit, magnitudes),
         uncertainty: summarizeUncertainty(facts, selection),
-        evaluatedAlternative: summarizeAlternative(facts, selection, calculated),
+        evaluatedAlternative: summarizeAlternative(facts, selection, calculated, objectiveUnit, magnitudes),
       },
       ...(businessContext.trim() && { businessContext: businessContext.trim() }),
       interpretation: 'Scenarios are conditions. Untested actions are conditional. Sensitivity gives no cause or likelihood.',

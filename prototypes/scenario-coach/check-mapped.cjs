@@ -243,7 +243,7 @@ async function check() {
       await page.route('**/api/scenario/management-perspective', async (route) => {
         requests++;
         const payload = route.request().postDataJSON();
-        assert.deepEqual(Object.keys(payload).sort(), ['businessContext', 'facts']);
+        assert.deepEqual(Object.keys(payload).sort(), ['businessContext', 'facts', 'selection']);
         assert.ok(payload.facts.outcomes.some((row) => row.original === 1224000));
         assert.equal(payload.facts.alternative, null);
         if (payload.businessContext) return route.fulfill({ status: 503, json: { error: 'AI unavailable. Retry when shared access is restored.' } });

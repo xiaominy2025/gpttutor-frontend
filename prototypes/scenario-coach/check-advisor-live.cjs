@@ -105,12 +105,13 @@ async function check() {
       const result = await response.json();
       assert.ok(response.ok(), id + ' ' + response.status() + ': ' + result.error);
       assert.ok(result.narrative && result.usage);
+      assert.equal(Boolean(result.cached), false);
+      assert.ok(result.usage.inputTokens > 0 && result.usage.outputTokens > 0);
       if (process.env.SCENARIO_EXPECTED_PROMPT_FINGERPRINT) {
         assert.equal(result.promptFingerprint, process.env.SCENARIO_EXPECTED_PROMPT_FINGERPRINT);
-        assert.equal(Boolean(result.cached), false);
       }
       const evidence = response.request().postDataJSON();
-      assert.deepEqual(Object.keys(evidence).sort(), ['businessContext', 'facts']);
+      assert.deepEqual(Object.keys(evidence).sort(), ['businessContext', 'facts', 'selection']);
       assert.equal(Boolean(evidence.facts.alternative), alternative);
       if (id === 'supplier') {
         assert.deepEqual(evidence.facts.outcomes.map(({ original, alternative }) => [original, Math.round(alternative)]),
@@ -120,6 +121,21 @@ async function check() {
       await panel.locator('.perspective-narrative').waitFor();
       await panel.screenshot({ path: resolve(output, id + '-management-perspective.png') });
       assert.equal(requests, 1);
+      if (process.env.SCENARIO_REPEAT_GENERATION === '1') {
+        const waitForSecond = page.waitForResponse((reply) => reply.url().endsWith('/api/scenario/management-perspective'));
+        await panel.getByRole('button', { name: 'Generate AI Advice' }).click();
+        await assert.doesNotReject(() => panel.locator('.perspective-narrative').waitFor({ state: 'hidden' }));
+        const second = await waitForSecond;
+        const subsequent = await second.json();
+        assert.ok(second.ok(), subsequent.error);
+        assert.equal(second.request().postData(), response.request().postData());
+        assert.equal(Boolean(subsequent.cached), false);
+        assert.ok(subsequent.usage.inputTokens > 0 && subsequent.usage.outputTokens > 0);
+        assert.equal(result.configurationFingerprint, subsequent.configurationFingerprint);
+        assert.equal(requests, 2);
+        await appendFile(resolve(output, 'live-advisor.jsonl'), JSON.stringify({ id: id + '-repeat', ...evidence, ...subsequent }) + '\n');
+        console.log(id + '-repeat', subsequent.usage, { cached: Boolean(subsequent.cached) });
+      }
       await page.screenshot({ path: resolve(output, id + '-live-advisor.png'), fullPage: true });
       console.log(id, result.usage, { cached: Boolean(result.cached) });
       await page.close();

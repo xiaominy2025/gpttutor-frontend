@@ -9,6 +9,8 @@ import { editorialSystem } from './advisor-v069.mjs';
 import { advisorContradictions } from './advisor-factual-checks.mjs';
 import { evidence692, evidenceVersion692, prompts692 } from './advisor-v0692.mjs';
 import { managementPrompt, managementVersion, semanticEvidence, semanticVersion } from './advisor-v0693.mjs';
+import { buildAdvisorContext, advisorContextVersion, selectionRulesVersion } from './advisor-context.mjs';
+import { focusedPrompt, focusedPromptVersion } from './advisor-v070.mjs';
 import { reasoningVersion, editorVersion, reasoningEvidenceVersion, reasoningPrompts, editorPrompts,
   reasoningEvidence, readConsiderations, editingInput } from './advisor-v0691.mjs';
 
@@ -27,7 +29,13 @@ const shape = (value, fields) => value && typeof value === 'object' && !Array.is
   Object.entries(fields).every(([key, validate]) => validate(value[key]));
 
 export function validAdvisorRequest(value) {
-  return shape(value, { businessContext: (text) => label(text, 600), facts: (facts) => shape(facts, {
+  return shape(value, { businessContext: (text) => label(text, 600),
+    selection: (item) => optional(item, (v) => shape(v, {
+      sensitivity: (status) => ['ranked', 'no_material_sampled_movement', 'unavailable'].includes(status),
+      nextUncertainty: (name) => name === null || label(name),
+      alternative: (status) => ['user_selected', 'automatic_screen', 'evaluation_unavailable', 'none'].includes(status),
+    })),
+    facts: (facts) => shape(facts, {
     objective: label, format: label, direction: (v) => [null, 'min', 'max'].includes(v),
     zeroIsMeaningful: (v) => typeof v === 'boolean', reference: (v) => v === null || label(v),
     outcomes: (v) => list(v, 20, (row) => shape(row, { scenario: label, original: number,
@@ -81,16 +89,20 @@ export function advisorLocalPlugin({
 } = {}) {
   const refined = Object.hasOwn(prompts692, variant);
   const management = variant === 'management';
-  if (!refined && !management && !['baseline', 'editorial', 'two-step'].includes(variant)) throw Error('Unknown local Advisor review configuration.');
+  const focused = ['focused-editorial', 'focused-management'].includes(variant);
+  const magnitudes = process.env.SCENARIO_CONTEXT_MAGNITUDES === '1';
+  if (!focused && !refined && !management && !['baseline', 'editorial', 'two-step'].includes(variant)) throw Error('Unknown local Advisor review configuration.');
   const experimental = variant !== 'baseline';
   const twoStep = variant === 'two-step';
   const reason = Number(process.env.SCENARIO_REVIEW_REASON ?? '1');
   const editor = Number(process.env.SCENARIO_REVIEW_EDITOR ?? '1');
   if (twoStep && (!reasoningPrompts[reason] || !editorPrompts[editor])) throw Error('Unknown two-step prompt selection.');
   const config = {
-    promptVersion: management ? managementVersion : refined ? 'scenario-management-v0692-' + variant : twoStep ? reasoningVersion + '-' + reason + '+' + editorVersion + '-' + editor
+    promptVersion: focused ? variant === 'focused-management' ? focusedPromptVersion : 'scenario-management-v069-editorial'
+      : management ? managementVersion : refined ? 'scenario-management-v0692-' + variant : twoStep ? reasoningVersion + '-' + reason + '+' + editorVersion + '-' + editor
       : experimental ? 'scenario-management-v069-' + variant : promptVersion,
-    evidenceVersion: management ? semanticVersion : refined ? evidenceVersion692 : twoStep ? reasoningEvidenceVersion : experimental ? directionEvidenceVersion : evidenceVersion,
+    evidenceVersion: focused ? advisorContextVersion : management ? semanticVersion : refined ? evidenceVersion692 : twoStep ? reasoningEvidenceVersion : experimental ? directionEvidenceVersion : evidenceVersion,
+    ...(focused && { contextVersion: advisorContextVersion, selectionRulesVersion, magnitudes }),
     architecture: twoStep ? 'two requests' : 'single request',
     model: 'gpt-6-luna', outputLimit, reasoning: 'none', serviceTier: 'default', store: false,
   };
@@ -130,11 +142,14 @@ export function advisorLocalPlugin({
         let value;
         try { value = await readBody(request); } catch { return send(400, { error: 'The request could not be read. Shorten the business context and retry.' }); }
         if (!validAdvisorRequest(value)) return send(400, { error: 'The analytical context is incomplete or too large. Review the configuration and retry.' });
+        if (focused && !value.selection) return send(400, { error: 'Reload the Advisor and confirm the analysis before generating.' });
         const encode = management ? semanticEvidence : refined ? evidence692
           : twoStep ? reasoningEvidence : experimental ? directionEvidence : advisorEvidence;
-        const evidence = encode(value.facts, value.businessContext);
+        const evidence = focused ? buildAdvisorContext({ facts: value.facts, selection: value.selection }, {
+          currentFacts: value.facts, businessContext: value.businessContext, magnitudes,
+        }).generationContext : encode(value.facts, value.businessContext);
         const make = (system, payload) => [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(payload) }];
-        const messages = make(management ? managementPrompt : refined ? prompts692[variant] : twoStep ? reasoningPrompts[reason] : experimental ? editorialSystem
+        const messages = make(variant === 'focused-management' ? focusedPrompt : management ? managementPrompt : refined ? prompts692[variant] : twoStep ? reasoningPrompts[reason] : experimental ? editorialSystem
           : advisorMessages(value.facts, value.businessContext)[0].content, evidence);
         if (boundAdvisorInputTokens({ input: messages }) > 4096) {
           return send(413, { error: 'This model sends too much analytical context. Shorten the business context or use a smaller analysis setup.' });

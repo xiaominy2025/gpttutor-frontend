@@ -79,3 +79,17 @@ test('unlabeled worksheet addresses and workbook formatting defaults do not leav
   assert.equal(generationContext.controllableDecisions[0].variable, 'Decision 1');
   assert.equal(validationFacts.decision[0].variable, 'Maintenance!B2');
 });
+
+test('magnitude mode adds scoped amounts without changing relationships or validation facts', () => {
+  const insight = snapshot('supplier');
+  const baseline = build(insight).generationContext.discoverInsights;
+  const enriched = buildAdvisorContext(insight, { currentFacts: insight.facts, magnitudes: true });
+  const { originalExposure, evaluatedAlternative } = enriched.generationContext.discoverInsights;
+  const { largerToSmallerRatio, ...exposure } = originalExposure;
+  const { effectMagnitudes, ...comparison } = evaluatedAlternative;
+  assert.ok(largerToSmallerRatio > 3.5);
+  assert.deepEqual(effectMagnitudes, { largestImprovement: 44, largestDeterioration: 15 });
+  assert.deepEqual(exposure, baseline.originalExposure);
+  assert.deepEqual(comparison, baseline.evaluatedAlternative);
+  assert.equal(enriched.validationFacts, insight.facts);
+});

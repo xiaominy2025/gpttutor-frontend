@@ -69,11 +69,14 @@ try {
       const { generationContext, validationFacts } = buildAdvisorContext(insights, { currentFacts: insights.facts, businessContext });
       const described = sheets.some(({ cells }) => Object.values(cells).some(({ value }) =>
         typeof value === 'string' && /^description\s*:/i.test(value.trim())));
-      return { generationContext, validationFacts, described, displayedInsights: insights.findings };
+      return { generationContext, validationFacts, selection: insights.selection, described, displayedInsights: insights.findings };
     }, { buffer: [...bytes], useAlternative, businessContext });
     rows.push(compare(id, 'verified workbook through Coach calculation and Discover Insights',
       result.generationContext, result.validationFacts, { sha256, labeledDescriptionFound: result.described,
         displayedInsights: result.displayedInsights.map((group) => group.map(({ text }) => text)) }));
+    if (process.env.SCENARIO_STAGE2_INPUTS === '1') Object.assign(rows.at(-1), {
+      facts: result.validationFacts, selection: result.selection,
+    });
   }
 } finally { await browser.close(); }
 
@@ -92,6 +95,7 @@ for (const id of selected) {
   const { generationContext, validationFacts } = buildAdvisorContext({ facts, selection },
     { currentFacts: facts, businessContext: fixture.businessContext });
   rows.push(compare(id, 'synthetic prevalidated facts fixture', generationContext, validationFacts));
+  if (process.env.SCENARIO_STAGE2_INPUTS === '1') Object.assign(rows.at(-1), { facts: validationFacts, selection });
 }
 await writeFile(process.argv[2], JSON.stringify(rows, null, 2) + '\n');
 for (const { id, detailedBytes, focusedBytes } of rows) console.log(id, detailedBytes, focusedBytes);

@@ -17,18 +17,21 @@ export function DiscoverInsights({ insights }) {
   </div>);
 }
 
-export function ManagementPerspective({ facts, managementActions, onManagementActions }) {
+export function ManagementPerspective({ insights, managementActions, onManagementActions }) {
   const [businessContext, setBusinessContext] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
-  const body = facts ? JSON.stringify({ facts, businessContext: businessContext.trim() }) : '';
+  const body = insights?.facts ? JSON.stringify({
+    facts: insights.facts, selection: insights.selection, businessContext: businessContext.trim(),
+  }) : '';
   const outdated = result && result.key !== body;
 
   async function generate(event) {
     event.preventDefault();
     if (!body || inFlight.current) return;
+    setResult(null);
     setError('');
     inFlight.current = true;
     setPending(true);
@@ -56,7 +59,7 @@ export function ManagementPerspective({ facts, managementActions, onManagementAc
         <textarea rows="2" maxLength={600} value={businessContext} onChange={(event) => setBusinessContext(event.target.value)}/>
       </label>
       <IconAction type="submit" icon={pending ? 'loading' : 'sparkle'} label="Generate AI Advice"
-        aria-busy={pending} disabled={!facts || pending}/>
+        aria-busy={pending} disabled={!body || pending}/>
     </form>
     {pending && <span className="sr-only" role="status">Generating AI advice…</span>}
     {error && <p role="alert" className="configuration-error">{error}</p>}
