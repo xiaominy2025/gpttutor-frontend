@@ -17,6 +17,8 @@ const paths = {
   save: 'M5 4h12l3 3v13H4V4Zm3 0v6h8V4M8 20v-6h8v6',
   reset: 'M4 11a8 8 0 1 1 2 6M4 4v7h7',
   play: 'm8 5 11 7-11 7Z',
+  sparkle: 'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z',
+  loading: 'M20 12a8 8 0 1 1-8-8',
 };
 
 export function Glyph({ icon }) {

@@ -578,8 +578,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         </div>
       </section>
       <section>
-        <PanelHeading title="Management Perspective" id="management-perspective-content" open={advisorOpen} disabled={!available.advisor}
-          toggle={() => toggleGroup('advisor')}>{advisorOpen && <span className="note advisor-indicator">AI-assisted</span>}</PanelHeading>
+        <PanelHeading title="AI Management Advisor" id="management-perspective-content" open={advisorOpen} disabled={!available.advisor}
+          toggle={() => toggleGroup('advisor')}/>
         <div id="management-perspective-content" hidden={!advisorOpen}><ManagementPerspective facts={insights?.facts}/></div>
       </section>
     </div>

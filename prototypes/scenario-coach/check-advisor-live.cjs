@@ -84,7 +84,7 @@ async function check() {
       if (context) await panel.getByRole('textbox').fill(context);
       assert.equal(requests, 0);
       const pending = page.waitForResponse((response) => response.url().endsWith('/api/scenario/management-perspective'));
-      await panel.getByRole('button', { name: 'Generate Perspective' }).click();
+      await panel.getByRole('button', { name: 'Generate AI Advice' }).click();
       const response = await pending;
       const result = await response.json();
       assert.ok(response.ok(), id + ' ' + response.status() + ': ' + result.error);
@@ -93,11 +93,8 @@ async function check() {
       assert.equal(Boolean(evidence.facts.alternative), alternative);
       if (!result.cached) await appendFile(resolve(output, 'live-advisor.jsonl'), JSON.stringify({ id, ...evidence, ...result }) + '\n');
       await panel.locator('.perspective-narrative').waitFor();
-      for (const section of await page.locator('#discover-insights-content details').all()) {
-        if (!await section.evaluate((item) => item.open)) await section.locator('summary').click();
-      }
       await panel.screenshot({ path: resolve(output, id + '-management-perspective.png') });
-      await panel.getByRole('button', { name: 'Generate Perspective' }).click();
+      await panel.getByRole('button', { name: 'Generate AI Advice' }).click();
       assert.equal(requests, 1);
       await page.screenshot({ path: resolve(output, id + '-live-advisor.png'), fullPage: true });
       console.log(id, result.usage, { cached: Boolean(result.cached) });

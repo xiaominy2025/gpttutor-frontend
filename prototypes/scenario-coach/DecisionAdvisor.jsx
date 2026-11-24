@@ -1,16 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { questions } from './insights.js';
+import IconAction from './IconAction.jsx';
 
 export function DiscoverInsights({ insights }) {
-  const [expanded, setExpanded] = useState([true, false, false]);
-  return questions.map((question, index) => <details className="advisor-question" key={question}
-    open={expanded[index]} onToggle={(event) => {
-      const open = event.currentTarget.open;
-      setExpanded((prior) => prior[index] === open ? prior : prior.map((value, i) => i === index ? open : value));
-    }}>
-    <summary>{question}</summary>
+  return questions.map((question, index) => <div className="advisor-question" key={question}>
+    <h3>{question}</h3>
     {insights.findings[index].map(({ text, exact }) => <p key={text} title={exact}>{text}</p>)}
-  </details>);
+  </div>);
 }
 
 export function ManagementPerspective({ facts }) {
@@ -55,15 +51,14 @@ export function ManagementPerspective({ facts }) {
   }
 
   return <>
-    <p className="note">Connect analytical insights to strategic and adaptive decision-making.</p>
     <form className="perspective-form" onSubmit={generate}>
-      <textarea aria-label="Strategic objectives or additional business context (optional)"
-        placeholder="Strategic objectives or additional business context (optional)" rows="2" maxLength={600}
+      <textarea aria-label="Strategic objectives or business context (optional)"
+        placeholder="Strategic objectives or business context (optional)" rows="2" maxLength={600}
         value={businessContext} onChange={(event) => setBusinessContext(event.target.value)}/>
-      <button className="primary perspective-generate" disabled={!facts || pending}>
-        {pending ? 'Generating…' : 'Generate Perspective'}
-      </button>
+      <IconAction type="submit" icon={pending ? 'loading' : 'sparkle'} label="Generate AI Advice"
+        aria-busy={pending} disabled={!facts || pending}/>
     </form>
+    {pending && <span className="sr-only" role="status">Generating AI advice…</span>}
     {error && <p role="alert" className="configuration-error">{error}</p>}
     <div aria-live="polite" aria-busy={pending}>
       {outdated && <p className="note">This perspective reflects earlier inputs. Generate again to update it.</p>}

@@ -4,13 +4,20 @@ main { max-width: 1440px; }
 .discovery-item { border-bottom: 1px solid #d5e0e6; padding: .45rem 0; margin-bottom: .45rem; }
 .discovery-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1rem; }
 .mapped-workspace details { border-top: 1px solid #d5e0e6; margin-block: .6rem; padding-top: .55rem; }
-.advisor-question summary { cursor: pointer; color: #07655c; }
-.advisor-question p, .perspective-narrative p { margin: .55rem 0; }
-.advisor-indicator { padding-inline-start: .25rem; }
-.perspective-form { display: grid; justify-items: start; gap: .55rem; }
+.advisor-question { border-top: 1px solid #d5e0e6; padding: .55rem 0; }
+.advisor-question h3 { color: #07655c; font-size: 1rem; margin: 0 0 .35rem; }
+.advisor-question p { margin: .35rem 0 0; }
+.perspective-narrative p { margin: .55rem 0; }
+.perspective-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .55rem; }
 .perspective-form textarea { width: 100%; resize: vertical; padding: .55rem .65rem; font: inherit;
   color: inherit; border: 1px solid #aab8b7; border-radius: 6px; }
-.perspective-generate { min-height: 44px; }
+.perspective-form .scenario-icon-action:enabled { background: #087167; color: white; }
+.perspective-form .scenario-icon-action:enabled:hover { background: #065b53; }
+.perspective-form .scenario-icon-tooltip { left: auto; right: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .perspective-form button[aria-busy="true"] svg { animation: advisor-spin 1s linear infinite; }
+}
+@keyframes advisor-spin { to { transform: rotate(360deg); } }
 .mapped-workspace.workbench { grid-template-columns: minmax(220px, var(--config-share, 50fr)) 14px minmax(300px, var(--model-share, 50fr)); gap: 0; }
 .mapped-workspace > .file-line { grid-area: 1 / 1; margin: .75rem 0; overflow-wrap: anywhere; }
 .mapped-workspace > .workspace-views { grid-area: 1 / 3; margin: .75rem 0; }

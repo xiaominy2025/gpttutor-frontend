@@ -256,7 +256,7 @@ function App() {
         {!file && <div className="output-panel">
           {[['Data & Model', 'economic-model-content'], ['Scenario Results', 'scenario-results-content'],
             ['Sensitivity Analysis', 'sensitivity-content'], ['De-risking Analysis', 'decision-results-content'],
-            ['Management Perspective', 'management-perspective-content']].map(([title, id]) =>
+            ['AI Management Advisor', 'management-perspective-content']].map(([title, id]) =>
             <section key={id}><PanelHeading title={title} id={id} disabled/><div id={id} hidden/></section>
           )}
         </div>}

@@ -43,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.61\b/);
+      assert.match(await page.title(), /V0\.65\b/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -110,8 +110,8 @@ async function check() {
       assert.deepEqual(await workspaceViews.getByRole('button').allTextContents(),
         ['Economic Model', 'Scenario Results', 'De-risking Analysis', 'Decision Advisor']);
       assert.deepEqual(await page.locator('.output-panel > section > .workspace-panel-header h2').allTextContents(),
-        ['Data & Model', 'Scenario Results', 'Sensitivity Analysis', 'De-risking Analysis', 'Management Perspective']);
-      for (const control of [panel('Discover Insights'), panel('Management Perspective'), workspaceViews.getByRole('button', { name: 'Decision Advisor' })]) {
+        ['Data & Model', 'Scenario Results', 'Sensitivity Analysis', 'De-risking Analysis', 'AI Management Advisor']);
+      for (const control of [panel('Discover Insights'), panel('AI Management Advisor'), workspaceViews.getByRole('button', { name: 'Decision Advisor' })]) {
         assert.ok(await control.isVisible());
         assert.ok(await control.isDisabled());
       }
@@ -238,7 +238,7 @@ async function check() {
       const perspective = page.locator('#management-perspective-content');
       const discover = page.locator('#discover-insights-content');
       const businessContext = perspective.getByRole('textbox');
-      const generate = perspective.getByRole('button', { name: 'Generate Perspective' });
+      const generate = perspective.getByRole('button', { name: 'Generate AI Advice' });
       let requests = 0;
       await page.route('**/api/scenario/management-perspective', async (route) => {
         requests++;
@@ -246,19 +246,22 @@ async function check() {
         assert.ok(payload.facts.outcomes.some((row) => row.original === 1224000));
         assert.equal(payload.facts.alternative, null);
         if (payload.businessContext) return route.fulfill({ status: 503, json: { error: 'AI unavailable. Retry when shared access is restored.' } });
+        await new Promise((done) => setTimeout(done, 300));
         return route.fulfill({ json: { narrative: 'Browser test fixture. Review the demand signal before committing.\n\nKeep ownership of the decision with management.' } });
       });
       await advisorControl.click();
+      assert.equal(await generate.getAttribute('title'), 'Generate AI Advice');
       assert.equal(await advisorControl.getAttribute('aria-pressed'), 'true');
       assert.equal(await inputsPanel.getAttribute('aria-expanded'), 'false');
-      assert.equal(await panel('Management Perspective').getAttribute('aria-expanded'), 'true');
-      const questions = discover.locator('details');
+      assert.equal(await panel('AI Management Advisor').getAttribute('aria-expanded'), 'true');
+      assert.equal(await page.getByText('AI-assisted', { exact: true }).count(), 0);
+      assert.equal(await perspective.getByText('Connect analytical insights', { exact: false }).count(), 0);
+      const questions = discover.locator('.advisor-question');
       assert.equal(await questions.count(), 3);
-      assert.equal(await questions.first().evaluate((item) => item.open), true);
+      assert.equal(await discover.locator('details, summary').count(), 0);
       assert.match(await questions.first().innerText(), /1\.2M|1\.5M/);
       for (let i = 0; i < 3; i++) {
         const question = questions.nth(i);
-        if (!await question.evaluate((item) => item.open)) await question.locator('summary').click();
         if (output) await question.screenshot({ path: resolve(output, label + '-insight-' + (i + 1) + '.png') });
       }
       assert.match(await questions.nth(1).innerText(), /Sales demand growth/);
@@ -266,6 +269,8 @@ async function check() {
       assert.equal(requests, 0);
       if (output) await page.screenshot({ path: resolve(output, label + '-advisor-workspace.png'), fullPage: true });
       await generate.click();
+      await perspective.getByRole('status').filter({ hasText: /Generating AI advice/ }).waitFor();
+      assert.ok(await generate.isDisabled());
       await perspective.getByText(/Browser test fixture/).waitFor();
       await generate.click();
       assert.equal(requests, 1);
