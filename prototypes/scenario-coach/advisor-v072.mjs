@@ -38,7 +38,15 @@ const near = (a, b) => Math.abs(a - b) <= Math.max(1e-8, Math.abs(b) * 1e-10);
 export function timingContradictions(facts, draft) {
   const contradictions = relationshipContradictions(facts, draft);
   const exposure = economicRelationships(facts).originalScenarioExposureRelativeToReference;
-  if (!exposure) return contradictions;
+  const hasBaselineBreakEven = facts.zeroIsMeaningful && facts.sensitivity?.crossings.length > 0;
+  if (!hasBaselineBreakEven) {
+    const claimedBoundary = /\bthe (?:(?:reported|calculated|baseline|estimated|model(?:ed|led)) )?break[- ]even (?:point|threshold|level|boundary)(?=\s+(?:is|was|of|at|can help|provides|marks)\b)/gi;
+    for (const match of draft.matchAll(claimedBoundary)) {
+      const prefix = draft.slice(0, match.index).split(/[.!?;\n]/).at(-1);
+      if (!/\b(?:if|whether|check|estimate|calculate|find|determine|identify|without)\b/i.test(prefix)) contradictions.push(match[0]);
+    }
+  }
+  if (!exposure) return [...new Set(contradictions)];
   const expectedDown = facts.direction === 'min' ? 1 : -1;
   for (const clause of draft.split(/(?<=[.!?])\s+|[\n;]/)) {
     if (!/\b(?:reference|baseline)\b/i.test(clause) || /\b(?:if|whether|could|might)\b/i.test(clause)) continue;

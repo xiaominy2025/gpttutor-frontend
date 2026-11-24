@@ -42,3 +42,10 @@ test('timing is supplied by the user or remains unspecified', () => {
   assert.match(timingPrompt, /break-even for reassessment, not as an action rule/);
   assert.throws(() => buildTimingContext(snapshot, { currentFacts: { ...facts } }), /Current confirmed/);
 });
+
+test('a claimed baseline break-even needs calculated support', () => {
+  assert.deepEqual(timingContradictions(facts, 'The break-even point can help frame that reassessment.'), ['The break-even point']);
+  assert.deepEqual(timingContradictions(facts, 'Calculate the break-even point at the new operating level.'), []);
+  const measured = { ...facts, zeroIsMeaningful: true, sensitivity: { ...facts.sensitivity, crossings: [50] } };
+  assert.deepEqual(timingContradictions(measured, 'The baseline break-even point is 50.'), []);
+});
