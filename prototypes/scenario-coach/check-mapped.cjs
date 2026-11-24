@@ -39,7 +39,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.42/);
+      assert.match(await page.title(), /V0\.43/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -197,7 +197,8 @@ async function check() {
       const curve = sensitivity.locator('.sensitivity-detail');
       const curvePoint = sensitivity.locator('.sensitivity-current');
       const whenRanked = async () => tornado.getByRole('button').first().waitFor();
-      const readInputs = () => inputs.getByRole('slider').evaluateAll((nodes) => nodes.map((node) => Number(node.value)));
+      const sliders = inputs.getByRole('slider');
+      const readInputs = () => sliders.evaluateAll((nodes) => nodes.map((node) => Number(node.value)));
       assert.equal(await inputsPanel.getAttribute('aria-expanded'), 'true');
       assert.equal(await resultsPanel.getAttribute('aria-expanded'), 'true');
       const currentOutputs = () => results.locator('output[data-value]').evaluateAll((items) =>
@@ -206,21 +207,46 @@ async function check() {
       assert.equal(await inputs.getByRole('spinbutton').count(), 0);
       assert.equal(await results.getByRole('slider').count(), 0);
       assert.equal(await sensitivity.locator('input, select').count(), 0);
-      assert.equal(await inputs.locator('.scenario-legend li').count(), 3);
+      assert.equal(await inputs.locator('.scenario-legend li').count(), 4);
+      assert.equal(await results.locator('.scenario-legend').count(), 1);
+      assert.equal(await results.locator('.scenario-legend li').count(), 4);
       assert.equal(await inputs.getByRole('button').count(), 1);
       assert.equal(await results.locator('.what-if-axis').count(), 0);
       await whenRanked();
       const confirmedValues = await readInputs();
       assert.deepEqual(confirmedValues, [.06, .02, .02, .02]);
+      assert.equal(await sliders.first().getAttribute('aria-valuetext'), '6.0%');
+      const primary = results.locator('[data-primary="true"]');
+      const modelControl = workspaceViews.getByRole('button', { name: 'Economic Model', exact: true });
+      const resultsControl = workspaceViews.getByRole('button', { name: 'Scenario Results', exact: true });
+      const color = (control) => control.evaluate((node) => getComputedStyle(node).backgroundColor);
+      assert.equal(await color(modelControl), 'rgb(255, 255, 255)');
+      assert.equal(await color(resultsControl), 'rgb(221, 240, 231)');
+      await resultsControl.click();
+      assert.equal(await resultsPanel.getAttribute('aria-expanded'), 'false');
+      assert.equal(await color(resultsControl), 'rgb(255, 255, 255)');
+      await resultsPanel.click();
+      assert.equal(await color(resultsControl), 'rgb(221, 240, 231)');
+      assert.equal(await primary.locator('.what-if-track').getAttribute('data-reference'), '1224000');
+      assert.match(await primary.locator('output').innerText(), /\$1\.2M/);
+      assert.match(await primary.locator('output').getAttribute('title'), /1224000/);
       const ranks = await tornado.locator('.tornado-row').evaluateAll((rows) => rows.map((row) => Number(row.dataset.spread)));
       assert.deepEqual(ranks, [...ranks].sort((a, b) => b - a));
       assert.equal(await tornado.locator('.tornado-row').first().getAttribute('aria-pressed'), 'true');
+      const readTornado = () => tornado.locator('.tornado-row').evaluateAll((rows) => rows.map((row) => ({
+        variable: row.dataset.variable, min: row.dataset.min, max: row.dataset.max,
+        bars: row.querySelector('.tornado-track').innerHTML,
+      })));
+      const staticRanges = await readTornado();
+      const staticBaseline = Number(await tornado.getAttribute('data-baseline'));
+      assert.equal(staticBaseline, 1224000);
+      assert.equal(await tornado.locator('.tornado-row').first().evaluate((node) => getComputedStyle(node).borderTopWidth), '0px');
+      assert.ok(Math.abs((await tornado.boundingBox()).width - (await curve.boundingBox()).width) < 1);
       for (const index of [0, 1, 2]) {
         const swatch = async (scope) => scope.locator('[data-scenario="' + index + '"]').first()
           .evaluate((node) => node.style.getPropertyValue('--scenario-color'));
         assert.equal(await swatch(inputs), await swatch(results));
       }
-      const sliders = inputs.getByRole('slider');
       assert.equal(await sliders.count(), 4);
       const expectedMarker = inputs.locator('.what-if-line').first().locator('.what-if-reference[data-value="0.06"]');
       assert.ok(Math.abs(await expectedMarker.evaluate((node) => parseFloat(node.style.left)) - 200 / 3) < .001);
@@ -228,8 +254,20 @@ async function check() {
         const inputBox = await inputsPanel.boundingBox(), resultBox = await resultsPanel.boundingBox();
         assert.ok(inputBox.x < resultBox.x);
         assert.equal(inputBox.y, resultBox.y);
+        const sizing = page.getByRole('separator', { name: 'Resize workspace panels' });
+        const chartWidth = (await tornado.boundingBox()).width;
+        await sizing.press('ArrowRight');
+        assert.ok((await tornado.boundingBox()).width < chartWidth);
+        assert.ok(Math.abs((await tornado.boundingBox()).width - (await curve.boundingBox()).width) < 1);
+        await sizing.press('ArrowLeft');
       }
-      if (output) await page.screenshot({ path: resolve(output, label + '-analysis-workspace.png'), fullPage: true });
+      if (output) {
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: resolve(output, label + '-analysis-workspace.png'), fullPage: true });
+        await primary.screenshot({ path: resolve(output, label + '-primary-results.png') });
+        await tornado.screenshot({ path: resolve(output, label + '-tornado-before.png') });
+        await workspaceViews.screenshot({ path: resolve(output, label + '-toolbar-visibility.png') });
+      }
       const fixed = await results.locator('.what-if-reference').evaluateAll((items) => items.map((node) => ({
         value: node.dataset.value, title: node.title,
       })));
@@ -251,16 +289,25 @@ async function check() {
           assert.equal(Number(await curvePoint.getAttribute('data-value')), actual[0]);
           if (output) await curve.screenshot({ path: resolve(output, label + '-auto-selected-fixed-cost.png') });
           await whenRanked();
-          assert.equal(Number(await tornado.getAttribute('data-baseline')), actual[0]);
+          assert.equal(Number(await tornado.getAttribute('data-baseline')), staticBaseline);
+          assert.deepEqual(await readTornado(), staticRanges);
           await tornado.getByRole('button', { name: /Sales demand growth/ }).click();
           assert.equal(await curve.getAttribute('data-selected'), 'Sales demand growth');
           assert.deepEqual(await readInputs(), actualInputs);
+          assert.equal(await inputs.locator('.what-if-line[data-selected="true"] h3').innerText(), 'Sales demand growth');
+          assert.ok(await curve.locator('.sensitivity-crossing').count() > 0);
+          assert.match(await curve.locator('.sensitivity-trial text').textContent(), /7\.0%, \$1\.4M/);
           if (output) {
-            await tornado.screenshot({ path: resolve(output, label + '-tornado.png') });
+            await page.mouse.move(0, 0);
+            await tornado.screenshot({ path: resolve(output, label + '-tornado-after.png') });
             await curve.screenshot({ path: resolve(output, label + '-sensitivity-curve.png') });
+            await sensitivity.screenshot({ path: resolve(output, label + '-equal-width-charts.png') });
           }
           await sliders.nth(1).fill('0.034');
           assert.equal(await curve.getAttribute('data-selected'), 'Unit price growth');
+          assert.equal(await inputs.locator('.what-if-line[data-selected="true"] h3').innerText(), 'Unit price growth');
+          assert.ok(await curve.locator('[stroke="#D58E8E"]').count() > 0);
+          assert.ok(await curve.locator('[stroke="#68A88F"]').count() > 0);
           if (output) await curve.screenshot({ path: resolve(output, label + '-auto-selected-price.png') });
           await sliders.nth(1).fill('0.035');
           assert.deepEqual(await currentOutputs(), actual);
@@ -282,7 +329,7 @@ async function check() {
       assert.deepEqual(await results.locator('.what-if-reference').evaluateAll((items) => items.map((node) => ({
         value: node.dataset.value, title: node.title,
       }))), fixed);
-      assert.equal(await results.locator('.what-if-zero').count(), 1);
+      assert.equal(await results.locator('.what-if-zero').count(), 0);
       await button('Reset exploration').click();
       assert.deepEqual(await readInputs(), confirmedValues);
       await sliders.first().press('ArrowRight');
@@ -296,7 +343,15 @@ async function check() {
       await page.mouse.up();
       assert.ok(Number(await sliders.first().inputValue()) > .06);
       await button('Reset exploration').click();
-      await page.getByRole('button', { name: 'Decision Exploration', exact: true }).click();
+      const decisionControl = workspaceViews.getByRole('button', { name: 'Decision Exploration', exact: true });
+      await decisionControl.click();
+      await panel('Decision inputs').click();
+      assert.equal(await decisionControl.getAttribute('aria-pressed'), 'true');
+      assert.equal(await panel('Decision Exploration').getAttribute('aria-expanded'), 'true');
+      await decisionControl.click();
+      assert.equal(await decisionControl.getAttribute('aria-pressed'), 'false');
+      await decisionControl.click();
+      assert.equal(await panel('Decision inputs').getAttribute('aria-expanded'), 'true');
       await page.getByText(/Comparison across predefined alternatives is unavailable/).waitFor();
       const machineTrial = page.locator('.uncertainty').filter({ hasText: 'Additional machine' }).getByLabel('Trial value');
       await machineTrial.fill('0');

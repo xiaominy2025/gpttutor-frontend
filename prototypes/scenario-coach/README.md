@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.42
+# Scenario Analysis Coach V0.43
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -17,7 +17,9 @@ Map the controllable Excel inputs that together define one proposed decision, th
 
 After confirmation, Configuration and Data & Model collapse and the What-If Analysis, Scenario Results, and Sensitivity Analysis panels open. Each panel can be reopened independently. Reset restores the confirmed workbook inputs. Sliders temporarily override uncertainties while decision inputs stay fixed. Scenario colors identify complete scenarios on the outcome bars and scenario input positions on the sensitivity curve. The latter are one-variable evaluations with the other trial assumptions held fixed.
 
-The tornado chart ranks the sampled primary-outcome spread over each variable's predefined scenario range. Its impacts are relative to the current trial outcome. Slider movement selects that variable's curve, and clicking a tornado row changes only the selected visualization. Ranking refreshes after a short pause. A sweep uses up to 65 evenly spaced samples plus distinct scenario inputs, with local workload limits. Sampled extrema and interpolated zero crossings are approximate. The Complete Analysis XLSX retains its existing saved-scenario sensitivity report.
+The static tornado chart ranks each variable's sampled primary-outcome spread with the other inputs held at confirmed workbook values. The dynamic curve holds those other variables at their current trial values. Slider movement selects the adjusted variable. Clicking a tornado row selects its curve and leaves the assumptions intact. A sweep uses up to 65 evenly spaced samples plus distinct scenario and in-range confirmed values. Workload limits apply, and sampled extrema and interpolated zero crossings are approximate. Complete Analysis XLSX retains its saved-scenario sensitivity report.
+
+Analytical labels use compact formatting. Chart tooltips expose underlying values. Scenario Results uses a colored performance boundary only when one scenario matches the confirmed assumptions and objective direction is established for a recognized measure. Its scale can expand to include an out-of-range trial while preserving the scenario values. The Decision Exploration toolbar opens or closes both decision panels together, including when one of the two is open.
 
 The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last correction during the session. Applied corrections mark confirmed analysis stale until it is refreshed. Save/Open continues to recalculate from the restored workbook, corrections, and configuration.
 

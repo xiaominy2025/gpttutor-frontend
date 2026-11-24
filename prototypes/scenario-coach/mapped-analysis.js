@@ -137,6 +137,6 @@ export function createAnalysis(engine, sheets, mapping) {
   }
   const confirmedInputs = Object.fromEntries(variables.filter(({ indicator }) => !indicator)
     .map(({ key, input }) => [key, value(input)]));
-  return { proposed, variables, inputs, scenarios, alternatives, measures, rows, evaluate, curves, confirmedInputs,
+  return { proposed, variables, inputs, scenarios, alternatives, measures, rows, evaluate, curves, confirmedInputs, direction: mapping.direction,
     formulaCount: engine.formulaKeys.length };
 }

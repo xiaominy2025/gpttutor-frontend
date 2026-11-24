@@ -52,13 +52,16 @@ async function check() {
           const { proposedMapping } = await import('/proposed-decision.js');
           const { createAnalysis } = await import('/mapped-analysis.js');
           const { createWorkbookEngine } = await import('/workbook-engine.js');
-          const { sensitivitySampler } = await import('/current-sensitivity.js');
+          const { sensitivitySampler, staticSensitivity } = await import('/current-sensitivity.js');
           const sheets = readWorkbook(Uint8Array.from(bytes));
           const analysis = createAnalysis(createWorkbookEngine(sheets), sheets, proposedMapping(discover(sheets), sheets));
           const sampler = sensitivitySampler(analysis);
+          const confirmed = staticSensitivity(analysis);
           for (const expected of samples) {
             const baseline = Object.fromEntries(sampler.variables.map(({ key }, i) => [key, expected.inputs[i]]));
-            const curve = sampler.sample(sampler.variables[expected.variable], baseline);
+            const variable = sampler.variables[expected.variable];
+            const curve = expected.static ? confirmed.curves.find((item) => item.variable.key === variable.key)
+              : sampler.sample(variable, baseline);
             const actual = curve.points.find(({ x }) => Math.abs(x - expected.x) < 1e-12)?.y;
             if (actual === undefined || Math.abs(actual - expected.y) > Math.max(1e-6, Math.abs(expected.y) * 1e-11)) {
               throw Error('Sensitivity at ' + expected.x + ': ' + actual + ' vs Excel ' + expected.y);

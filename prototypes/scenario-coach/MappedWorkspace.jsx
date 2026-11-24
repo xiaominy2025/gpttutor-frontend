@@ -8,6 +8,7 @@ import IconAction from './IconAction.jsx';
 import { ExportActions, WorkspaceViews } from './WorkspaceToolbar.jsx';
 import { PanelHeading, WhatIfInputs, WhatIfResults } from './WhatIfWorkspace.jsx';
 import SensitivityPanel from './SensitivityPanel.jsx';
+import { staticSensitivity } from './current-sensitivity.js';
 import Configuration from './Configuration.jsx';
 import { carryReview } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
@@ -34,7 +35,7 @@ function useValidation(sheets, project) {
 }
 
 export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload }) {
-  const [tab, setTab] = useState('Economic Model');
+  const [showInsights, setShowInsights] = useState(false);
   const [panels, setPanels] = useState(() => ({ configuration: !project.confirmed, model: !project.confirmed, inputs: true, results: true, sensitivity: true }));
   const togglePanel = (key) => setPanels((prior) => ({ ...prior, [key]: !prior[key] }));
   const showModel = () => setPanels((prior) => ({ ...prior, model: true }));
@@ -80,6 +81,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const validation = useValidation(sheets, draftProject);
   const { current } = validation;
   const analysis = stale || correcting ? null : validation.analysis;
+  const staticResult = useMemo(() => analysis ? staticSensitivity(analysis) : null, [analysis]);
+  const sensitivityVariable = staticResult?.variables.find(({ key }) => key === curveKey) ?? staticResult?.curves?.[0]?.variable;
+  const decisionVisible = Boolean(analysis && (panels.decisionInputs || panels.decisionResults));
   const baseline = useMemo(() => analysis ? { ...analysis.confirmedInputs, ...trial } : null, [analysis, trial]);
   const outcome = useMemo(() => {
     if (!analysis) return {};
@@ -138,14 +142,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       }
       setTargets(picks);
     } else setTargets([target]);
-    showModel(); setTab('Economic Model'); setSelection([]); setAnchor(null); setPreview(null); setError(''); setEdit(null);
+    showModel(); setSelection([]); setAnchor(null); setPreview(null); setError(''); setEdit(null);
   }
   function chooseColumn(cells, heading) {
     if (preview) { setError('Review or cancel the current mapping first.'); return; }
     if (!cells.length) { chooseTarget(heading); return; }
     clearSelection();
     setTargets(cells.map((item, i) => ({ ...item, row: i + 1, heading })));
-    showModel(); setTab('Economic Model');
+    showModel();
   }
   function changeMapping(mapping, nextReview = carryReview(review, project.mapping, mapping), remapped = false) {
     setHistory((prior) => [...prior.slice(-29), { ...project, review }]);
@@ -330,7 +334,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   function refreshAnalysis() {
     if (validation.mappingError) { setError(validation.mappingError); return; }
-    setStale(false); setMode('read'); setEdit(null); setTab('Scenario Results'); setError('');
+    setStale(false); setMode('read'); setEdit(null); setError('');
   }
   function confirm() {
     try {
@@ -345,7 +349,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       setStale(false);
       setMode('read'); setEdit(null);
       setPanels({ configuration: false, model: false, inputs: true, results: true, sensitivity: true });
-      setTab(null);
+      setShowInsights(false);
     } catch (failure) { setError(failure.message); }
   }
   async function exportModel(includeResults) {
@@ -411,12 +415,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       {analysis && <section className="what-if-panel">
         <PanelHeading title="What-If Analysis" id="what-if-content" open={panels.inputs} toggle={() => togglePanel('inputs')}/>
         <div id="what-if-content" hidden={!panels.inputs}>
-          <WhatIfInputs analysis={analysis} trial={trial} baseline={baseline} inspect={inspect}
+          <WhatIfInputs analysis={analysis} trial={trial} baseline={baseline} inspect={inspect} selected={sensitivityVariable?.key}
             change={(key, value) => { setTrial((prior) => ({ ...prior, [key]: value })); setCurveKey(key); }}
-            reset={() => { setTrial({}); setCurveKey(''); }}/>
+            reset={() => setTrial({})}/>
         </div>
       </section>}
-      {tab === 'Decision Exploration' && analysis && <section><h2>Decision inputs</h2>
+      {decisionVisible && <section>
+        <PanelHeading title="Decision inputs" id="decision-input-content" open={panels.decisionInputs} toggle={() => togglePanel('decisionInputs')}/>
+        <div id="decision-input-content" hidden={!panels.decisionInputs}>
         {analysis.inputs.map((input) => {
           const original = analysis.alternatives[0].values[input.key];
           return <Trial key={input.key} variable={input} values={[[analysis.alternatives[0].title, original]]}
@@ -424,6 +430,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
             change={(value) => setDecisionTrial((prior) => ({ ...prior, [input.key]: value }))}/>;
         })}
         <IconAction icon="reset" label="Reset decision exploration" onClick={() => setDecisionTrial({})}/>
+        </div>
       </section>}
     </div>
     <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
@@ -437,8 +444,15 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
       }}/>
-    <WorkspaceViews active={tab} analysis={analysis} onSelect={(view) => { setTab(view); if (view === 'Economic Model') showModel();
-      if (view === 'Scenario Results') setPanels((prior) => ({ ...prior, results: true })); }}/>
+    <WorkspaceViews visibility={{ model: panels.model, results: Boolean(analysis && panels.results), decision: decisionVisible }}
+      analysis={analysis} onSelect={(key) => {
+        if (key === 'decision') {
+          setPanels((prior) => ({ ...prior, decisionInputs: !decisionVisible, decisionResults: !decisionVisible }));
+          return;
+        }
+        if (key === 'results') setShowInsights(true);
+        togglePanel(key);
+      }}/>
     <div className="output-panel">
       <section data-workspace-panel="model">
         <PanelHeading title="Data & Model" id="economic-model-content" open={panels.model} toggle={() => togglePanel('model')}/>
@@ -522,15 +536,18 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         <PanelHeading title="Sensitivity Analysis" id="sensitivity-content" open={panels.sensitivity}
           toggle={() => togglePanel('sensitivity')}/>
         <div id="sensitivity-content" hidden={!panels.sensitivity}>
-          <SensitivityPanel analysis={analysis} baseline={baseline} live={live} selected={curveKey}
+          <SensitivityPanel analysis={analysis} baseline={baseline} live={live} variable={sensitivityVariable} staticResult={staticResult}
             choose={setCurveKey} inspect={inspect} open={panels.sensitivity}/>
         </div>
       </section>}
-      {tab === 'Decision Exploration' && analysis && <section><h2>Decision Exploration</h2>
+      {decisionVisible && <section>
+        <PanelHeading title="Decision Exploration" id="decision-results-content" open={panels.decisionResults} toggle={() => togglePanel('decisionResults')}/>
+        <div id="decision-results-content" hidden={!panels.decisionResults}>
         <p>Comparison across predefined alternatives is unavailable in this configuration.</p>
         <DecisionTrialResult analysis={analysis} baseline={baseline} decisionTrial={decisionTrial}/>
+        </div>
       </section>}
-      {analysis && tab === 'Scenario Results' && <section><h2>Discover Insights</h2>
+      {analysis && showInsights && panels.results && <section><h2>Discover Insights</h2>
         <h3>How does my decision perform under different scenarios?</h3>
         {analysis.alternatives.map((alternative, i) => {
           const values = analysis.rows.map((row) => row.entries[i].values[0]);

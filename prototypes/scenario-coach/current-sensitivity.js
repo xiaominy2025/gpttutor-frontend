@@ -20,11 +20,14 @@ export function sensitivitySampler(analysis) {
     if ((analysis.formulaCount ?? 0) * (grid.length + references.length) > sampleLimit) {
       throw Error('This workbook exceeds the local sensitivity sampling limit.');
     }
-    const points = [...new Set([...grid, ...references.map(({ x }) => x)])].sort((a, b) => a - b)
+    const confirmed = analysis.confirmedInputs?.[key];
+    const points = [...new Set([...grid, ...references.map(({ x }) => x), ...(confirmed >= low && confirmed <= high ? [confirmed] : [])])].sort((a, b) => a - b)
       .map((x) => ({ x, y: evaluate({ ...baseline, [key]: x }) }));
     const values = points.map(({ y }) => y);
     const min = Math.min(...values), max = Math.max(...values);
-    const curve = { variable, points, min, max, spread: max - min,
+    const referenceOutcome = Number.isFinite(confirmed) ?
+      (points.find(({ x }) => x === confirmed)?.y ?? evaluate({ ...baseline, [key]: confirmed })) : undefined;
+    const curve = { variable, points, min, max, spread: max - min, referenceOutcome,
       references: references.map((point) => ({ ...point, y: points.find(({ x }) => x === point.x).y })) };
     cache.set(key, { signature, curve });
     return curve;
@@ -36,4 +39,14 @@ export function sensitivitySampler(analysis) {
     return variables.map((variable) => sample(variable, baseline)).sort((a, b) => b.spread - a.spread);
   }
   return { variables, sample, rank };
+}
+
+export function staticSensitivity(analysis) {
+  const sampler = sensitivitySampler(analysis);
+  try {
+    const baseline = analysis.evaluate(analysis.confirmedInputs, analysis.alternatives[0]).values[0];
+    return { baseline, curves: sampler.rank(analysis.confirmedInputs), variables: sampler.variables };
+  } catch (error) {
+    return { error: error.message, variables: sampler.variables };
+  }
 }

@@ -1,12 +1,14 @@
 import React from 'react';
 import IconAction from './IconAction.jsx';
 
-const views = ['Economic Model', 'Scenario Results', 'Decision Exploration'];
+const views = [['Economic Model', 'model', 'economic-model-content'],
+  ['Scenario Results', 'results', 'scenario-results-content'],
+  ['Decision Exploration', 'decision', 'decision-input-content decision-results-content']];
 
-export function WorkspaceViews({ active, onSelect, analysis }) {
+export function WorkspaceViews({ visibility, onSelect, analysis }) {
   return <div className="view-switch workspace-views" role="group" aria-label="Workbook views">
-    {views.map((view) => <button key={view} disabled={!onSelect || (view !== views[0] && !analysis)}
-      aria-pressed={active === view} onClick={() => onSelect(view)}>{view}</button>)}
+    {views.map(([title, key, controls]) => <button key={key} disabled={!onSelect || (key !== 'model' && !analysis)}
+      aria-controls={controls} aria-pressed={Boolean(visibility?.[key])} onClick={() => onSelect(key)}>{title}</button>)}
   </div>;
 }
 
