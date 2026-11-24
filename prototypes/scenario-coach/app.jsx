@@ -13,6 +13,7 @@ import DiscoveryReview from './DiscoveryReview.jsx';
 import MappedWorkspace from './MappedWorkspace.jsx';
 import IconAction from './IconAction.jsx';
 import { ExportActions, WorkspaceViews } from './WorkspaceToolbar.jsx';
+import { PanelHeading } from './WhatIfWorkspace.jsx';
 import { AnalysisEvaluationError, createAnalysis, keyOf } from './mapped-analysis.js';
 import { migrateDecision, proposedMapping } from './proposed-decision.js';
 import { checkWorkbook, editedSheets } from './workbook-state.js';
@@ -242,7 +243,15 @@ function App() {
       {!mappedWorkspace && <div className="workbench mapped-workspace">
         {upload}
         <WorkspaceViews/>
-        {!file && <section className="workspace-start">Upload an Excel economic model or open an existing analysis project.</section>}
+        {!file && <div className="configuration-stack">
+          <section className="configuration-panel">
+            <PanelHeading title="Analysis Configuration" id="configuration-content" open disabled/>
+            <div id="configuration-content">Upload an Excel economic model or open an existing analysis project.</div>
+          </section>
+          {[['What-If Analysis', 'what-if-content'], ['Decision Alternatives', 'decision-input-content']].map(([title, id]) =>
+            <section key={id}><PanelHeading title={title} id={id} disabled/><div id={id} hidden/></section>
+          )}
+        </div>}
       </div>}
       {(error || analysis.error) && <p className="error" role="alert">{error || analysis.error}</p>}
       {file && mapped?.migration && <section>

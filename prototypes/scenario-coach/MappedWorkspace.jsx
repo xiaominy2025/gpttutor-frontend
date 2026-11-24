@@ -24,8 +24,9 @@ const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US'
   : value === null ? '#DIV/0!' : value ?? '';
 
 function useValidation(sheets, project) {
-  const { edits, confirmed, mapping } = project;
+  const { edits, confirmed, mapping } = project ?? {};
   return useMemo(() => {
+    if (!edits) return null;
     try {
       const workbook = checkWorkbook(sheets, edits);
       let analysis, mappingError, analysisError;
@@ -41,7 +42,7 @@ function useValidation(sheets, project) {
 
 export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload }) {
   const [showInsights, setShowInsights] = useState(false);
-  const [panels, setPanels] = useState(() => ({ configuration: !project.confirmed, model: !project.confirmed, inputs: true, results: true, sensitivity: true }));
+  const [panels, setPanels] = useState(() => ({ configuration: !project.confirmed, model: !project.confirmed, results: true, sensitivity: true }));
   const togglePanel = (key) => setPanels((prior) => ({ ...prior, [key]: !prior[key] }));
   const showModel = () => setPanels((prior) => ({ ...prior, model: true }));
   const [sheetName, setSheetName] = useState(() => {
@@ -50,24 +51,21 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   });
   const [selection, setSelection] = useState([]);
   const [anchor, setAnchor] = useState(null);
-  const [mode, setMode] = useState('read');
-  const editing = mode === 'mapping';
-  const correcting = mode === 'correction';
+  const [activePanel, setActivePanel] = useState(null);
+  const editing = activePanel === 'configuration';
+  const correcting = activePanel === 'model';
   const [targets, setTargets] = useState([]);
   const [preview, setPreview] = useState(null);
-  const [activePanel, setActivePanel] = useState(null);
   const [history, setHistory] = useState([]);
   const review = project.review ?? [];
   const [corrections, setCorrections] = useState([]);
   const [pendingEdits, setPendingEdits] = useState(null);
-  const [exitCorrection, setExitCorrection] = useState(false);
   const [split, setSplit] = useState(50);
-  const [correctionSplit, setCorrectionSplit] = useState(25);
   const [columnWidths, setColumnWidths] = useState({});
   const columnDrag = useRef(null);
   const [edit, setEdit] = useState(null);
   const [error, setError] = useState('');
-  const hasPending = correcting && Boolean(pendingEdits || edit !== null);
+  const hasPending = Boolean(pendingEdits || edit !== null);
   useEffect(() => {
     onCorrectionPending(hasPending);
     if (!hasPending) return;
@@ -82,21 +80,30 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
 
   const [curveKey, setCurveKey] = useState('');
   const [narrative, setNarrative] = useState(false);
-  const draftProject = useMemo(() => pendingEdits ? { ...project, edits: pendingEdits } : project, [project, pendingEdits]);
-  const validation = useValidation(sheets, draftProject);
+  const confirmedValidation = useValidation(sheets, project);
+  const draftValidation = useValidation(sheets, pendingEdits ? { ...project, edits: pendingEdits, confirmed: false } : null);
+  const validation = draftValidation ?? confirmedValidation;
   const { current } = validation;
-  const analysis = correcting ? null : validation.analysis;
+  const configured = confirmedValidation.analysis;
+  const analysis = hasPending ? null : configured;
+  const canDecide = Boolean(configured?.inputs.length);
+  const inputsOpen = Boolean(configured && panels.inputs);
+  const decisionsOpen = canDecide && Boolean(panels.decisionInputs);
+  useEffect(() => {
+    if (configured && canDecide) return;
+    setPanels((prior) => ({ ...prior, inputs: Boolean(configured && prior.inputs), decisionInputs: false, decisionResults: false }));
+  }, [configured, canDecide]);
   const staticResult = useMemo(() => analysis ? staticSensitivity(analysis) : null, [analysis]);
   const sensitivityVariable = staticResult?.variables.find(({ key }) => key === curveKey) ?? staticResult?.curves?.[0]?.variable;
   const critical = staticResult?.curves?.[0];
   const canDerisk = Boolean(analysis?.inputs.length && critical && critical.spread > Math.max(1e-8, Math.abs(critical.max) * 1e-12));
-  const decisionVisible = Boolean(canDerisk && (panels.decisionInputs || panels.decisionResults));
-  const originals = analysis?.alternatives[0].values;
-  const defaults = useMemo(() => Object.fromEntries((analysis?.inputs ?? []).map(({ key, title, input }) =>
-    [key, suggestedDecision(originals[key], title, validation.sheets.find(({ name }) => name === input.sheet)?.cells[input.cell]?.format)])),
-  [analysis, originals, validation.sheets]);
+  const decisionVisible = Boolean(canDerisk && panels.decisionResults);
+  const originals = configured?.alternatives[0].values;
+  const defaults = useMemo(() => Object.fromEntries((configured?.inputs ?? []).map(({ key, title, input }) =>
+    [key, suggestedDecision(originals[key], title, confirmedValidation.sheets.find(({ name }) => name === input.sheet)?.cells[input.cell]?.format)])),
+  [configured, originals, confirmedValidation.sheets]);
   const decisions = { ...defaults, ...decisionEdits };
-  const baseline = useMemo(() => analysis ? { ...analysis.confirmedInputs, ...trial } : null, [analysis, trial]);
+  const baseline = useMemo(() => configured ? { ...configured.confirmedInputs, ...trial } : null, [configured, trial]);
   const outcome = useMemo(() => {
     if (!analysis) return {};
     try { return { live: analysis.evaluate(baseline, analysis.alternatives[0]) }; }
@@ -115,7 +122,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     update({ ...project, mapping, confirmed, reference: 0, review: nextReview });
   };
   function choose(row, col, event, start = anchor) {
-    if (correcting && edit !== null) { setError('Apply the cell edit or press Escape to clear it.'); return; }
+    if (correcting && edit !== null && !targets.length) { setError('Apply the cell edit or press Escape to clear it.'); return; }
     const ref = { sheet: sheetName, cell: columnName(col) + row };
     let next;
     if (event.shiftKey && start?.sheet === sheetName) {
@@ -129,7 +136,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     } else next = [ref];
     setSelection(next);
     if (!event.shiftKey) setAnchor({ sheet: sheetName, row, col });
-    setEdit(null);
     selectSource(next, event.shiftKey);
   }
   const resolve = (ref) => !ref ? undefined : current ? current.get(ref)
@@ -154,7 +160,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       }
       setTargets(picks);
     } else setTargets([target]);
-    showModel(); setSelection([]); setAnchor(null); setPreview(null); setError(''); setEdit(null);
+    showModel(); setSelection([]); setAnchor(null); setPreview(null); setError('');
   }
   function chooseColumn(cells, heading) {
     if (preview) { setError('Review or cancel the current mapping first.'); return; }
@@ -255,7 +261,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     else applyExplicit(plan);
   }
   function selectSource(refs, extended) {
-    if (!editing || !targets.length || preview) return;
+    if (!targets.length || preview) return;
     if (targets.length === 1 && refs.length === 1 && !targets[0].heading) {
       try { propose([{ target: targets[0], ref: refs[0] }]); }
       catch (failure) { setError(failure.message); }
@@ -276,34 +282,17 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     setHistory((prior) => prior.slice(0, -1));
     clearSelection();
   }
-  function toggleEditing() {
-    if (correcting) return;
-    setMode(editing ? 'read' : 'mapping');
-    setEdit(null);
-    clearSelection();
-  }
-  function toggleCorrection() {
-    if (editing) return;
-    if (correcting) {
-      if (pendingEdits || edit !== null) setExitCorrection(true);
-      else finishCorrection();
-      return;
-    }
-    setCorrectionSplit(25);
-    setMode('correction');
-    setError('');
-  }
   function finishCorrection() {
-    setPendingEdits(null); setCorrections([]); setEdit(null); setExitCorrection(false);
-    setMode('read'); setError('');
+    setPendingEdits(null); setCorrections([]); setEdit(null);
+    setActivePanel(null); setError('');
   }
   function correctionEdits() {
     const edits = pendingEdits ?? project.edits;
-    return edit === null || !selected ? edits : [...edits.filter((item) => keyOf(item) !== keyOf(selected)), prepareEdit(selected, edit)];
+    return edit === null ? edits : [...edits.filter((item) => keyOf(item) !== keyOf(edit.ref)), prepareEdit(edit.ref, edit.value)];
   }
   useEffect(() => {
     const escape = (event) => {
-      if (event.key !== 'Escape' || (!targets.length && !selection.length && !preview)) return;
+      if (event.key !== 'Escape' || (!targets.length && !selection.length && !preview && !(correcting && edit))) return;
       event.preventDefault();
       if (correcting && edit !== null) { setEdit(null); setError(''); return; }
       setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
@@ -313,7 +302,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }, [targets.length, selection.length, correcting, edit, preview]);
   function applyEdit(event) {
     event.preventDefault();
-    if (!correcting || !selected || edit === null) return;
+    if (!correcting || edit === null) return;
     const edits = correctionEdits();
     try {
       checkWorkbook(sheets, edits);
@@ -350,23 +339,24 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   function confirm() {
     try {
+      if (hasPending) return;
       if (!validation.engine) throw Error(validation.workbookError);
       const mapping = selectSinglePrimary(project.mapping, (ref) => Number.isFinite(resolve(ref)));
       if (!(mapping.primaryChosen ?? project.confirmed) || !Number.isFinite(resolve(mapping.objective.cells[0]))) {
-        throw Error('Select a valid primary objective in Edit Mappings.');
+        throw Error('Select a valid primary objective in Analysis Configuration.');
       }
       if (review.length) throw Error('Resolve the highlighted mapping relationships before confirming.');
       validateUniqueInputs(mapping);
       createAnalysis(validation.engine, validation.sheets, mapping);
       setMapping({ ...mapping, primaryChosen: true }, true);
-      setMode('read'); setEdit(null);
-      setPanels({ configuration: false, model: false, inputs: true, results: true, sensitivity: true });
+      setActivePanel(null); clearSelection();
+      setPanels({ configuration: false, model: false, results: true, sensitivity: true });
       setShowInsights(false);
     } catch (failure) { setError(failure.message); }
   }
   async function exportModel(includeResults) {
     try {
-      if (correcting) return;
+      if (hasPending) return;
       if (!current && project.edits.length) throw Error(validation.workbookError);
       if (includeResults && !analysis) throw Error('Confirm a valid analysis setup before exporting results.');
       await downloadWorkbook(bytes, project.edits, validation, includeResults ? analysis : null, reference, file.name);
@@ -398,20 +388,30 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(ref.cell);
       return { table: sheetName, row: Number(row), col: [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) };
     });
-  const proportion = correcting ? correctionSplit : split;
-  function resize(value) {
-    const updateSplit = correcting ? setCorrectionSplit : setSplit;
-    updateSplit(Math.min(70, Math.max(20, value)));
+  const proportion = split;
+  const resize = (value) => setSplit(Math.min(70, Math.max(20, value)));
+  const workspace = useRef(null);
+  useEffect(() => {
+    function exitOutside(event) {
+      if (!workspace.current?.contains(event.target)) setActivePanel(null);
+    }
+    document.addEventListener('click', exitOutside, true);
+    return () => document.removeEventListener('click', exitOutside, true);
+  }, []);
+  function activatePanel(event) {
+    const target = event.target;
+    if (target.closest('.panel-toggle, .column-resize, [data-independent-control]')) return;
+    setActivePanel(target.closest('[data-workspace-panel]')?.dataset.workspacePanel ?? null);
   }
-  const activatePanel = (event) => setActivePanel(event.target.closest('[data-workspace-panel]')?.dataset.workspacePanel ?? null);
-  return <div className="workbench mapped-workspace" data-correcting={correcting} data-active-panel={activePanel}
-    onPointerDownCapture={activatePanel} onFocusCapture={activatePanel}
+  return <div className="workbench mapped-workspace" data-active-panel={activePanel}
+    ref={workspace} onClick={activatePanel}
+    onFocusCapture={(event) => { if (event.target.matches(':focus-visible')) activatePanel(event); }}
     style={{ '--config-share': proportion + 'fr', '--model-share': (100 - proportion) + 'fr' }}>
-    {exportToolbar && createPortal(<ExportActions onModel={!correcting && (current || !project.edits.length) ? () => exportModel(false) : undefined}
+    {exportToolbar && createPortal(<ExportActions onModel={!hasPending && (current || !project.edits.length) ? () => exportModel(false) : undefined}
       onAnalysis={analysis ? () => exportModel(true) : undefined}/>, exportToolbar)}
     {upload}
     <div className="configuration-stack">
-      <Configuration open={panels.configuration} togglePanel={() => togglePanel('configuration')} project={project} resolve={resolve} inspect={inspect} editing={editing} correcting={correcting} toggle={toggleEditing}
+      <Configuration open={panels.configuration} togglePanel={() => togglePanel('configuration')} project={project} resolve={resolve} inspect={inspect} editing={editing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
         toggleSuggestion={toggleSuggestion} retainAssumption={() => {
@@ -423,29 +423,29 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           try { propose([{ target: targets[0], ref: null }]); } catch (failure) { setError(failure.message); }
         }}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
-        confirm={confirm} canCalculate={Boolean(validation.engine)} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
-      {analysis && <section className="what-if-panel">
-        <PanelHeading title="What-If Analysis" id="what-if-content" open={panels.inputs} toggle={() => togglePanel('inputs')}/>
-        <div id="what-if-content" hidden={!panels.inputs}>
-          <WhatIfInputs analysis={analysis} trial={trial} baseline={baseline} inspect={inspect} selected={sensitivityVariable?.key}
+        confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
+      <section className="what-if-panel">
+        <PanelHeading title="What-If Analysis" id="what-if-content" disabled={!configured} open={inputsOpen} toggle={() => togglePanel('inputs')}/>
+        <div id="what-if-content" hidden={!inputsOpen}>
+          {configured && <WhatIfInputs analysis={configured} trial={trial} baseline={baseline} inspect={inspect} selected={sensitivityVariable?.key}
             change={(key, value) => { setTrial((prior) => ({ ...prior, [key]: value })); setCurveKey(key); }}
-            reset={() => setTrial({})}/>
+            reset={() => setTrial({})}/>}
         </div>
-      </section>}
-      {canDerisk && <section className="decision-panel" hidden={!decisionVisible}>
-        <PanelHeading title="Decision Alternatives" id="decision-input-content" open={panels.decisionInputs}
+      </section>
+      <section className="decision-panel">
+        <PanelHeading title="Decision Alternatives" id="decision-input-content" disabled={!canDecide} open={decisionsOpen}
           toggle={() => togglePanel('decisionInputs')}>
-          {panels.decisionInputs && <IconAction icon="reset" label="Reset alternative decision" onClick={() => {
+          {decisionsOpen && <IconAction icon="reset" label="Reset alternative decision" onClick={() => {
             setDecisionEdits(Object.fromEntries(Object.entries(decisions).map(([key, decision]) =>
               [key, resetDecision(decision, originals[key])])));
             setDecisionReset((prior) => prior + 1);
           }}/>}
         </PanelHeading>
-        <div id="decision-input-content" hidden={!panels.decisionInputs}>
-          <DecisionAlternatives analysis={analysis} decisions={decisions} inspect={inspect}
-            resetToken={decisionReset} change={(key, value) => setDecisionEdits((prior) => ({ ...prior, [key]: value }))}/>
+        <div id="decision-input-content" hidden={!decisionsOpen}>
+          {canDecide && <DecisionAlternatives analysis={configured} decisions={decisions} inspect={inspect}
+            resetToken={decisionReset} change={(key, value) => setDecisionEdits((prior) => ({ ...prior, [key]: value }))}/>}
         </div>
-      </section>}
+      </section>
     </div>
     <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
       aria-valuemin={20} aria-valuemax={70} aria-valuenow={proportion} tabIndex={0}
@@ -477,15 +477,15 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           <form className="data-model-toolbar" onSubmit={applyEdit}>
 
           <select aria-label="Worksheet" title={sheetName} value={sheetName} onChange={(event) => {
-            if (correcting && edit !== null) { setError('Apply the cell edit or press Escape to clear it.'); return; }
-            setSheetName(event.target.value); setSelection([]); setEdit(null);
+            if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
+            setSheetName(event.target.value); setSelection([]);
           }}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
-            <output aria-label="Selected cell">{selected?.cell ?? '—'}</output>
-            <input aria-label="Formula / value" readOnly={!correcting || !selected || selection.length !== 1} value={edit ?? (selectedCell?.formula !== undefined
-              ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')} onChange={(event) => setEdit(event.target.value)}/>
-            <IconAction icon="reset" label="Undo model correction" disabled={!correcting || !corrections.length} onClick={undoCorrection}/>
-            <IconAction icon="pencil" label="Correct Model" aria-pressed={correcting} disabled={editing} onClick={toggleCorrection}/>
+            <output aria-label="Selected cell">{edit?.ref.cell ?? selected?.cell ?? '—'}</output>
+            <input aria-label="Formula / value" readOnly={!correcting || (!edit && (!selected || selection.length !== 1))}
+              value={edit?.value ?? (selectedCell?.formula !== undefined ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')}
+              onChange={(event) => setEdit({ ref: edit?.ref ?? selected, value: event.target.value })}/>
+            <IconAction data-independent-control icon="reset" label="Undo model correction" disabled={!corrections.length} onClick={undoCorrection}/>
             {correcting && edit !== null && <IconAction icon="check" label="Apply model edit" type="submit"/>}
           </form>
           <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}
@@ -528,18 +528,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                 })}</tr>)}</tbody>
             </table>
           </div>
-          {correcting && <div className="configuration-confirm model-confirm">
+          {(correcting || hasPending) && <div className="configuration-confirm model-confirm" data-independent-control>
             {error && <p role="alert" className="configuration-error">{error}</p>}
-            {exitCorrection && <div className="correction-exit" role="group" aria-label="Pending model corrections">
-              <span>Pending corrections</span>
-              <button onClick={confirmCorrections}>Confirm corrections</button>
-              <button onClick={finishCorrection}>Discard corrections</button>
-              <button onClick={() => setExitCorrection(false)}>Continue correcting</button>
-            </div>}
-            <IconAction icon="check" label="Confirm Model Corrections" onClick={confirmCorrections}/>
+            {hasPending && <button type="button" onClick={finishCorrection}>Discard corrections</button>}
+            <IconAction icon="check" label="Confirm Model Corrections" disabled={!hasPending} onClick={confirmCorrections}/>
           </div>}
         </div>
-        {!correcting && validation.analysisError && <p role="alert">Analysis unavailable. Review the model for {validation.analysisError}</p>}
+        {!hasPending && confirmedValidation.analysisError && <p role="alert">Analysis unavailable. Review the model for {confirmedValidation.analysisError}</p>}
       </section>
       {analysis && <section className="what-if-panel">
         <PanelHeading title="Scenario Results" id="scenario-results-content" open={panels.results} toggle={() => togglePanel('results')}/>

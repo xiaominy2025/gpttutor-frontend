@@ -26,7 +26,7 @@ function removeInputs(mapping, category, indexes) {
 
 const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, [{ group, index, ref }]);
 
-export default function Configuration({ project, resolve, inspect, editing, correcting, toggle, focus, choose, chooseColumn, preview,
+export default function Configuration({ project, resolve, inspect, editing, focus, choose, chooseColumn, preview,
   applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
   open, togglePanel }) {
   const mapping = project.mapping;
@@ -84,15 +84,15 @@ export default function Configuration({ project, resolve, inspect, editing, corr
     };
     return <Tag scope={scope} key={target.id} className={['mapping-entry', className].filter(Boolean).join(' ')}
       data-status={status} data-review={review.includes(target.id) || undefined}
-      data-mapping-id={editing ? target.id : undefined} data-range={range ?? undefined}
-      tabIndex={editing || ref ? 0 : undefined} aria-label={label + (ref ? ' · ' + addressOf(ref) : '')}
-      aria-selected={editing ? active : undefined} onClick={editing ? select : undefined} onKeyDown={editing ? (event) => {
+      data-mapping-id={target.id} data-range={range ?? undefined}
+      tabIndex={0} aria-label={label + (ref ? ' · ' + addressOf(ref) : '')}
+      aria-selected={active} onClick={select} onKeyDown={(event) => {
         if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); select(event); }
-      } : undefined}>
+      }}>
       {display}{actions}{detail && <span className="mapping-tooltip" aria-hidden="true">{detail}</span>}
     </Tag>;
   }
-  const icon = (kind, label, action, disabled = false) => editing &&
+  const icon = (kind, label, action, disabled = false) =>
     <IconAction icon={kind} label={label} onClick={action} disabled={disabled || Boolean(preview)}/>;
   function append(category, item, selection) {
     pendingSelection.current = selection;
@@ -112,18 +112,17 @@ export default function Configuration({ project, resolve, inspect, editing, corr
         focus.length === 1 ? 'Select ' + (focus[0].type === 'label' ? 'an Excel text cell.' : 'a numeric Excel cell.') :
         focus.length ? 'Select a matching Excel range.' : review.length ? 'Mappings updated. Review the highlighted cells.' : 'Select a configuration cell.' :
         project.confirmed ? '' : review.length ? 'Review highlighted cells before confirming.' : 'Review the suggested configuration')}</p>
-      <IconAction icon="reset" label="Undo mapping change" disabled={!editing || !canUndo} onClick={undo}/>
-      <IconAction icon="pencil" label="Edit Mappings" aria-pressed={editing} disabled={correcting} onClick={toggle}/>
+      <IconAction data-independent-control icon="reset" label="Undo mapping change" disabled={!canUndo} onClick={undo}/>
       </div>}
     </PanelHeading>
     <div id="configuration-content" hidden={!open}>
-    {editing && !preview && (focus[0]?.heading || (focus.length === 1 && focus[0].ref && !focus[0].required)) &&
+    {!preview && (focus[0]?.heading || (focus.length === 1 && focus[0].ref && !focus[0].required)) &&
       <div className="configuration-instructions">
         {focus[0]?.heading && <button onClick={() => choose(focus[0].heading)}>Map scenario name</button>}
         {focus.length === 1 && focus[0].ref && !focus[0].required && <button onClick={clear}>Clear mapping</button>}
         {canRetain && <button onClick={retainAssumption}>Keep current assumption</button>}
       </div>}
-    {editing && preview && <MappingPreview preview={preview} panel={section} apply={applyPreview} cancel={cancelPreview}
+    {preview && <MappingPreview preview={preview} panel={section} apply={applyPreview} cancel={cancelPreview}
       toggle={toggleSuggestion} resolve={resolve} inspect={inspect}/>}
     <details open><summary>Uncertain Variables &amp; Scenarios</summary>
       <div className="scenario-table-actions">
@@ -192,7 +191,7 @@ export default function Configuration({ project, resolve, inspect, editing, corr
           {cell('outputs', i, 1, 'Map output cell', item.cells[0], mapOutput(i), { context: resolve(item.label) || 'Output row ' + (i + 1), pairing: pair('outputs', i, 0, 'outputs', i, 'output',
             changeMeasure(i, (output, label) => ({ ...output, label }))) })}
           <td><div className="mapping-slot objective-controls"><label className="objective-radio"><input type="radio" name="primary-output" aria-label={'Make ' + title + ' primary'}
-            checked={singlePrimary >= 0 ? i === singlePrimary : i === 0 && primaryChosen} disabled={!editing || !item.cells[0]} onChange={() => change(i === 0
+            checked={singlePrimary >= 0 ? i === singlePrimary : i === 0 && primaryChosen} disabled={singlePrimary === i || !item.cells[0]} onChange={() => change(i === 0
               ? { ...mapping, primaryChosen: true } : promoteObjective(mapping, i - 1))}/></label>
             {icon('minus', 'Remove output ' + title, () => change(i === 0
               ? { ...mapping, objective: { label: null, cells: [], removed: true }, primaryChosen: false }
@@ -205,7 +204,7 @@ export default function Configuration({ project, resolve, inspect, editing, corr
     </details>
     <div className="configuration-confirm">
       <span role="status">{project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
-      <IconAction icon="check" label="Confirm Configuration" data-confirmed={project.confirmed} disabled={!canCalculate || Boolean(preview) || correcting}
+      <IconAction data-independent-control icon="check" label="Confirm Configuration" data-confirmed={project.confirmed} disabled={!canCalculate || Boolean(preview)}
         onClick={confirm}/>
     </div>
     </div>

@@ -43,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.48/);
+      assert.match(await page.title(), /V0\.5/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -52,21 +52,34 @@ async function check() {
       const panel = (title) => page.getByRole('heading', { name: title, exact: true }).getByRole('button');
       const configurationPanelToggle = panel('Analysis Configuration');
       const modelPanelToggle = panel('Data & Model');
+      const inputsPanel = panel('What-If Analysis');
+      const decisionPanel = panel('Decision Alternatives');
+      const activePanel = () => page.locator('.mapped-workspace').getAttribute('data-active-panel');
+      const assertDependentPanels = async (enabled) => {
+        for (const toggle of [inputsPanel, decisionPanel]) {
+          assert.ok(await toggle.isVisible());
+          assert.equal(await toggle.isEnabled(), enabled);
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+        }
+      };
       const editMappings = async () => {
         if (await configurationPanelToggle.getAttribute('aria-expanded') === 'false') await configurationPanelToggle.click();
-        await button('Edit Mappings').click();
+        await page.locator('.configuration-panel').click({ position: { x: 4, y: 4 } });
       };
       await page.getByText('Upload an Excel economic model or open an existing analysis project.').waitFor();
       for (const control of [button('New Project'), button('Open Project (.json)'), uploads]) assert.ok(await control.isEnabled());
       for (const control of [button('Save Project (.json)'), modelExport, analysisExport, ...await workspaceViews.getByRole('button').all()]) {
         assert.ok(await control.isDisabled());
       }
-      assert.equal(await page.locator('.configuration-panel').count(), 0);
+      await assertDependentPanels(false);
       assert.notEqual(await modelExport.locator('path').getAttribute('d'), await analysisExport.locator('path').getAttribute('d'));
       if (output && width === 1440) await page.screenshot({ path: resolve(output, 'initial-workspace.png') });
       const [uploadFile] = await Promise.all([page.waitForEvent('filechooser'), uploads.click()]);
       await uploadFile.setFiles(filename);
       await page.getByText(/Configuration requires review/).waitFor();
+      await assertDependentPanels(false);
+      assert.deepEqual(await page.locator('.configuration-stack h2').allTextContents(),
+        ['Analysis Configuration', 'What-If Analysis', 'Decision Alternatives']);
       assert.ok(await modelExport.isEnabled());
       assert.ok(await analysisExport.isDisabled());
       const [replacement] = await Promise.all([page.waitForEvent('filechooser'), button('Replace Economic Model').click()]);
@@ -79,7 +92,6 @@ async function check() {
       assert.equal(await page.getByText('cancelled.xlsx', { exact: true }).count(), 0);
       const decisions = page.getByRole('table', { name: 'Decision Variables' });
       assert.equal(await decisions.locator('tbody tr').count(), 1);
-      assert.equal(await decisions.getByRole('button').count(), 0);
       assert.equal(await decisions.getByRole('columnheader').count(), 2);
       assert.equal(await page.getByRole('table', { name: 'Uncertain Variables and Scenarios' }).getByRole('rowheader').count(), 4);
       assert.equal(await page.getByRole('table', { name: 'Uncertain Variables and Scenarios' })
@@ -102,7 +114,8 @@ async function check() {
           await page.locator('.workbench-top').screenshot({ path: resolve(output, 'project-export-toolbar.png') });
         }
       }
-      assert.equal(await page.getByRole('button', { name: 'Edit Mappings' }).evaluate((element) => element.offsetWidth), 44);
+      assert.equal(await button('Edit Mappings').count(), 0);
+      assert.equal(await button('Correct Model').count(), 0);
       assert.equal(await decisions.getByText('Output slot').count(), 0);
       if (output) await page.locator('.configuration-panel')
         .screenshot({ path: resolve(output, label + '-configuration.png') });
@@ -191,7 +204,6 @@ async function check() {
         assert.fail(await page.getByRole('alert').allTextContents());
       assert.equal(await configurationPanelToggle.getAttribute('aria-expanded'), 'false');
       assert.equal(await modelPanelToggle.getAttribute('aria-expanded'), 'false');
-      const inputsPanel = panel('What-If Analysis');
       const resultsPanel = panel('Scenario Results');
       const results = page.locator('#scenario-results-content');
       const inputs = page.locator('#what-if-content');
@@ -203,7 +215,14 @@ async function check() {
       const whenRanked = async () => tornado.getByRole('button').first().waitFor();
       const sliders = inputs.getByRole('slider');
       const readInputs = () => sliders.evaluateAll((nodes) => nodes.map((node) => Number(node.value)));
-      assert.equal(await inputsPanel.getAttribute('aria-expanded'), 'true');
+      await assertDependentPanels(true);
+      await toggleSensitivity.click();
+      await decisionPanel.click();
+      await page.locator('#decision-input-content').getByRole('slider').waitFor();
+      assert.equal(await toggleSensitivity.getAttribute('aria-expanded'), 'false');
+      await decisionPanel.click();
+      await toggleSensitivity.click();
+      await inputsPanel.click();
       assert.equal(await resultsPanel.getAttribute('aria-expanded'), 'true');
       const currentOutputs = () => results.locator('output[data-value]').evaluateAll((items) =>
         items.map((item) => Number(item.dataset.value)));
@@ -412,28 +431,46 @@ async function check() {
       await minDecision.fill('2');
       await minDecision.press('Enter');
       const dialBox = await machineTrial.boundingBox();
-      for (const [endpoint, x] of [[minDecision, 34], [maxDecision, 206]]) {
+      for (const [endpoint, x] of [[minDecision, 68], [maxDecision, 212]]) {
         const box = await endpoint.boundingBox();
-        assert.ok(Math.abs(box.x + box.width / 2 - (dialBox.x + dialBox.width * x / 240)) < 1);
-        assert.ok(Math.abs(box.y + box.height / 2 - (dialBox.y + dialBox.height * 108 / 132)) < 1);
+        assert.ok(Math.abs(box.x + box.width / 2 - (dialBox.x + dialBox.width * x / 280)) < 1);
+        assert.ok(Math.abs(box.y + box.height / 2 - (dialBox.y + dialBox.height * 128 / 151)) < 1);
       }
       const square = machineTrial.locator('.decision-original-marker');
-      assert.equal(Number(await square.getAttribute('x')) + 4, 120);
+      assert.equal(Number(await square.getAttribute('x')) + 4, 140);
+      assert.equal(await machineTrial.locator('.decision-dial-ticks line').count(), 11);
+      const originalLabel = machineTrial.locator('.decision-dial-original-value');
+      const alternativeLabel = machineTrial.locator('.decision-dial-alternative-value');
+      assert.equal(await originalLabel.textContent(), '4');
+      assert.equal(await alternativeLabel.textContent(), '4');
+      const assertLabelClearance = async () => {
+        const originalBox = await originalLabel.boundingBox();
+        const alternativeBox = await alternativeLabel.boundingBox();
+        assert.ok(originalBox.y > alternativeBox.y + alternativeBox.height ||
+          alternativeBox.y > originalBox.y + originalBox.height ||
+          originalBox.x > alternativeBox.x + alternativeBox.width ||
+          alternativeBox.x > originalBox.x + originalBox.width);
+      };
+      await assertLabelClearance();
+      if (output) await decisionInputs.locator('.decision-dial').screenshot({ path: resolve(output, label + '-dial-equal-values.png') });
+      const initialLabelX = await alternativeLabel.getAttribute('x');
       await decisionInputs.getByRole('button', { name: /Decrease/ }).click();
       assert.equal(await machineTrial.getAttribute('aria-valuenow'), '3');
+      assert.notEqual(await alternativeLabel.getAttribute('x'), initialLabelX);
+      await assertLabelClearance();
       await decisionInputs.getByRole('button', { name: /Increase/ }).click();
       assert.equal(await machineTrial.getAttribute('aria-valuenow'), '4');
       await machineTrial.scrollIntoViewIfNeeded();
       const pointerBox = await machineTrial.boundingBox();
-      const moveDial = (x, y) => page.mouse.move(pointerBox.x + pointerBox.width * x / 240,
-        pointerBox.y + pointerBox.height * y / 132);
-      await moveDial(60, 50);
+      const moveDial = (x, y) => page.mouse.move(pointerBox.x + pointerBox.width * x / 280,
+        pointerBox.y + pointerBox.height * y / 151);
+      await moveDial(92, 80);
       await page.mouse.down();
       assert.equal(await machineTrial.getAttribute('aria-valuenow'), '3');
-      await moveDial(176, 49);
+      await moveDial(188, 80);
       await page.mouse.up();
       assert.equal(await machineTrial.getAttribute('aria-valuenow'), '5');
-      assert.equal(Number(await square.getAttribute('x')) + 4, 120);
+      assert.equal(Number(await square.getAttribute('x')) + 4, 140);
       await button('Reset alternative decision').click();
       const savedOutcomes = await currentOutputs();
       const savedAssumptions = await readInputs();
@@ -515,8 +552,11 @@ async function check() {
       assert.equal(Number(await page.getByLabel(/Sales demand growth slider/).inputValue()), 0.06);
       await page.getByRole('button', { name: 'Economic Model', exact: true }).click();
       if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Capital planning economic model');
+      await Promise.all([page.waitForEvent('download'), button('Save Project (.json)').click()]);
       await page.getByRole('cell', { name: /^C35 / }).click();
-      assert.equal(await page.getByLabel("Formula / value").getAttribute('readonly'), '');
+      assert.equal(await activePanel(), 'model');
+      assert.equal(await page.getByLabel("Formula / value").getAttribute('readonly'), null);
+      await page.getByText('Project download started').waitFor();
       const modelScroll = page.getByRole('region', { name: 'Worksheet cells' });
       const scrollBefore = await modelScroll.evaluate((node) => node.scrollTop);
       await modelPanelToggle.click();
@@ -525,8 +565,12 @@ async function check() {
       assert.equal(await modelScroll.evaluate((node) => node.scrollTop), scrollBefore);
       assert.equal(await page.getByLabel('Selected cell').textContent(), 'C35');
       await editMappings();
-      assert.ok(await page.getByRole('button', { name: 'Correct Model' }).isDisabled());
-      await editMappings();
+      assert.equal(await activePanel(), 'configuration');
+      assert.equal(await page.getByLabel('Formula / value').getAttribute('readonly'), '');
+      assert.ok(await analysisExport.isEnabled());
+      await page.getByRole('heading', { name: 'Scenario Analysis Coach', exact: true, level: 1 }).click();
+      assert.equal(await activePanel(), null);
+      await page.getByText('Project download started').waitFor();
       const divider = page.getByRole('separator', { name: 'Resize workspace panels' });
       let priorSplit = '50';
       if (width === 1440) {
@@ -560,16 +604,18 @@ async function check() {
         assert.ok(scroll[0] > 0 && scroll[1] > 0);
         if (output) await page.screenshot({ path: resolve(output, label + '-column-resize.png') });
       }
-      await page.getByRole('button', { name: 'Correct Model' }).click();
-      assert.ok(await page.getByRole('button', { name: 'Edit Mappings' }).isDisabled());
-      assert.ok(await page.getByRole('button', { name: 'Confirm Configuration' }).isDisabled());
-      if (width === 1440) {
-        assert.equal(await divider.getAttribute('aria-valuenow'), '25');
-        await divider.focus(); await page.keyboard.press('ArrowRight');
-        assert.equal(await divider.getAttribute('aria-valuenow'), '28');
-      }
       await page.locator('.sheet-grid td[data-cell="B47"]').click();
+      assert.equal(await activePanel(), 'model');
+      assert.ok(await button('Confirm Configuration').isEnabled());
+      if (width === 1440) assert.equal(await divider.getAttribute('aria-valuenow'), priorSplit);
       await page.getByLabel('Formula / value').fill('Revised profit label');
+      await editMappings();
+      assert.equal(await activePanel(), 'configuration');
+      assert.ok(await button('Confirm Configuration').isDisabled());
+      assert.ok(await button('Save Project (.json)').isDisabled());
+      await page.getByLabel('Formula / value').click();
+      assert.equal(await activePanel(), 'model');
+      assert.equal(await page.getByLabel('Formula / value').inputValue(), 'Revised profit label');
       await page.getByRole('button', { name: 'Apply model edit' }).click();
       await page.getByRole('table', { name: 'Objectives and Outputs' })
         .getByRole('rowheader', { name: /^Output label 1: Revised profit label/ }).waitFor();
@@ -579,7 +625,7 @@ async function check() {
       await page.getByLabel('Formula / value').fill('=NOT_SUPPORTED(1)');
       await page.getByRole('button', { name: 'Confirm Model Corrections' }).click();
       await page.locator('.model-confirm [role="alert"]').waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Correct Model' }).getAttribute('aria-pressed'), 'true');
+      assert.equal(await activePanel(), 'model');
       await page.keyboard.press('Escape');
       await page.getByLabel("Formula / value").fill('=B35*1.02+1000');
       await page.getByRole('button', { name: 'Apply model edit' }).click();
@@ -588,10 +634,10 @@ async function check() {
       assert.equal(await page.getByText(/Analysis is stale/).count(), 0);
       await page.getByLabel('Formula / value').fill('=B35*1.02+2000');
       await page.getByRole('button', { name: 'Apply model edit' }).click();
-      await page.getByRole('button', { name: 'Correct Model' }).click();
+      await editMappings();
       await page.getByRole('button', { name: 'Discard corrections' }).click();
       await page.getByRole('cell', { name: /^C35 4,080,000/ }).waitFor();
-      await page.getByRole('button', { name: 'Correct Model' }).click();
+      await page.getByLabel('Formula / value').click();
       await page.getByLabel("Formula / value").fill('=B35*1.02+10000');
       await page.getByRole('button', { name: 'Apply model edit' }).click();
       await page.getByRole('cell', { name: /^C35 4,090,000/ }).waitFor();
@@ -601,9 +647,9 @@ async function check() {
       await page.getByRole('cell', { name: /^A1 V0.3 export validation/ }).waitFor();
       assert.ok(await workspaceViews.getByRole('button', { name: 'Scenario Results', exact: true }).isDisabled());
       assert.ok(await page.getByRole('button', { name: 'Save Project (.json)' }).isDisabled());
-      await page.getByRole('button', { name: 'Correct Model' }).click();
-      await page.getByRole('group', { name: 'Pending model corrections' }).waitFor();
-      await page.getByRole('button', { name: 'Continue correcting' }).click();
+      await editMappings();
+      assert.equal(await activePanel(), 'configuration');
+      await page.getByLabel('Formula / value').click();
       await page.getByRole('button', { name: 'Confirm Model Corrections' }).click();
       await results.locator('output[data-value="1224200"]').waitFor({ state: 'attached' });
       assert.ok(await analysisExport.isEnabled());
@@ -818,6 +864,7 @@ async function check() {
       await editMappings();
       await decisions.getByRole('button', { name: /Remove decision variable/ }).click();
       assert.equal(await decisions.locator('tbody tr').count(), 0);
+      await assertDependentPanels(false);
       await page.getByRole('button', { name: 'Undo mapping change' }).click();
       assert.equal(await decisions.locator('tbody tr').count(), 1);
       await editMappings();
@@ -845,7 +892,6 @@ async function check() {
       const correct = async (ref, value) => {
         await page.getByLabel('Worksheet', { exact: true }).selectOption(ref.sheet);
         await page.locator('.sheet-grid [data-cell="' + ref.cell + '"]').click();
-        await button('Correct Model').click();
         await page.getByLabel('Formula / value').fill(value);
         assert.ok(await analysisExport.isDisabled());
         await button('Confirm Model Corrections').click();
@@ -872,9 +918,16 @@ async function check() {
       await modelControl.click();
       await correct(originalMapping.variables[0].input, '0.05');
       assert.ok(await analysisExport.isEnabled());
+      await inputsPanel.click();
       assert.equal(Number(await sliders.first().inputValue()), .05);
       assert.equal((await currentOutputs())[0], 714000);
       if (label === 'original') {
+        await correct(originalMapping.objective.cells[0], '=1+2');
+        assert.ok(await decisionControl.isDisabled());
+        assert.ok(await decisionPanel.isEnabled());
+        await decisionPanel.click();
+        await machineTrial.waitFor();
+        assert.ok(await decisionResults.isHidden());
         await correct(originalMapping.objective.cells[0],
           '=' + originalMapping.variables[0].input.cell + '/(' + originalMapping.inputs[0].input.cell + '-3)');
         await decisionControl.click();
@@ -887,6 +940,7 @@ async function check() {
       }
       await correct(originalMapping.objective.label, '123');
       await page.getByRole('alert').filter({ hasText: 'Review configuration' }).waitFor();
+      await assertDependentPanels(false);
       assert.ok(await analysisExport.isDisabled());
       assert.equal(await results.locator('output').count(), 0);
       page.once('dialog', (dialog) => dialog.accept());

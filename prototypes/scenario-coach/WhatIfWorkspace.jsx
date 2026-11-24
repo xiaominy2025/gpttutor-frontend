@@ -7,9 +7,9 @@ const scenarioColors = ['#537D90', '#C77968', '#8064A2', '#6B8151', '#A47D3B', '
   '#9B6481', '#657787', '#8A7967', '#A16445'];
 export const scenarioColor = (index) => scenarioColors[index] ?? 'hsl(' + (index * 137.508 % 360) + ' 26% 42%)';
 
-export function PanelHeading({ title, id, open, toggle, children }) {
+export function PanelHeading({ title, id, open, toggle, disabled, children }) {
   return <div className="workspace-panel-header">
-    <h2><button type="button" className="panel-toggle" aria-expanded={open} aria-controls={id} onClick={toggle}>
+    <h2><button type="button" className="panel-toggle" aria-expanded={Boolean(open)} aria-controls={id} disabled={disabled} onClick={toggle}>
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg>{title}
     </button></h2>{children}
   </div>;

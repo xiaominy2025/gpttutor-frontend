@@ -15,9 +15,9 @@ async function check() {
       await page.goto(process.env.SCENARIO_URL);
       await page.locator('input[accept=".xlsx"]').setInputFiles(workbook);
       const button = (name) => page.getByRole('button', { name, exact: true });
-      await button('Edit Mappings').click();
       await page.getByRole('radio', { name: 'Make Profit change primary' }).check();
       await button('Confirm Configuration').click();
+      await button('What-If Analysis').click();
       const content = page.locator('#sensitivity-content');
       const panel = content.locator('..');
       const tornado = content.getByRole('region', { name: 'Tornado chart' });
