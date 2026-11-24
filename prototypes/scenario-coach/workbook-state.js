@@ -7,7 +7,8 @@ export function editedSheets(sheets, edits) {
   const bySheet = new Map();
   const seen = new Set();
   for (const { sheet, cell, value, formula } of edits) {
-    if (typeof sheet !== 'string' || !sheets.some((item) => item.name === sheet) ||
+    const source = sheets.find((item) => item.name === sheet);
+    if (typeof sheet !== 'string' || !source ||
       !/^[A-Z]{1,3}[1-9]\d{0,6}$/.test(cell) ||
       formula !== undefined && (typeof formula !== 'string' || !formula.trim() || formula.length > 500) ||
       formula === undefined && !Number.isFinite(value) && (typeof value !== 'string' || value.length > 2000)) {
@@ -17,7 +18,9 @@ export function editedSheets(sheets, edits) {
     if (seen.has(key)) throw Error('Duplicate workbook edit.');
     seen.add(key);
     const map = bySheet.get(sheet) ?? {};
+    const format = source.cells[cell]?.format;
     map[cell] = formula === undefined ? { value } : { formula, value: '' };
+    if (format !== undefined) map[cell].format = format;
     bySheet.set(sheet, map);
   }
   return sheets.map((sheet) => ({ ...sheet, cells: { ...sheet.cells, ...bySheet.get(sheet.name) } }));

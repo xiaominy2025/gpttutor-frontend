@@ -94,21 +94,22 @@ main { max-width: 1440px; }
 :is(.what-if-value, .tornado-baseline):is(:hover, :focus-visible) > .analytical-tooltip { display: block; }
 .sensitivity-caption { margin: 0 0 .65rem; }
 .tornado h3, .sensitivity-detail h3 { margin: 0 0 .4rem; font-size: .98rem; }
-.tornado-rows { position: relative; --label-width: 32%; --plot-gap: 1rem; }
+.tornado-rows { position: relative; --plot-gutter: .5rem; }
 .tornado-rows::after { content: ''; position: absolute; z-index: 2; pointer-events: none; top: 0; bottom: 0;
-  left: calc(var(--label-width) + var(--plot-gap) + (100% - var(--label-width) - 2 * var(--plot-gap)) * var(--baseline-x));
+  left: calc(var(--plot-gutter) + (100% - 2 * var(--plot-gutter)) * var(--baseline-x));
   border-left: 1px solid #425a68; }
-.tornado-row { display: grid; grid-template-columns: var(--label-width) 1fr; gap: var(--plot-gap); align-items: center;
-  width: 100%; padding: 0 var(--plot-gap) 0 0; text-align: left; color: #182839; border: 0; border-radius: 3px; }
+.tornado-row { display: block; width: 100%; padding: .2rem var(--plot-gutter) 0;
+  text-align: left; color: #182839; border: 0; border-radius: 3px; }
 .tornado-row[aria-pressed="true"] .tornado-label { color: #087B70; }
 .tornado-row:hover { background: #edf6f3; }
-.tornado-label { font-size: .83rem; }
-.tornado-plot { position: relative; display: block; height: 42px; }
+.tornado-label { display: block; position: relative; z-index: 3; width: fit-content; padding-inline-end: .2rem;
+  background: white; font-size: .83rem; }
+.tornado-plot { position: relative; display: block; height: 34px; }
 .tornado-low, .tornado-high { position: absolute; z-index: 3; left: clamp(1.6rem, var(--endpoint), calc(100% - 1.6rem));
   transform: translateX(-50%); white-space: nowrap; color: #425a68; background: white; font-size: .72rem; }
 .tornado-low { top: 0; }
 .tornado-high { bottom: 0; }
-.tornado-track { position: absolute; inset: 17px 0 auto; height: 9px; background: #edf1f2; border-radius: 3px; }
+.tornado-track { position: absolute; inset: 14px 0 auto; height: 7px; background: #edf1f2; border-radius: 3px; }
 .tornado-track i { position: absolute; top: 0; bottom: 0; background: #AAB8B7; border-radius: 2px; }
 .tornado-track i.tornado-flat { width: 3px; }
 .tornado-baseline { position: relative; width: fit-content; margin: .35rem 0 0 auto; color: #425a68; font-size: .78rem; }
@@ -188,7 +189,9 @@ main { max-width: 1440px; }
 .objective-controls { justify-content: center; position: relative; }
 .objective-controls .scenario-icon-action { position: absolute; right: 0; }
 .objective-controls .objective-radio { display: grid; place-items: center; width: 44px; height: 36px; cursor: pointer; }
-.objective-controls input[type="radio"] { width: 17px; height: 17px; min-height: 0; padding: 0; margin: 0; cursor: inherit; }
+.objective-controls input[type="radio"] { appearance: none; width: 17px; height: 17px; min-height: 0; padding: 0; margin: 0;
+  border: 1px solid #829e98; border-radius: 50%; cursor: inherit; }
+.objective-controls input[type="radio"]:checked { border-color: #087B70; background: radial-gradient(circle, #087B70 0 53%, white 56%); }
 .mapped-workspace .sheet-grid td:focus-visible, .configuration-panel .mapping-entry:focus-visible { outline-offset: -2px; }
 .configuration-panel .table-wrap { position: relative; max-width: 100%; }
 .configuration-panel details > .table-wrap { overflow-x: auto; overflow-y: hidden; padding-block: 2px; }

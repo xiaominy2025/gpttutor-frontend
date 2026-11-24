@@ -13,7 +13,7 @@ import DiscoveryReview from './DiscoveryReview.jsx';
 import MappedWorkspace from './MappedWorkspace.jsx';
 import IconAction from './IconAction.jsx';
 import { ExportActions, WorkspaceViews } from './WorkspaceToolbar.jsx';
-import { createAnalysis, keyOf } from './mapped-analysis.js';
+import { AnalysisEvaluationError, createAnalysis, keyOf } from './mapped-analysis.js';
 import { migrateDecision, proposedMapping } from './proposed-decision.js';
 import { checkWorkbook, editedSheets } from './workbook-state.js';
 import { mockNarrative } from './advisor.js';
@@ -128,7 +128,8 @@ function App() {
         if (saved.version >= 2) {
           if (saved.workspace.confirmed) {
             const checked = checkWorkbook(tabs, saved.workspace.edits);
-            createAnalysis(checked.engine, checked.sheets, saved.workspace.mapping);
+            try { createAnalysis(checked.engine, checked.sheets, saved.workspace.mapping); }
+            catch (error) { if (!(error instanceof AnalysisEvaluationError)) throw error; }
           } else editedSheets(tabs, saved.workspace.edits);
           replace(saved.file, tabs, structuredClone(initialSettings), false, 'Project opened');
           if (saved.version === 2) {

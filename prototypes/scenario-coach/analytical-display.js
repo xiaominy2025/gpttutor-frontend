@@ -42,13 +42,31 @@ export function performanceColor(value, reference, direction, lower, higher, neu
   return (direction === 'max' ? value > reference : value < reference) ? higher : lower;
 }
 
-export function referenceSegments(points, boundary) {
-  return points.slice(1).flatMap((end, i) => {
-    const start = points[i];
-    if (!Number.isFinite(boundary) || !((start.y < boundary && end.y > boundary) || (start.y > boundary && end.y < boundary))) return [[start, end]];
-    const middle = { x: start.x + (end.x - start.x) * (boundary - start.y) / (end.y - start.y), y: boundary };
-    return [[start, middle], [middle, end]];
-  });
+export function scenarioCurveRegions(analysis, curve, direction, reference) {
+  if (!direction || reference === null || analysis.rows.length < 3) return null;
+  const ordered = analysis.rows.map(({ entries }, index) => ({ outcome: entries[0].values[0], index }))
+    .sort((a, b) => (direction === 'max' ? 1 : -1) * (a.outcome - b.outcome));
+  const tolerance = (values) => Math.max(1e-8, Math.max(...values.map(Math.abs)) * 1e-12);
+  const outcomes = ordered.map(({ outcome }) => outcome);
+  const middle = ordered.findIndex(({ index }) => index === reference);
+  const eps = tolerance(outcomes);
+  if (middle <= 0 || middle >= ordered.length - 1 ||
+    Math.abs(outcomes[0] - outcomes[1]) <= eps || Math.abs(outcomes.at(-1) - outcomes.at(-2)) <= eps ||
+    Math.abs(outcomes[middle] - outcomes[0]) <= eps || Math.abs(outcomes[middle] - outcomes.at(-1)) <= eps) return null;
+  const [worst, best] = [ordered[0], ordered.at(-1)].map(({ index }) => curve.references[index].x);
+  const x = curve.references[reference].x;
+  if (!(x > Math.min(worst, best) && x < Math.max(worst, best))) return null;
+  const ys = curve.points.map(({ y }) => y);
+  const curveTolerance = tolerance(ys);
+  const sign = Math.sign(best - worst) * (direction === 'max' ? 1 : -1);
+  if (Math.abs(ys.at(-1) - ys[0]) <= curveTolerance ||
+    ys.some((y, i) => i > 0 && (y - ys[i - 1]) * sign < -curveTolerance)) return null;
+  return { worst, best, reference: x };
+}
+
+export function scenarioCurveColor(x, regions) {
+  if (!regions || x < Math.min(regions.worst, regions.best) || x > Math.max(regions.worst, regions.best)) return '#537D90';
+  return (x - regions.reference) * (regions.best - regions.worst) >= 0 ? '#68A88F' : '#D58E8E';
 }
 
 export function zeroCrossings(points) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compactValue, exactValue, matchReferenceScenario, performanceColor, performanceDirection,
-  referenceSegments, zeroCrossings } from './analytical-display.js';
+  scenarioCurveColor, scenarioCurveRegions, zeroCrossings } from './analytical-display.js';
 
 test('analytical formatting preserves units, compact magnitude, exact values and meaningful small values', () => {
   assert.equal(compactValue(.06, '0%'), '6.0%');
@@ -26,9 +26,26 @@ test('identical or unknown reference scenarios and unknown preferences leave col
   assert.equal(performanceColor(.5, 1, 'min', 'red', 'green', 'gray'), 'green');
 });
 
-test('nonmonotonic lines split by outcome and show only actual sampled crossing brackets', () => {
+test('zero crossings appear only at actual sampled crossing brackets', () => {
   const points = [-2, 2, 0, -2, -2, 2].map((y, x) => ({ x, y }));
   assert.deepEqual(zeroCrossings(points), [.5, 2, 4.5]);
-  assert.equal(referenceSegments(points, 1).flat().filter(({ y }) => y === 1).length, 6);
   assert.deepEqual(zeroCrossings([{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: 2, y: 1 }]), []);
+});
+
+test('scenario-relative intervals preserve a flat best region and support reversed input order', () => {
+  const analysis = { rows: [10, -5, 15].map((y) => ({ entries: [{ values: [y] }] })) };
+  const curve = { references: [{ x: 6 }, { x: 2 }, { x: 8 }],
+    points: [{ x: 2, y: 0 }, { x: 6, y: 10 }, { x: 8, y: 10 }] };
+  const regions = scenarioCurveRegions(analysis, curve, 'max', 0);
+  assert.equal(scenarioCurveColor(4, regions), '#D58E8E');
+  assert.equal(scenarioCurveColor(7, regions), '#68A88F');
+  const reversed = { references: [{ x: 6 }, { x: 8 }, { x: 2 }], points: [
+    { x: 2, y: 10 }, { x: 6, y: 5 }, { x: 8, y: 0 },
+  ] };
+  assert.equal(scenarioCurveColor(3, scenarioCurveRegions(analysis, reversed, 'max', 0)), '#68A88F');
+  assert.equal(scenarioCurveColor(7, scenarioCurveRegions(analysis, reversed, 'max', 0)), '#D58E8E');
+  assert.equal(scenarioCurveRegions(analysis, { ...curve, points: [
+    { x: 2, y: 0 }, { x: 6, y: 12 }, { x: 8, y: 10 },
+  ] }, 'max', 0), null);
+  assert.equal(scenarioCurveRegions(analysis, curve, 'max', null), null);
 });

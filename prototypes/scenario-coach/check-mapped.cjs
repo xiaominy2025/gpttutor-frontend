@@ -31,6 +31,8 @@ async function check() {
   if (output) await mkdir(output, { recursive: true });
   try {
     const excelCases = process.env.SCENARIO_WHAT_IF_FIXTURE ? JSON.parse((await readFile(process.env.SCENARIO_WHAT_IF_FIXTURE, 'utf8')).replace(/^\uFEFF/, '')) : null;
+    const correctedCases = process.env.SCENARIO_CORRECTED_FIXTURE
+      ? JSON.parse((await readFile(process.env.SCENARIO_CORRECTED_FIXTURE, 'utf8')).replace(/^\uFEFF/, '')) : {};
     for (const [label, filename, width] of [
       ['original', process.env.SCENARIO_REFERENCE_WORKBOOK, 1440],
       ['second', process.env.SCENARIO_SECOND_WORKBOOK, 390],
@@ -39,7 +41,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.43/);
+      assert.match(await page.title(), /V0\.44/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -217,6 +219,7 @@ async function check() {
       assert.deepEqual(confirmedValues, [.06, .02, .02, .02]);
       assert.equal(await sliders.first().getAttribute('aria-valuetext'), '6.0%');
       const primary = results.locator('[data-primary="true"]');
+      const markerX = (scope, i) => scope.nth(i).getAttribute('data-plot-x').then(Number);
       const modelControl = workspaceViews.getByRole('button', { name: 'Economic Model', exact: true });
       const resultsControl = workspaceViews.getByRole('button', { name: 'Scenario Results', exact: true });
       const color = (control) => control.evaluate((node) => getComputedStyle(node).backgroundColor);
@@ -233,6 +236,24 @@ async function check() {
       const ranks = await tornado.locator('.tornado-row').evaluateAll((rows) => rows.map((row) => Number(row.dataset.spread)));
       assert.deepEqual(ranks, [...ranks].sort((a, b) => b - a));
       assert.equal(await tornado.locator('.tornado-row').first().getAttribute('aria-pressed'), 'true');
+      const demandMarkers = curve.locator('.sensitivity-scenario');
+      assert.ok(Math.abs((await markerX(demandMarkers, 0) - await markerX(demandMarkers, 1)) /
+        (await markerX(demandMarkers, 2) - await markerX(demandMarkers, 1)) - 2 / 3) < 1e-8);
+      const plateau = await curve.locator('.sensitivity-curve-line').evaluateAll((segments) => segments
+        .filter((line) => Number(line.dataset.start) >= .06 && Number(line.dataset.end) <= .08)
+        .map((line) => Number(line.getAttribute('y1')) - Number(line.getAttribute('y2'))));
+      assert.ok(plateau.length > 0 && plateau.every((delta) => Math.abs(delta) < 1e-7));
+      assert.equal(await curve.locator('.sensitivity-curve-line').evaluateAll((segments) => segments
+        .filter((line) => Number(line.dataset.start) >= .06 && line.getAttribute('stroke') !== '#68A88F').length), 0);
+      const comparableWidths = async () => {
+        const barWidth = (await primary.locator('.what-if-track').boundingBox()).width;
+        const tornadoWidth = (await tornado.locator('.tornado-track').first().boundingBox()).width;
+        assert.ok(Math.abs(barWidth - tornadoWidth) < 2);
+        assert.ok(Number(await curve.locator('svg').getAttribute('data-plot-width')) > barWidth * .74);
+        const row = tornado.locator('.tornado-row').first();
+        assert.ok((await row.locator('.tornado-label').boundingBox()).y < (await row.locator('.tornado-track').boundingBox()).y);
+      };
+      await comparableWidths();
       const readTornado = () => tornado.locator('.tornado-row').evaluateAll((rows) => rows.map((row) => ({
         variable: row.dataset.variable, min: row.dataset.min, max: row.dataset.max,
         bars: row.querySelector('.tornado-track').innerHTML,
@@ -259,12 +280,15 @@ async function check() {
         await sizing.press('ArrowRight');
         assert.ok((await tornado.boundingBox()).width < chartWidth);
         assert.ok(Math.abs((await tornado.boundingBox()).width - (await curve.boundingBox()).width) < 1);
+        await comparableWidths();
         await sizing.press('ArrowLeft');
       }
       if (output) {
+        await page.evaluate(() => document.activeElement?.blur());
         await page.mouse.move(0, 0);
         await page.screenshot({ path: resolve(output, label + '-analysis-workspace.png'), fullPage: true });
         await primary.screenshot({ path: resolve(output, label + '-primary-results.png') });
+        await curve.screenshot({ path: resolve(output, label + '-green-plateau.png') });
         await tornado.screenshot({ path: resolve(output, label + '-tornado-before.png') });
         await workspaceViews.screenshot({ path: resolve(output, label + '-toolbar-visibility.png') });
       }
@@ -456,13 +480,13 @@ async function check() {
       await page.getByRole('group', { name: 'Pending model corrections' }).waitFor();
       await page.getByRole('button', { name: 'Continue correcting' }).click();
       await page.getByRole('button', { name: 'Confirm Model Corrections' }).click();
-      await page.getByText(/Analysis is stale/).waitFor();
-      assert.ok(await analysisExport.isDisabled());
+      await results.locator('output[data-value="1224200"]').waitFor({ state: 'attached' });
+      assert.ok(await analysisExport.isEnabled());
       assert.ok(await modelExport.isEnabled());
       await page.getByText('Configuration confirmed').waitFor({ state: 'attached' });
       if (width === 1440) assert.equal(await divider.getAttribute('aria-valuenow'), priorSplit);
       if (output) await page.screenshot({ path: resolve(output, label + '-restored-workspace.png') });
-      await page.getByRole('button', { name: 'Refresh analysis' }).click();
+      assert.equal(await button('Refresh analysis').count(), 0);
 
       for (const [control, suffix] of [['Export Economic Model (.xlsx)', 'model'], ['Export Complete Analysis (.xlsx)', 'analysis']]) {
         const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: control }).click()]);
@@ -673,6 +697,63 @@ async function check() {
       await editMappings();
       await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project (.json)' }).click()]);
       await page.getByText('Project download started').waitFor();
+      const originalMapping = payload.workspace.mapping;
+      const single = { ...payload, workspace: { ...payload.workspace, confirmed: false, edits: [],
+        mapping: { ...originalMapping, primaryChosen: false, secondary: [] } } };
+      const openBytes = async (name, buffer) => {
+        const [picker] = await Promise.all([page.waitForEvent('filechooser'), button('Open Project (.json)').click()]);
+        await picker.setFiles({ name, mimeType: 'application/json', buffer });
+        await page.getByText('Project opened').waitFor();
+      };
+      await openBytes('single-output.json', Buffer.from(JSON.stringify(single)));
+      const objectivesTable = page.getByRole('table', { name: 'Objectives and Outputs' });
+      assert.equal(await objectivesTable.getByRole('radio', { checked: true }).count(), 1);
+      assert.ok(await objectivesTable.getByRole('radio', { checked: true }).isDisabled());
+      if (output) await objectivesTable.screenshot({ path: resolve(output, label + '-automatic-primary.png') });
+      await button('Confirm Configuration').click();
+      await results.locator('output[data-value="1224000"]').waitFor();
+      const assumption = originalMapping.scenarios[1].sources[JSON.stringify([
+        originalMapping.variables[0].input.sheet, originalMapping.variables[0].input.cell,
+      ])];
+      await modelControl.click();
+      const correct = async (ref, value) => {
+        await page.getByLabel('Worksheet', { exact: true }).selectOption(ref.sheet);
+        await page.locator('.sheet-grid [data-cell="' + ref.cell + '"]').click();
+        await button('Correct Model').click();
+        await page.getByLabel('Formula / value').fill(value);
+        assert.ok(await analysisExport.isDisabled());
+        await button('Confirm Model Corrections').click();
+      };
+      await correct(assumption, '0.03');
+      assert.ok(await analysisExport.isEnabled());
+      assert.equal(await button('Refresh analysis').count(), 0);
+      assert.equal((await currentOutputs())[0], 1224000);
+      const updatedScenario = await primary.locator('.what-if-reference').evaluateAll((nodes) =>
+        nodes.map((node) => Number(node.dataset.value)));
+      if (correctedCases[label] !== undefined) assert.ok(updatedScenario.includes(correctedCases[label]));
+      assert.ok(!updatedScenario.includes(-1454400));
+      await configurationPanelToggle.click();
+      await page.getByText('Configuration confirmed').waitFor();
+      if (output) await page.screenshot({ path: resolve(output, label + '-automatic-refresh.png'), fullPage: true });
+      const [correctedSave] = await Promise.all([page.waitForEvent('download'), button('Save Project (.json)').click()]);
+      const correctedBytes = await readFile(await correctedSave.path());
+      const savedSingle = JSON.parse(correctedBytes);
+      assert.equal(savedSingle.workspace.mapping.primaryChosen, true);
+      assert.equal(savedSingle.workspace.confirmed, true);
+      await openBytes('confirmed-single-output.json', correctedBytes);
+      await configurationPanelToggle.click();
+      assert.equal(await objectivesTable.getByRole('radio', { checked: true }).count(), 1);
+      await modelControl.click();
+      await correct(originalMapping.variables[0].input, '0.05');
+      assert.ok(await analysisExport.isEnabled());
+      assert.equal(Number(await sliders.first().inputValue()), .05);
+      assert.equal((await currentOutputs())[0], 714000);
+      await correct(originalMapping.objective.label, '123');
+      await page.getByRole('alert').filter({ hasText: 'Review configuration' }).waitFor();
+      assert.ok(await analysisExport.isDisabled());
+      assert.equal(await results.locator('output').count(), 0);
+      page.once('dialog', (dialog) => dialog.accept());
+      await page.reload();
       if (label === 'original') {
         const original = payload.workspace.mapping;
         const { sheet } = original.inputs[0].input;

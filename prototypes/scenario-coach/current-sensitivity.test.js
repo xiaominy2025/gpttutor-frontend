@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sensitivitySampler } from './current-sensitivity.js';
 import { createWorkbookEngine } from './workbook-engine.js';
-import { createAnalysis, keyOf } from './mapped-analysis.js';
+import { AnalysisEvaluationError, createAnalysis, keyOf } from './mapped-analysis.js';
 
 test('samples a nonlinear hump, ranks impact, and reuses curves when only their swept variable changes', () => {
   const variables = [{ key: 'x' }, { key: 'y' }, { key: 'z' }];
@@ -37,4 +37,21 @@ test('workbook formulas preserve a capacity plateau and a secondary linear impac
   assert.deepEqual([capacity.spread, price.spread], [10, 6]);
   assert.equal(capacity.points.find(({ x }) => x === 5).y, capacity.points.at(-1).y);
   assert.equal(capacity.points.find(({ x }) => x === 2.5).y, 2);
+});
+
+test('numerical evaluation errors are distinct from invalid output mappings', () => {
+  const ref = (cell) => ({ sheet: 'Model', cell });
+  const input = ref('B1');
+  const cells = { B1: { value: 1 }, B2: { value: 1 }, C1: { value: 0 },
+    E1: { value: 1, formula: 'B2/B1' }, E2: { value: 'Input text' } };
+  const mapping = { direction: 'max', variables: [{ input }], inputs: [{ input: ref('B2') }],
+    scenarios: [{ sources: { [keyOf(input)]: ref('C1') } }], objective: { cells: [ref('E1')] }, secondary: [] };
+  const run = (data, setup) => {
+    const sheets = [{ name: 'Model', cells: data }];
+    return createAnalysis(createWorkbookEngine(sheets), sheets, setup);
+  };
+  assert.throws(() => run(cells, mapping), AnalysisEvaluationError);
+  assert.throws(() => run({ ...cells, B1: { value: 0 } }, mapping), AnalysisEvaluationError);
+  assert.throws(() => run(cells, { ...mapping, objective: { cells: [ref('E2')] } }),
+    (error) => !(error instanceof AnalysisEvaluationError) && /numerical value/.test(error.message));
 });

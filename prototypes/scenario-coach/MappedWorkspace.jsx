@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { columnName } from './workbook.js';
-import { addressOf, createAnalysis, keyOf } from './mapped-analysis.js';
+import { addressOf, AnalysisEvaluationError, createAnalysis, keyOf } from './mapped-analysis.js';
 import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
 import { downloadWorkbook } from './workbook-export.js';
 import IconAction from './IconAction.jsx';
@@ -10,7 +10,7 @@ import { PanelHeading, WhatIfInputs, WhatIfResults } from './WhatIfWorkspace.jsx
 import SensitivityPanel from './SensitivityPanel.jsx';
 import { staticSensitivity } from './current-sensitivity.js';
 import Configuration from './Configuration.jsx';
-import { carryReview } from './configuration-review.js';
+import { carryReview, selectSinglePrimary } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
 import { planRelatedMappings } from './variable-pairing.js';
 import { replaceInputs, trackPrimary, validateUniqueInputs } from './mapping-transaction.js';
@@ -26,10 +26,13 @@ function useValidation(sheets, project) {
   return useMemo(() => {
     try {
       const workbook = checkWorkbook(sheets, edits);
-      let analysis, mappingError;
+      let analysis, mappingError, analysisError;
       try { analysis = confirmed ? createAnalysis(workbook.engine, workbook.sheets, mapping) : null; }
-      catch (error) { mappingError = error.message; }
-      return { ...workbook, analysis, mappingError };
+      catch (error) {
+        if (error instanceof AnalysisEvaluationError) analysisError = error.message;
+        else mappingError = error.message;
+      }
+      return { ...workbook, analysis, mappingError, analysisError };
     } catch (error) { return { sheets: editedSheets(sheets, edits), workbookError: error.message }; }
   }, [sheets, edits, confirmed, mapping]);
 }
@@ -60,7 +63,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const [correctionSplit, setCorrectionSplit] = useState(25);
   const [columnWidths, setColumnWidths] = useState({});
   const columnDrag = useRef(null);
-  const [stale, setStale] = useState(false);
   const [edit, setEdit] = useState(null);
   const [error, setError] = useState('');
   const hasPending = correcting && Boolean(pendingEdits || edit !== null);
@@ -80,7 +82,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const draftProject = useMemo(() => pendingEdits ? { ...project, edits: pendingEdits } : project, [project, pendingEdits]);
   const validation = useValidation(sheets, draftProject);
   const { current } = validation;
-  const analysis = stale || correcting ? null : validation.analysis;
+  const analysis = correcting ? null : validation.analysis;
   const staticResult = useMemo(() => analysis ? staticSensitivity(analysis) : null, [analysis]);
   const sensitivityVariable = staticResult?.variables.find(({ key }) => key === curveKey) ?? staticResult?.curves?.[0]?.variable;
   const decisionVisible = Boolean(analysis && (panels.decisionInputs || panels.decisionResults));
@@ -155,7 +157,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     setHistory((prior) => [...prior.slice(-29), { ...project, review }]);
     const next = remapped ? trackPrimary(project.mapping, mapping, project.confirmed)
       : { ...mapping, primaryChosen: mapping.primaryChosen ?? project.confirmed };
-    setMapping(next, false, nextReview);
+    const normalized = selectSinglePrimary(next, (ref) => Number.isFinite(resolve(ref)));
+    setMapping(normalized, false, carryReview(nextReview, next, normalized));
     clearSelection();
   }
   function patchAssignments(assignments) {
@@ -324,29 +327,28 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       let mappingError;
       if (project.confirmed) {
         try { createAnalysis(checked.engine, checked.sheets, project.mapping); }
-        catch (failure) { mappingError = failure.message; }
+        catch (failure) { if (!(failure instanceof AnalysisEvaluationError)) mappingError = failure.message; }
       }
       update({ ...project, edits, confirmed: project.confirmed && !mappingError });
-      setStale(project.confirmed && !mappingError); setNarrative(false); setTrial({}); setDecisionTrial({}); setCurveKey('');
+      setNarrative(false); setTrial({}); setDecisionTrial({}); setCurveKey('');
       finishCorrection();
-      if (mappingError) setError('Review configuration: ' + mappingError);
+      if (mappingError) {
+        setPanels((prior) => ({ ...prior, configuration: true }));
+        setError('Review configuration: ' + mappingError);
+      }
     } catch (failure) { setError(failure.message); }
-  }
-  function refreshAnalysis() {
-    if (validation.mappingError) { setError(validation.mappingError); return; }
-    setStale(false); setMode('read'); setEdit(null); setError('');
   }
   function confirm() {
     try {
       if (!validation.engine) throw Error(validation.workbookError);
-      if (!(project.mapping.primaryChosen ?? project.confirmed) || !project.mapping.objective.cells[0]) {
+      const mapping = selectSinglePrimary(project.mapping, (ref) => Number.isFinite(resolve(ref)));
+      if (!(mapping.primaryChosen ?? project.confirmed) || !Number.isFinite(resolve(mapping.objective.cells[0]))) {
         throw Error('Select a valid primary objective in Edit Mappings.');
       }
       if (review.length) throw Error('Resolve the highlighted mapping relationships before confirming.');
-      validateUniqueInputs(project.mapping);
-      createAnalysis(validation.engine, validation.sheets, project.mapping);
-      setMapping({ ...project.mapping, primaryChosen: true }, true);
-      setStale(false);
+      validateUniqueInputs(mapping);
+      createAnalysis(validation.engine, validation.sheets, mapping);
+      setMapping({ ...mapping, primaryChosen: true }, true);
       setMode('read'); setEdit(null);
       setPanels({ configuration: false, model: false, inputs: true, results: true, sensitivity: true });
       setShowInsights(false);
@@ -522,8 +524,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
             <IconAction icon="check" label="Confirm Model Corrections" onClick={confirmCorrections}/>
           </div>}
         </div>
-        {stale && project.confirmed && <p className="model-stale">Analysis is stale after a model correction.{' '}
-          <button onClick={refreshAnalysis}>Refresh analysis</button></p>}
+        {!correcting && validation.analysisError && <p role="alert">Analysis unavailable. Review the model for {validation.analysisError}</p>}
       </section>
       {analysis && <section className="what-if-panel">
         <PanelHeading title="Scenario Results" id="scenario-results-content" open={panels.results} toggle={() => togglePanel('results')}/>

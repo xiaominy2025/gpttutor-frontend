@@ -21,6 +21,18 @@ export function promoteObjective(mapping, index) {
     i !== index ? [item] : mapping.objective.removed ? [] : [mapping.objective]) };
 }
 
+export function singlePrimaryIndex(mapping, isNumeric) {
+  const valid = [mapping.objective, ...mapping.secondary].flatMap((item, index) =>
+    !item.removed && item.cells[0] && isNumeric(item.cells[0]) ? [index] : []);
+  return valid.length === 1 ? valid[0] : -1;
+}
+
+export function selectSinglePrimary(mapping, isNumeric) {
+  const index = singlePrimaryIndex(mapping, isNumeric);
+  if (index < 0) return mapping;
+  return index === 0 ? { ...mapping, primaryChosen: true } : promoteObjective(mapping, index - 1);
+}
+
 export function carryReview(ids, before, after) {
   const rows = (mapping, table) => table === 'scenarios' ? mapping.variables
     : table === 'decisions' ? mapping.inputs : [mapping.objective, ...mapping.secondary];

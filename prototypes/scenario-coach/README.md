@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.43
+# Scenario Analysis Coach V0.44
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -7,7 +7,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Upload either verified reference workbook or inspect another bounded XLSX model. The Coach parses the workbook in the browser and suggests worksheet-qualified references for variables, scenarios, decision inputs, and outputs. In **Edit Mappings**, select individual cells or use Shift-click or drag for a rectangle. Review the resolved mappings, explicitly choose a primary objective, and confirm the setup.
+Upload either verified reference workbook or inspect another bounded XLSX model. The Coach parses the workbook in the browser and suggests worksheet-qualified references for variables, scenarios, decision inputs, and outputs. In **Edit Mappings**, select individual cells or use Shift-click or drag for a rectangle. A sole valid output becomes primary automatically. For multiple outputs, review the primary selection before confirming.
 
 The model panel edits workbook source data independently from trial scenarios. Select a cell for its value or formula. Numeric, text, blank and supported formula edits recalculate before being applied. In configuration, displayed values and labels resolve from workbook references. A formula-derived variable is shown as a calculated indicator and has no override slider. A numerical decision can use one shared output or a separate output slot for each workbook comparison column. Trial values are temporary and do not modify the workbook. The working V0.2 is preserved on `codex/scenario-v02-checkpoint`, commit `6db9e05`. Existing version 1 projects reopen in their original workspace.
 
@@ -21,7 +21,7 @@ The static tornado chart ranks each variable's sampled primary-outcome spread wi
 
 Analytical labels use compact formatting. Chart tooltips expose underlying values. Scenario Results uses a colored performance boundary only when one scenario matches the confirmed assumptions and objective direction is established for a recognized measure. Its scale can expand to include an out-of-range trial while preserving the scenario values. The Decision Exploration toolbar opens or closes both decision panels together, including when one of the two is open.
 
-The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last correction during the session. Applied corrections mark confirmed analysis stale until it is refreshed. Save/Open continues to recalculate from the restored workbook, corrections, and configuration.
+The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last draft correction during the session. Confirmed corrections refresh the analysis automatically when mappings remain valid. A broken mapping reopens configuration review. A calculation failure suppresses the affected analysis and identifies the failing scenario. Save/Open recalculates from the restored workbook, corrections, and configuration.
 
 ## Calculation compatibility
 
@@ -55,6 +55,8 @@ From a running Vite dev instance, `node check-compatible.cjs` compares both sour
 Set `SCENARIO_WHAT_IF_FIXTURE` to a desktop Excel reference JSON to validate the browser's live outputs. The fixture contains `original` and `second` case arrays, with four slider `inputs` in row order and the three `outputs` in configured order for each case.
 
 Set `SCENARIO_SENSITIVITY_FIXTURE` to independently recalculated Excel samples for `check-compatible.cjs`. Each workbook's case array specifies the swept `variable` index, the other current `inputs` in configured order, the sampled `x`, and the primary outcome `y`.
+
+Dynamic curve colors mark reliably ordered worst-to-reference and reference-to-best scenario input intervals. A plateau can stay green through the best scenario's input. Inconsistent or ambiguous ordering uses the neutral curve. Set `SCENARIO_CORRECTED_FIXTURE` to a JSON object with the revised scenario's Excel result under `original` and `second` to verify live correction against Excel during the mapped browser check.
 
 Desktop Excel independently rebuilt 20 cases per reference model, including edited price and overhead, multiple decision values, endpoints and preference reversals. The generalized evaluator matched all 1,800 formula cells, including the D35–C35 dependency in both models. The two model exports and two complete exports opened and recalculated in desktop Excel with the expected formulas, values and worksheet counts.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { carryReview, promoteObjective, relatedReview } from './configuration-review.js';
+import { carryReview, promoteObjective, relatedReview, selectSinglePrimary } from './configuration-review.js';
 
 const ref = (cell) => ({ sheet: 'Model', cell });
 const prior = {
@@ -25,4 +25,14 @@ test('promoting an output preserves preference and follows pending review', () =
   assert.equal(next.secondary[0], prior.objective);
   assert.equal(next.direction, 'min');
   assert.deepEqual(carryReview(['outputs:1:0'], prior, next), ['outputs:0:0']);
+});
+
+test('sole valid output is designated while multiple valid outputs preserve the current choice', () => {
+  assert.equal(selectSinglePrimary(prior, () => true), prior);
+  const sole = { ...prior, objective: { cells: [], removed: true }, primaryChosen: false };
+  const assigned = selectSinglePrimary(sole, () => true);
+  assert.equal(assigned.objective, prior.secondary[0]);
+  assert.equal(assigned.primaryChosen, true);
+  assert.deepEqual(assigned.secondary, []);
+  assert.equal(selectSinglePrimary(sole, () => false), sole);
 });

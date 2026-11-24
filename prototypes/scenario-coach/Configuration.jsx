@@ -5,7 +5,7 @@ import { PanelHeading } from './WhatIfWorkspace.jsx';
 import { inRectangle, useGridDrag } from './grid-selection.js';
 import { addressOf, keyOf } from './mapped-analysis.js';
 import { formatExcelValue } from './excel-display.js';
-import { promoteObjective } from './configuration-review.js';
+import { promoteObjective, singlePrimaryIndex } from './configuration-review.js';
 import { replaceInputs } from './mapping-transaction.js';
 
 const at = (items, i, change) => items.map((item, index) => index === i ? change(item) : item);
@@ -51,6 +51,7 @@ export default function Configuration({ project, resolve, inspect, editing, corr
   const decisionName = (item, i) => resolve(item.name) || 'Decision ' + (i + 1);
   const measure = [mapping.objective, ...mapping.secondary];
   const primaryChosen = mapping.primaryChosen ?? project.confirmed;
+  const singlePrimary = singlePrimaryIndex(mapping, (ref) => Number.isFinite(resolve(ref)));
   const primarySheet = mapping.variables.find(({ input }) => input)?.input.sheet ??
     mapping.inputs.find(({ input }) => input)?.input.sheet ?? mapping.objective.cells[0]?.sheet;
   const pair = (table, row, col, group, index, role, patch) => ({ id: table + ':' + row + ':' + col, group, index, role, patch });
@@ -191,7 +192,7 @@ export default function Configuration({ project, resolve, inspect, editing, corr
           {cell('outputs', i, 1, 'Map output cell', item.cells[0], mapOutput(i), { context: resolve(item.label) || 'Output row ' + (i + 1), pairing: pair('outputs', i, 0, 'outputs', i, 'output',
             changeMeasure(i, (output, label) => ({ ...output, label }))) })}
           <td><div className="mapping-slot objective-controls"><label className="objective-radio"><input type="radio" name="primary-output" aria-label={'Make ' + title + ' primary'}
-            checked={i === 0 && primaryChosen} disabled={!editing || !item.cells[0]} onChange={() => change(i === 0
+            checked={singlePrimary >= 0 ? i === singlePrimary : i === 0 && primaryChosen} disabled={!editing || !item.cells[0]} onChange={() => change(i === 0
               ? { ...mapping, primaryChosen: true } : promoteObjective(mapping, i - 1))}/></label>
             {icon('minus', 'Remove output ' + title, () => change(i === 0
               ? { ...mapping, objective: { label: null, cells: [], removed: true }, primaryChosen: false }

@@ -1,4 +1,5 @@
 export const keyOf = (ref) => ref && JSON.stringify([ref.sheet, ref.cell]);
+export class AnalysisEvaluationError extends Error {}
 export const addressOf = (ref) => ref ? ref.sheet + '!' + ref.cell : 'Choose a cell';
 const columns = (refs) => refs.map(({ cell }) => cell.match(/^[A-Z]+/)[0]);
 
@@ -89,7 +90,13 @@ export function createAnalysis(engine, sheets, mapping) {
     if (paired && alternatives.some(({ slot }) => !item.cells[slot])) {
       throw Error('Map one output cell per comparison slot or one shared output cell.');
     }
-    (paired ? alternatives.map(({ slot }) => item.cells[slot]) : [item.cells[0]]).forEach(value);
+    for (const ref of paired ? alternatives.map(({ slot }) => item.cells[slot]) : [item.cells[0]]) {
+      const result = metadata(ref)?.formula !== undefined ? baseline.get(ref) : undefined;
+      if (result === null || (typeof result === 'number' && !Number.isFinite(result))) {
+        throw new AnalysisEvaluationError('the formula at ' + addressOf(ref) + ', which has no numerical result at the confirmed inputs.');
+      }
+      value(ref);
+    }
     return { cells: item.cells, paired, title: label(item.label, item.cells.filter(Boolean).map(addressOf).join(' / ')) };
   });
   if (engine.formulaKeys.length * scenarios.length * alternatives.length > 400_000) {
@@ -110,7 +117,9 @@ export function createAnalysis(engine, sheets, mapping) {
   }
   const threshold = (values) => mapping.direction === 'max' ? Math.max(...values) : Math.min(...values);
   const rows = scenarios.map((scenario) => {
-    const entries = alternatives.map((alternative) => evaluate(scenario.values, alternative));
+    let entries;
+    try { entries = alternatives.map((alternative) => evaluate(scenario.values, alternative)); }
+    catch (error) { throw new AnalysisEvaluationError(scenario.title + ': ' + error.message); }
     const best = threshold(entries.map(({ values }) => values[0]));
     return { scenario, entries, preferred: entries.map(({ values }, index) => Math.abs(values[0] - best) <=
       Math.max(1e-8, Math.abs(best) * 1e-12) ? index : -1).filter((index) => index >= 0) };
