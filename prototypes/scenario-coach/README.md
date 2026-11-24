@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.47
+# Scenario Analysis Coach V0.48
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -21,7 +21,7 @@ The static tornado chart ranks each variable's sampled primary-outcome spread wi
 
 Analytical labels use compact formatting. Chart tooltips expose underlying values. Scenario Results uses a colored performance boundary only when one scenario matches the confirmed assumptions and objective direction is established for a recognized measure. Its scale can expand to include an out-of-range trial while preserving the scenario values.
 
-De-risking Analysis compares one session-local alternative against the original decision. Scenario Comparison evaluates each complete scenario for both decisions. Sensitivity Curve Comparison varies only the highest-ranked uncertainty from the static tornado, with other uncertainties held at confirmed model values. Opening the workspace collapses ordinary analysis panels while preserving their state. Editable endpoints and a contextual increment control support exploration, and a zero original value requires explicit endpoints. Alternative values and ranges live in the session, separate from project saves and workbook exports.
+De-risking Analysis compares one session-local alternative against the original decision. Scenario Comparison evaluates each complete scenario for both decisions. Sensitivity Curve Comparison varies only the highest-ranked uncertainty from the static tornado, with other uncertainties held at confirmed model values. Its Y-axis fits both plotted curves and zero. Opening the workspace collapses ordinary analysis panels while preserving their state. Decision dials support direct adjustment, keyboard arrows, and −/+ buttons. Edit the endpoints on the dial or use the pencil for increments. A zero original value requires explicit endpoints. Alternative values and ranges live in the session, separate from project saves and workbook exports.
 
 The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last draft correction during the session. Confirmed corrections refresh the analysis automatically when mappings remain valid. A broken mapping reopens configuration review. A calculation failure suppresses the affected analysis and identifies the failing scenario. Save/Open recalculates from the restored workbook, corrections, and configuration.
 

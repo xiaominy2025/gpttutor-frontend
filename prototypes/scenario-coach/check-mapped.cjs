@@ -43,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.47/);
+      assert.match(await page.title(), /V0\.48/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -393,7 +393,7 @@ async function check() {
       const maxDecision = decisionInputs.getByRole('spinbutton', { name: /Maximum/ });
       assert.equal(await minDecision.inputValue(), '2');
       assert.equal(await maxDecision.inputValue(), '6');
-      assert.equal(await machineTrial.inputValue(), '4');
+      assert.equal(await machineTrial.getAttribute('aria-valuenow'), '4');
       assert.equal(await decisionInputs.getByRole('spinbutton', { name: /increment/ }).count(), 0);
       await decisionInputs.getByRole('button', { name: /Adjust increment/ }).click();
       assert.equal(await decisionInputs.getByRole('spinbutton', { name: /increment/ }).inputValue(), '1');
@@ -401,16 +401,40 @@ async function check() {
       await minDecision.fill('8');
       await minDecision.press('Enter');
       assert.equal(await minDecision.getAttribute('aria-invalid'), 'true');
-      assert.equal(await machineTrial.getAttribute('min'), '2');
+      assert.equal(await machineTrial.getAttribute('aria-valuemin'), '2');
       await minDecision.fill('5');
       await minDecision.press('Enter');
-      assert.equal(await machineTrial.inputValue(), '5');
+      assert.equal(await machineTrial.getAttribute('aria-valuenow'), '5');
       assert.equal(await decisionInputs.locator('.decision-original').count(), 0);
       await button('Reset alternative decision').click();
-      assert.equal(await machineTrial.inputValue(), '4');
-      assert.equal(await machineTrial.getAttribute('min'), '4');
+      assert.equal(await machineTrial.getAttribute('aria-valuenow'), '4');
+      assert.equal(await machineTrial.getAttribute('aria-valuemin'), '4');
       await minDecision.fill('2');
       await minDecision.press('Enter');
+      const dialBox = await machineTrial.boundingBox();
+      for (const [endpoint, x] of [[minDecision, 34], [maxDecision, 206]]) {
+        const box = await endpoint.boundingBox();
+        assert.ok(Math.abs(box.x + box.width / 2 - (dialBox.x + dialBox.width * x / 240)) < 1);
+        assert.ok(Math.abs(box.y + box.height / 2 - (dialBox.y + dialBox.height * 108 / 132)) < 1);
+      }
+      const square = machineTrial.locator('.decision-original-marker');
+      assert.equal(Number(await square.getAttribute('x')) + 4, 120);
+      await decisionInputs.getByRole('button', { name: /Decrease/ }).click();
+      assert.equal(await machineTrial.getAttribute('aria-valuenow'), '3');
+      await decisionInputs.getByRole('button', { name: /Increase/ }).click();
+      assert.equal(await machineTrial.getAttribute('aria-valuenow'), '4');
+      await machineTrial.scrollIntoViewIfNeeded();
+      const pointerBox = await machineTrial.boundingBox();
+      const moveDial = (x, y) => page.mouse.move(pointerBox.x + pointerBox.width * x / 240,
+        pointerBox.y + pointerBox.height * y / 132);
+      await moveDial(60, 50);
+      await page.mouse.down();
+      assert.equal(await machineTrial.getAttribute('aria-valuenow'), '3');
+      await moveDial(176, 49);
+      await page.mouse.up();
+      assert.equal(await machineTrial.getAttribute('aria-valuenow'), '5');
+      assert.equal(Number(await square.getAttribute('x')) + 4, 120);
+      await button('Reset alternative decision').click();
       const savedOutcomes = await currentOutputs();
       const savedAssumptions = await readInputs();
       const originalDecision = decisionResults.locator('.decision-comparison [data-decision="Original Decision"]');
@@ -428,12 +452,19 @@ async function check() {
       const originalSamples = await originalDecision.getAttribute('data-samples');
       await machineTrial.press('ArrowLeft');
       await machineTrial.press('ArrowLeft');
-      assert.equal(await machineTrial.inputValue(), '2');
+      assert.equal(await machineTrial.getAttribute('aria-valuenow'), '2');
       await alternativeDecision.waitFor();
       assert.equal(await originalDecision.getAttribute('data-samples'), originalSamples);
       assert.equal(await originalDecision.getAttribute('stroke-dasharray'), '6 4');
       assert.equal(await alternativeDecision.getAttribute('stroke-dasharray'), null);
       const alternativeSamples = JSON.parse(await alternativeDecision.getAttribute('data-samples'));
+      const comparisonChart = decisionResults.getByRole('img', { name: 'Sensitivity Curve Comparison' });
+      const allPoints = [...JSON.parse(originalSamples), ...alternativeSamples].map(({ y }) => y);
+      assert.ok(Number(await comparisonChart.getAttribute('data-y-min')) < Math.min(0, ...allPoints));
+      assert.ok(Number(await comparisonChart.getAttribute('data-y-max')) > Math.max(0, ...allPoints));
+      const comparisonHeading = decisionResults.getByRole('heading', { name: 'Sensitivity Curve Comparison' });
+      await comparisonHeading.focus();
+      assert.ok(await decisionResults.getByRole('tooltip', { name: /Other uncertainties held at baseline values/ }).isVisible());
       const exactAlternativeScenarios = await scenarioValues('Alternative Decision');
       const scenarioRows = scenarioComparison.locator('.comparison-scenario-row');
       for (const row of await scenarioRows.all()) {
@@ -460,7 +491,7 @@ async function check() {
         await page.evaluate(() => document.activeElement?.blur());
         await page.mouse.move(0, 0);
         await decisionInputs.locator('..').screenshot({ path: resolve(output, label + '-decision-alternatives.png') });
-        await decisionInputs.locator('.decision-unified').screenshot({ path: resolve(output, label + '-editable-range.png') });
+        await decisionInputs.locator('.decision-dial').screenshot({ path: resolve(output, label + '-editable-range.png') });
         await scenarioComparison.screenshot({ path: resolve(output, label + '-scenario-comparison.png') });
         await decisionResults.locator('.decision-comparison').screenshot({ path: resolve(output, label + '-curve-comparison.png') });
         await page.screenshot({ path: resolve(output, label + '-de-risking-workspace.png'), fullPage: true });
@@ -576,7 +607,7 @@ async function check() {
       await page.getByRole('button', { name: 'Confirm Model Corrections' }).click();
       await results.locator('output[data-value="1224200"]').waitFor({ state: 'attached' });
       assert.ok(await analysisExport.isEnabled());
-      assert.equal(await machineTrial.inputValue(), '4');
+      assert.equal(await machineTrial.getAttribute('aria-valuenow'), '4');
       assert.ok(await modelExport.isEnabled());
       await page.getByText('Configuration confirmed').waitFor({ state: 'attached' });
       if (width === 1440) assert.equal(await divider.getAttribute('aria-valuenow'), priorSplit);

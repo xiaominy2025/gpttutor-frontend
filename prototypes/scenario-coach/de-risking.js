@@ -36,3 +36,19 @@ export function evaluateAlternativeScenarios(analysis, overrides) {
     catch (error) { throw Error(title + ': ' + error.message); }
   });
 }
+export function comparisonAxis(min, max) {
+  const low = Math.min(0, min), high = Math.max(0, max);
+  if (low === high) return { domain: [0, 1], ticks: [0, .25, .5, .75, 1] };
+  const pad = (high - low) * .075;
+  const domain = [low < 0 ? low - pad : 0, high > 0 ? high + pad : 0];
+  const target = (domain[1] - domain[0]) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const step = [1, 2, 2.5, 5, 10].find((interval) => interval * magnitude >= target) * magnitude;
+  const ticks = [];
+  for (let i = Math.ceil(domain[0] / step); i <= Math.floor(domain[1] / step); i++) ticks.push(i * step);
+  return { domain, ticks };
+}
+
+export function dialFraction(x, y) {
+  return Math.max(0, Math.min(1, 1 - Math.atan2(Math.max(0, -y), x) / Math.PI));
+}

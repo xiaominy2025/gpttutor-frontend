@@ -4,12 +4,12 @@ import { compactValue, exactValue, matchReferenceScenario, performanceDirection,
 import { incrementalProfit, sensitivitySampler } from './current-sensitivity.js';
 import { OutcomeScale, ScenarioLegend, scenarioColor } from './WhatIfWorkspace.jsx';
 import IconAction from './IconAction.jsx';
-import { decisionValue, evaluateAlternativeScenarios, updateDecisionRange } from './de-risking.js';
+import { comparisonAxis, decisionValue, dialFraction, evaluateAlternativeScenarios, updateDecisionRange } from './de-risking.js';
 
 const originalName = 'Original Decision';
 const alternativeName = 'Alternative Decision';
 const position = ([low, high], value) => high === low ? .5 : (value - low) / (high - low);
-const percent = (fraction) => fraction * 100 + '%';
+
 const formatter = (format) => (value) => compactValue(value, format);
 
 function colorRuns(points, region) {
@@ -23,7 +23,7 @@ function colorRuns(points, region) {
   return runs;
 }
 
-function DecisionSlider({ input, original, decision, change, format }) {
+function DecisionDial({ input, original, decision, change, format }) {
   const [draft, setDraft] = useState({});
   const [invalid, setInvalid] = useState(null);
   const [showIncrement, setShowIncrement] = useState(false);
@@ -31,6 +31,31 @@ function DecisionSlider({ input, original, decision, change, format }) {
   const range = [decision.min, decision.max];
   const ready = range.every(Number.isFinite);
   const included = ready && original >= range[0] && original <= range[1];
+  const pointer = useRef(null);
+  const point = (value) => {
+    const angle = Math.PI * (1 - position(range, value));
+    return [120 + 86 * Math.cos(angle), 108 - 86 * Math.sin(angle)];
+  };
+  const originalPoint = included ? point(original) : null;
+  const tip = ready ? point(decision.value) : null;
+  const pointerRadius = tip?.[1] > 92 ? .50 : .89;
+  const squareY = originalPoint && Math.min(originalPoint[1], 89);
+  const increment = decision.step ?? ((decision.max - decision.min) / 100);
+  const update = (value) => change({ ...decision, value: decisionValue(decision, value, original) });
+  function adjustPointer(event) {
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - box.left) * 240 / box.width - 120;
+    const y = (event.clientY - box.top) * 132 / box.height - 108;
+    if (Math.hypot(x, y) < 10) return;
+    update(range[0] + dialFraction(x, y) * (range[1] - range[0]));
+  }
+  function adjustKey(event) {
+    const offsets = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+    if (!ready || (!(event.key in offsets) && !['Home', 'End'].includes(event.key))) return;
+    event.preventDefault();
+    update(event.key === 'Home' ? range[0] : event.key === 'End' ? range[1] :
+      decision.value + offsets[event.key] * increment);
+  }
   const read = (key) => draft[key] ?? decision[key] ?? '';
   function commitEndpoint(key) {
     if (draft[key] === undefined) return;
@@ -53,34 +78,51 @@ function DecisionSlider({ input, original, decision, change, format }) {
     setInvalid(null);
   }
   const endpoint = (key, label) => <input type="number" step="any" value={read(key)} aria-label={input.title + ' ' + label}
-    aria-invalid={invalid === key} placeholder={label} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
+    className={key === 'min' ? 'dial-min' : 'dial-max'} aria-invalid={invalid === key} placeholder='—' onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
     onBlur={() => commitEndpoint(key)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}/>;
   return <div className="decision-slider-row">
     <div className="decision-slider-heading"><strong>{input.title}</strong>
       <IconAction icon="pencil" label={'Adjust increment for ' + input.title} aria-expanded={showIncrement}
         onClick={() => setShowIncrement((prior) => !prior)}/>
     </div>
-    <div className="decision-unified">
+    <div className="decision-dial">
+      <svg viewBox="0 0 240 132" role="slider" tabIndex={ready ? 0 : -1}
+        aria-label={input.title + ' alternative dial'} aria-disabled={!ready}
+        aria-valuemin={decision.min ?? undefined} aria-valuemax={decision.max ?? undefined}
+        aria-valuenow={ready ? decision.value : undefined} aria-valuetext={exactValue(decision.value, format)}
+        onKeyDown={adjustKey} onPointerDown={(event) => {
+          if (!ready || event.button !== 0 || pointer.current !== null) return;
+          pointer.current = event.pointerId;
+          event.currentTarget.focus({ preventScroll: true });
+          event.currentTarget.setPointerCapture(event.pointerId);
+          adjustPointer(event);
+        }} onPointerMove={(event) => {
+          if (pointer.current === event.pointerId) adjustPointer(event);
+        }} onLostPointerCapture={() => { pointer.current = null; }}>
+        <path d="M34 108a86 86 0 0 1 172 0" className="decision-dial-arc"/>
+        {originalPoint && <>
+          {squareY !== originalPoint[1] && <line className="decision-original-leader" x1={originalPoint[0]}
+            x2={originalPoint[0]} y1={squareY} y2={originalPoint[1]}/>}
+          <rect className="decision-original-marker" x={originalPoint[0] - 4} y={squareY - 4} width="8" height="8">
+            <title>Original · {exactValue(original, format)}</title>
+          </rect>
+        </>}
+        {tip && <g className="decision-dial-pointer" aria-hidden="true">
+          <line x1={120 + (tip[0] - 120) * (pointerRadius - .23)} y1={108 + (tip[1] - 108) * (pointerRadius - .23)}
+            x2={120 + (tip[0] - 120) * pointerRadius} y2={108 + (tip[1] - 108) * pointerRadius}/>
+          <circle cx={120 + (tip[0] - 120) * pointerRadius} cy={108 + (tip[1] - 108) * pointerRadius} r="4"/>
+        </g>}
+      </svg>
       {endpoint('min', 'Minimum')}
-      <div className="decision-track" data-ready={ready}>
-        {included && <span className="decision-original" style={{ left: percent(position(range, original)) }}
-          title={exactValue(original, format)}>{display(original)}<i aria-hidden="true"/></span>}
-        <input type="range" aria-label={input.title + ' alternative slider'} min={decision.min ?? 0} max={decision.max ?? 1}
-          step="any" value={decision.value} disabled={!ready} aria-valuetext={exactValue(decision.value, format)}
-          onKeyDown={(event) => {
-            if (!decision.step || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-            event.preventDefault();
-            const delta = ['ArrowUp', 'ArrowRight'].includes(event.key) ? decision.step : -decision.step;
-            change({ ...decision, value: decisionValue(decision, decision.value + delta, original) });
-          }} onChange={(event) => {
-            const raw = Number(event.target.value);
-            change({ ...decision, value: decisionValue(decision, raw, original) });
-          }}/>
-        {ready && <output className="decision-alternative" aria-label={input.title + ' alternative value'} data-value={decision.value}
-          style={{ '--trial': percent(position(range, decision.value)) }} title={exactValue(decision.value, format)}>
-          {display(decision.value)}</output>}
-      </div>
       {endpoint('max', 'Maximum')}
+      <output aria-label={input.title + ' alternative value'} data-value={decision.value}
+        title={exactValue(decision.value, format)}>{display(decision.value)}</output>
+    </div>
+    <div className="decision-dial-buttons">
+      <button type="button" aria-label={'Decrease ' + input.title} disabled={!ready || decisionValue(decision, range[0], original) === decision.value}
+        onClick={() => update(decision.value - increment)}>−</button>
+      <button type="button" aria-label={'Increase ' + input.title} disabled={!ready || decisionValue(decision, range[1], original) === decision.value}
+        onClick={() => update(decision.value + increment)}>+</button>
     </div>
     <div className="decision-increment">
       {showIncrement && <label>Increment <input type="number" min="0" step="any" placeholder="Continuous" value={read('step')}
@@ -100,9 +142,9 @@ export function DecisionAlternatives({ analysis, decisions, change, inspect, res
     <p className="note decision-coaching">Explore alternatives to reduce exposure to the most influential uncertainty.</p>
     <div className="decision-legend"><span><i className="original-square"/> Original</span>
       <span><i className="alternative-circle"/> Alternative</span></div>
-    {analysis.inputs.map((input) => <DecisionSlider key={input.key + ':' + resetToken} input={input}
+    <div className="decision-dial-grid">{analysis.inputs.map((input) => <DecisionDial key={input.key + ':' + resetToken} input={input}
       original={analysis.alternatives[0].values[input.key]} decision={decisions[input.key]}
-      change={(next) => change(input.key, next)} format={inspect(input.input)?.format}/>)}
+      change={(next) => change(input.key, next)} format={inspect(input.input)?.format}/>)}</div>
   </>;
 }
 
@@ -121,7 +163,7 @@ function ScenarioComparison({ series, domain, measure, format, direction, refere
   </div>;
 }
 
-function Comparison({ curves, domain, regions, xFormat, format, exact, zero, measureTitle, uncertainty }) {
+function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitle, uncertainty }) {
   const root = useRef(null);
   const [width, setWidth] = useState(480);
   useLayoutEffect(() => {
@@ -135,14 +177,19 @@ function Comparison({ curves, domain, regions, xFormat, format, exact, zero, mea
   const points = curves[0].curve.points;
   const xRange = [points[0].x, points.at(-1).x];
   const x = (value) => 62 + (width - 86) * position(xRange, value);
+  const { domain, ticks } = comparisonAxis(Math.min(...curves.map(({ curve }) => curve.min)),
+    Math.max(...curves.map(({ curve }) => curve.max)));
   const y = (value) => 142 - 112 * position(domain, value);
-  const ticks = [...new Set([domain[0], ...(zero && domain[0] < 0 && domain[1] > 0 ? [0] : []), domain[1]])];
+
   return <div className="decision-comparison" ref={root}>
-    <div className="comparison-heading"><div><h3>Sensitivity Curve Comparison</h3><p className="sensitivity-variable">{uncertainty}</p></div>
+    <div className="comparison-heading"><div><div className="comparison-method">
+      <h3 tabIndex={0} aria-describedby="comparison-methodology">Sensitivity Curve Comparison</h3>
+      <span id="comparison-methodology" className="analytical-tooltip" role="tooltip">Other uncertainties held at baseline values.</span>
+    </div><p className="sensitivity-variable">{uncertainty}</p></div>
     <div className="decision-legend"><span><i className="decision-dashed"/> {originalName}</span>
       <span><i className="decision-solid"/> {alternativeName}</span></div></div>
-    <p className="note comparison-caption">Other uncertainties held at baseline values.</p>
-    <svg viewBox={'0 0 ' + width + ' 174'} role="img" aria-label="Sensitivity Curve Comparison">
+    <svg viewBox={'0 0 ' + width + ' 174'} role="img" aria-label="Sensitivity Curve Comparison"
+      data-y-min={domain[0]} data-y-max={domain[1]}>
       <text x="62" y="12">{measureTitle}</text>
       {ticks.map((tick) => <g key={tick}><line x1="62" x2={width - 24} y1={y(tick)} y2={y(tick)}
         className={zero && tick === 0 ? 'chart-zero' : 'chart-gridline'}/>
@@ -204,7 +251,6 @@ export function DeRiskingResults({ analysis, critical, decisions, inspect, open 
   const measure = analysis.measures[0];
   const zero = incrementalProfit(measure.title);
   const scenarioDomain = useStableDomain(originalOutcomes, alternateOutcomes ?? []);
-  const curveDomain = useStableDomain([critical.min, critical.max], alternative ? [alternative.min, alternative.max] : [], zero);
   const direction = performanceDirection(measure.title, analysis.direction);
   const reference = matchReferenceScenario(analysis.scenarios, analysis.confirmedInputs);
   const toSeries = (name, outcomes) => ({ name, points: outcomes.map((value, i) => ({ value, i, title: analysis.scenarios[i].title })) });
@@ -219,7 +265,7 @@ export function DeRiskingResults({ analysis, critical, decisions, inspect, open 
       signature !== '{}' && !resolved && <p role="status">Calculating the alternative decision…</p>}
     <ScenarioComparison series={series} domain={scenarioDomain} measure={measure} direction={direction} reference={reference}
       format={measureFormat} scenarios={analysis.scenarios}/>
-    <Comparison curves={curves} domain={curveDomain} regions={regions} xFormat={formatter(inspect(critical.variable.input)?.format)}
+    <Comparison curves={curves} regions={regions} xFormat={formatter(inspect(critical.variable.input)?.format)}
       format={formatter(measureFormat)} exact={(value) => exactValue(value, measureFormat)} zero={zero}
       measureTitle={measure.title} uncertainty={critical.variable.title}/>
   </>;

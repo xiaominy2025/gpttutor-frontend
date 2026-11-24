@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decisionValue, evaluateAlternativeScenarios, resetDecision, suggestedDecision, updateDecisionRange } from './de-risking.js';
+import { comparisonAxis, decisionValue, dialFraction, evaluateAlternativeScenarios, resetDecision, suggestedDecision, updateDecisionRange } from './de-risking.js';
+
+test('dial maps the left, top and right to the full range', () => {
+  assert.equal(dialFraction(-86, 0), 0);
+  assert.equal(dialFraction(0, -86), .5);
+  assert.equal(dialFraction(86, 0), 1);
+});
+
+test('comparison axis includes zero and samples with modest, asymmetric padding', () => {
+  for (const [min, max] of [[-1454400, 1331200], [-10, -2], [2, 10], [0, 0]]) {
+    const { domain, ticks } = comparisonAxis(min, max);
+    assert.ok(domain[0] <= Math.min(min, 0) && domain[1] >= Math.max(max, 0));
+    assert.ok(ticks.includes(0) && ticks.length >= 2 && ticks.length <= 6);
+    assert.ok(ticks.every((tick) => tick >= domain[0] && tick <= domain[1]));
+  }
+  assert.deepEqual(comparisonAxis(-10, 2).domain, [-10.9, 2.9]);
+});
 import { sensitivitySampler } from './current-sensitivity.js';
 
 test('decision controls handle integer, continuous, negative and zero originals', () => {
