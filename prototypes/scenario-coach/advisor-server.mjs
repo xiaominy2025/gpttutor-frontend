@@ -1,0 +1,134 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { boundAdvisorInputTokens } from '../forecasting-coach/alpha-advisor-provider.mjs';
+import { openEvaluationBudget } from '../forecasting-coach/eval/local-provider.mjs';
+import { advisorMessages, outputLimit, promptVersion } from './advisor-prompt.mjs';
+
+const ledgerDirectory = fileURLToPath(new URL('../forecasting-coach/dist/coach-ai-eval/', import.meta.url));
+const route = '/api/scenario/management-perspective';
+const cookie = 'scenario_local_advisor';
+const bodyLimit = 7200;
+const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const number = (value) => typeof value === 'number' && Number.isFinite(value);
+const label = (value, max = 100) => typeof value === 'string' && value.length <= max;
+const optional = (value, validate) => value === undefined || validate(value);
+const list = (value, max, item) => Array.isArray(value) && value.length <= max && value.every(item);
+const pair = (value) => list(value, 2, number) && value.length === 2;
+const shape = (value, fields) => value && typeof value === 'object' && !Array.isArray(value) &&
+  Object.keys(value).every((key) => Object.hasOwn(fields, key)) &&
+  Object.entries(fields).every(([key, validate]) => validate(value[key]));
+
+export function validAdvisorRequest(value) {
+  return shape(value, { businessContext: (text) => label(text, 600), facts: (facts) => shape(facts, {
+    objective: label, format: label, direction: (v) => [null, 'min', 'max'].includes(v),
+    zeroIsMeaningful: (v) => typeof v === 'boolean', reference: (v) => v === null || label(v),
+    outcomes: (v) => list(v, 20, (row) => shape(row, { scenario: label, original: number,
+      alternative: (n) => optional(n, number) })) && v.length > 0,
+    decision: (v) => list(v, 12, (item) => shape(item, { variable: label, original: number, format: label,
+      alternative: (n) => optional(n, number) })),
+    sensitivity: (v) => v === null || shape(v, { variable: label, inputFormat: label, range: pair, spread: number,
+      nextSpread: (n) => optional(n, number), dominant: (n) => optional(n, (v) => typeof v === 'boolean'), crossings: (n) => list(n, 6, number),
+      flat: (n) => n === null || pair(n) }),
+    alternative: (v) => v === null || shape(v, { range: pair, spread: (n) => optional(n, number),
+      crossings: (n) => optional(n, (x) => list(x, 6, number)) }),
+  }) });
+}
+
+export function validNarrative(value) {
+  if (typeof value !== 'string' || value.length > 2400) return false;
+  const words = value.trim().split(/\s+/).length;
+  return words >= 70 && words <= 300 && !/<\/?(?:script|iframe)\b/i.test(value);
+}
+
+async function readBody(request) {
+  if (Number(request.headers['content-length']) > bodyLimit) throw Error('Request too large.');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > bodyLimit) throw Error('Request too large.');
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+export function advisorLocalPlugin({
+  enabled = process.env.SCENARIO_SHARED_AI === '1',
+  credential = () => process.env.OPENAI_API_KEY,
+  openBudget = () => openEvaluationBudget(process.env.COACH_EVAL_LEDGER_DIR || ledgerDirectory, {
+    key: credential(), maxCalls: Number(process.env.COACH_EVAL_MAX_CALLS ?? 64),
+    maxMicros: Number(process.env.COACH_EVAL_MAX_MICROS ?? 50_000),
+  }),
+} = {}) {
+  const session = randomBytes(32).toString('hex');
+  const cache = new Map();
+  let inFlight = false;
+  let lastDispatch = 0;
+  return {
+    name: 'engent-scenario-local-advisor',
+    configureServer(server) {
+      server.middlewares.use(async (request, response, next) => {
+        const host = request.headers.host;
+        const local = /^127\.0\.0\.1:\d+$/.test(host ?? '') && loopback.has(request.socket.remoteAddress);
+        if (request.url !== route) {
+          if (local && request.method === 'GET' && request.url === '/' &&
+              request.headers.accept?.includes('text/html') && request.headers['sec-fetch-site'] !== 'cross-site') {
+            response.setHeader('Set-Cookie', `${cookie}=${session}; HttpOnly; SameSite=Strict; Path=${route}`);
+          }
+          return next();
+        }
+        const send = (status, payload) => {
+          response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+          response.end(JSON.stringify(payload));
+        };
+        if (!local || request.headers.origin !== 'http://' + host || request.headers['sec-fetch-site'] === 'cross-site' ||
+            !request.headers.cookie?.split('; ').includes(cookie + '=' + session)) {
+          return send(403, { error: 'Reload the local Scenario Analysis Coach before requesting a perspective.' });
+        }
+        if (request.method !== 'POST' || !/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) {
+          return send(415, { error: 'Send a JSON request from the local Coach.' });
+        }
+        if (!enabled || !credential()) return send(503, { error: 'Live AI is unavailable in this preview. Ask the local operator to enable the shared integration.' });
+        let value;
+        try { value = await readBody(request); } catch { return send(400, { error: 'The request could not be read. Shorten the business context and retry.' }); }
+        if (!validAdvisorRequest(value)) return send(400, { error: 'The analytical context is incomplete or too large. Review the configuration and retry.' });
+        const messages = advisorMessages(value.facts, value.businessContext);
+        if (boundAdvisorInputTokens({ input: messages }) > 4096) {
+          return send(413, { error: 'This model sends too much analytical context. Shorten the business context or use a smaller analysis setup.' });
+        }
+        const key = createHash('sha256').update(promptVersion + JSON.stringify(messages)).digest('hex');
+        if (cache.has(key)) return send(200, { ...cache.get(key), cached: true });
+        if (inFlight || Date.now() - lastDispatch < 1500) return send(429, { error: 'Wait for the current request to finish, then retry.' });
+        inFlight = true;
+        lastDispatch = Date.now();
+        let budget;
+        try {
+          budget = await openBudget();
+          const before = budget.snapshot();
+          const start = performance.now();
+          const narrative = await budget.complete(messages, outputLimit);
+          if (!validNarrative(narrative)) return send(502, { error: 'AI returned an incomplete perspective. You can retry.' });
+          const after = budget.snapshot();
+          const result = { narrative, usage: {
+            milliseconds: Math.round(performance.now() - start), inputTokens: after.inputTokens - before.inputTokens,
+            outputTokens: after.outputTokens - before.outputTokens, microUSD: after.spentMicros - before.spentMicros,
+          } };
+          if (cache.size >= 16) cache.delete(cache.keys().next().value);
+          cache.set(key, result);
+          return send(200, result);
+        } catch (error) {
+          const message = String(error.message ?? '');
+          const limited = /budget reached|EEXIST|rate_limit_exceeded/.test(message);
+          const reservation = /outstanding|Reservation retained|Unconfirmed provider/.test(message);
+          return send(limited ? 429 : 503, { error: reservation
+            ? 'AI generation is paused. Ask the local operator to review the shared evaluation receipt before retrying.'
+            : limited ? 'The shared local evaluation is busy or at its usage limit. Retry later.'
+              : 'AI is unavailable. Ask the local operator to check the shared integration, then retry.' });
+        } finally {
+          try { await budget?.close(); } catch { /* A lingering ledger lock prevents further dispatch. */ }
+          finally { inFlight = false; }
+        }
+      });
+    },
+  };
+}

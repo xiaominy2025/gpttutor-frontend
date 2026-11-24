@@ -19,6 +19,8 @@ import { replaceInputs, trackPrimary, validateUniqueInputs } from './mapping-tra
 import { applyScenarioMappings, planScenarioColumn, planScenarioMappings } from './scenario-pairing.js';
 import { inRectangle, useGridDrag } from './grid-selection.js';
 import { formatExcelValue } from './excel-display.js';
+import { DiscoverInsights, ManagementPerspective } from './DecisionAdvisor.jsx';
+import { buildInsights } from './insights.js';
 
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
   : value === null ? '#DIV/0!' : value ?? '';
@@ -84,7 +86,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const configured = confirmedValidation.analysis;
   const analysis = hasPending ? null : configured;
   const canDecide = Boolean(configured?.inputs.length);
-  const available = { model: true, results: Boolean(analysis), decision: canDecide && !hasPending, advisor: false };
+  const available = { model: true, results: Boolean(analysis), decision: canDecide && !hasPending, advisor: Boolean(analysis) };
   const modelLocked = Boolean(groups.model && (targets.length || preview || hasPending));
   const inputsOpen = available.results && Boolean(groups.results);
   const decisionsOpen = available.decision && Boolean(groups.decision);
@@ -107,7 +109,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const defaults = useMemo(() => Object.fromEntries((configured?.inputs ?? []).map(({ key, title, input }) =>
     [key, suggestedDecision(originals[key], title, confirmedValidation.sheets.find(({ name }) => name === input.sheet)?.cells[input.cell]?.format)])),
   [configured, originals, confirmedValidation.sheets]);
-  const decisions = { ...defaults, ...decisionEdits };
+  const decisions = useMemo(() => ({ ...defaults, ...decisionEdits }), [defaults, decisionEdits]);
+  const insights = useMemo(() => advisorOpen ? buildInsights(analysis, staticResult, decisions,
+    ({ sheet, cell }) => confirmedValidation.sheets.find(({ name }) => name === sheet)?.cells[cell]) : null,
+  [advisorOpen, analysis, staticResult, decisions, confirmedValidation.sheets]);
   const baseline = useMemo(() => configured ? { ...configured.confirmedInputs, ...trial } : null, [configured, trial]);
   const outcome = useMemo(() => {
     if (!analysis) return {};
@@ -468,7 +473,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       <section>
         <PanelHeading title="Discover Insights" id="discover-insights-content" open={advisorOpen} disabled={!available.advisor}
           toggle={() => toggleGroup('advisor')}/>
-        <div id="discover-insights-content" hidden={!advisorOpen}/>
+        <div id="discover-insights-content" hidden={!advisorOpen}>{insights && <DiscoverInsights insights={insights}/>}</div>
       </section>
     </div>
     <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
@@ -573,9 +578,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         </div>
       </section>
       <section>
-        <PanelHeading title="Management Actions" id="management-actions-content" open={advisorOpen} disabled={!available.advisor}
-          toggle={() => toggleGroup('advisor')}/>
-        <div id="management-actions-content" hidden={!advisorOpen}/>
+        <PanelHeading title="Management Perspective" id="management-perspective-content" open={advisorOpen} disabled={!available.advisor}
+          toggle={() => toggleGroup('advisor')}>{advisorOpen && <span className="note advisor-indicator">AI-assisted</span>}</PanelHeading>
+        <div id="management-perspective-content" hidden={!advisorOpen}><ManagementPerspective facts={insights?.facts}/></div>
       </section>
     </div>
   </div>;

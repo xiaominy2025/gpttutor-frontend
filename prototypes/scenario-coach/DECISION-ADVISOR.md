@@ -1,0 +1,30 @@
+# Decision Advisor V0.6
+
+Discover Insights works locally from confirmed workbook calculations. Management Perspective sends a compact set of calculated facts and optional business context through the shared OpenAI integration after the user selects **Generate Management Perspective**.
+
+## Deterministic evidence
+
+- **Complete scenarios.** The engine summarizes the observed output range and the confirmed reference case when exactly one scenario matches the confirmed inputs. It describes favorable and unfavorable outcomes only when presentation rules establish a preference direction. A count of negative outcomes is shown for recognized incremental-profit measures.
+- **Baseline sensitivity.** The existing tornado ranking supplies the leading uncertainty and its evaluated range and spread. A leading spread at least twice the next positive spread is flagged as dominant. A single comparable uncertainty provides no dominance statistic. The leading spread must exceed the existing de-risking tolerance of the larger of `1e-8` and `abs(max) × 1e-12`. A nearly flat sampled run covers at least 20% of the tested range and stays within the larger of `1e-8` and `spread × 1e-9` of its starting result. The existing zero-crossing calculation supplies approximate boundaries for incremental-profit measures. These heuristics describe the evaluated range and do not establish probability or a cause.
+- **Alternative decisions.** The same De-risking evaluators calculate complete-scenario outcomes and the leading uncertainty’s curve for a distinct current alternative. The insights compare the resulting ranges and spreads. A failed sensitivity sample leaves the calculated complete-scenario comparison available. A failed complete-scenario comparison is omitted from the AI context.
+
+The outbound schema in `advisor-server.mjs` accepts only the primary objective and formatting, the known preference direction, reference and complete-scenario outcomes, decision names and values, and the bounded sensitivity and alternative summaries. Business context is separate, optional, and limited to 600 characters. Workbook binaries, formulas, worksheet contents outside these calculated facts, file names, and credentials stay local. Exact values remain available in the insight tooltips. Large payloads that exceed the provider input bound still have local deterministic insights.
+
+## Shared live integration
+
+The local Vite middleware reuses Forecasting's server-side `openEvaluationBudget` and Responses API provider, including the existing GPT-6 Luna setting, conservative token accounting, durable receipt, and lock. Model and transport configuration follow the shared provider. The independent Scenario framework, style, guardrails, prompt version, and output token limit live in `advisor-prompt.mjs`.
+
+Live use is opt-in through server-only `SCENARIO_SHARED_AI=1` and the approved existing `OPENAI_API_KEY` in the parent process. Use the `127.0.0.1` preview address. The middleware checks the loopback peer, exact origin and an HTTP-only same-site preview session. Requests must meet the typed schema and token budget. It allows a single concurrent dispatch, spaces new requests, and reuses matching responses for the current preview session. An ambiguous provider result retains its reservation and pauses further dispatch pending operator reconciliation. Use the existing Forecasting local ledger controls and retain its receipts. There is no separate Scenario key or monthly allowance.
+
+The local Forecasting evaluation ledger is distinct from the hosted Navigator and Forecasting monthly gate. Requests use the approved shared OpenAI credential and local receipt path. The local server does not check the hosted balance. Any later hosted integration must pass through the shared production gate and authenticated account contract.
+
+## Live evaluation
+
+The live runner `check-advisor-live.cjs` requires an explicit `SCENARIO_LIVE_EVAL=1` and is separate from the mocked regression suite. It can run one named case or the four-case suite against an operator-enabled preview. Raw responses, per-call latency and usage, and screenshots are in the local live evidence folder. The synthetic staffing case uses a different model and the supported `MIN` formula equivalent for overflow cost.
+
+- **Capital Planning, no additional context or alternative.** The response used the evaluated downside, the approximate 4% conditional zero crossing, and demand monitoring. It spent too much of the first paragraph restating deterministic findings.
+- **Capital Planning, liquidity context and alternative.** The response discussed the downside protection and favorable-case sacrifice, connected available liquidity context to the trade-off, and treated leasing as unverified. Its numerical comparison was longer than needed to support that judgment.
+- **Revised reference, alternative and no context.** The response distinguished reduced exposure from a better decision and avoided assuming a forecast or strategy. Monitoring was broad and could connect more directly to specific evidence and review timing.
+- **Synthetic staffing, scheduling and service context.** The response connected ticket volumes and service continuity to weekly scheduling and the unverified overtime agreement. It avoided capital-investment advice. The first response interpreted a missing sensitivity comparison as a negative dominance claim. The follow-up omitted that claim after the context stopped encoding that case, but still blended the mapped cost objective with the stated service goal in its opening sentence.
+
+Five settled requests used 2,513 input and 1,350 output tokens. The shared local meter estimated **$0.000991**, with no outstanding reservation. Provider latency was **3.2–7.6 seconds**. The tested narratives were within the requested length. Structural validation and the prompt check response form and guide grounding. Management still needs to review the narrative against Discover Insights, especially the distinction between a mapped objective and a stated strategy.

@@ -4,7 +4,7 @@ import IconAction from './IconAction.jsx';
 const views = [['Economic Model', 'model', 'configuration-content economic-model-content'],
   ['Scenario Results', 'results', 'what-if-content scenario-results-content sensitivity-content'],
   ['De-risking Analysis', 'decision', 'decision-input-content decision-results-content'],
-  ['Decision Advisor', 'advisor', 'discover-insights-content management-actions-content']];
+  ['Decision Advisor', 'advisor', 'discover-insights-content management-perspective-content']];
 
 export function WorkspaceViews({ visibility, onSelect, available, modelLocked }) {
   return <div className="view-switch workspace-views" role="group" aria-label="Workbook views">
