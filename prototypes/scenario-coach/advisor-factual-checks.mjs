@@ -4,6 +4,13 @@ export function advisorContradictions(facts, draft, businessContext = '') {
   const evidence = advisorEvidence(facts, '');
   const audited = checkEvidenceClaims(evidence, draft);
   const contradictions = [...audited.confirmed];
+  for (const { scenario } of facts.outcomes) {
+    if (!scenario || facts.decision.some(({ variable }) => variable.toLowerCase() === scenario.toLowerCase())) continue;
+    const name = scenario.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp('\\b(?:choos(?:e|ing)|select(?:ing)?|switch(?:ing)? to) (?:the )?' + name +
+      '(?: (?:case|scenario))? (?:as (?:the|an?) (?:controllable |management )?(?:decision|choice|alternative)|only if[^.!?]{0,180}\\b(?:available|feasible) (?:decision|choice|option))\\b', 'gi');
+    contradictions.push(...Array.from(draft.matchAll(pattern), ([quote]) => quote));
+  }
   if (facts.decision.some(({ variable, format }) => /warranty (?:term|length|duration)/i.test(variable) && !format) &&
     !/\b(?:days?|weeks?|months?|years?)\b/i.test(businessContext)) {
     const units = /\b(?:original|alternative|selected|tested|evaluated|current) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[- ](?:day|week|month|year) warranty\b/gi;

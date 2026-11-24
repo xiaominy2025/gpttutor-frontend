@@ -88,6 +88,12 @@ async function check() {
       let requests = 0;
       page.on('request', (request) => { if (request.url().endsWith('/api/scenario/management-perspective')) requests++; });
       await toolbar.getByRole('button', { name: 'Decision Advisor' }).click();
+      const discoverInsights = await page.locator('.advisor-question').allTextContents();
+      if (process.env.SCENARIO_CAPTURE_INSIGHTS === '1') {
+        await appendFile(resolve(output, 'discover-insights.jsonl'), JSON.stringify({ id, discoverInsights }) + '\n');
+        await page.close();
+        continue;
+      }
       const panel = page.locator('#management-perspective-content');
       if (context) await panel.getByRole('textbox', { name: 'Strategic objectives or business context (optional)' }).fill(context);
       await panel.getByRole('textbox', { name: 'Your Management Actions' })
