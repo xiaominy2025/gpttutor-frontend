@@ -7,15 +7,30 @@ import { scenarioColor } from './WhatIfWorkspace.jsx';
 const fraction = (value, low, high) => high === low ? .5 : (value - low) / (high - low);
 const pct = (ratio) => ratio * 100 + '%';
 
+function ChartHeading({ title, caption }) {
+  return <div className="sensitivity-heading"><h3>{title}</h3>
+    <p><span aria-hidden="true">·</span> {caption}</p>
+  </div>;
+}
+
 function Tornado({ curves, current, active, choose, format, exact, direction }) {
   const minimum = Math.min(current, ...curves.map(({ min }) => min));
   const maximum = Math.max(current, ...curves.map(({ max }) => max));
   const position = (value) => fraction(value, minimum, maximum);
+  const baselinePosition = position(current);
+  const endpointStyle = (value) => {
+    const endpoint = position(value);
+    if (Math.abs(endpoint - baselinePosition) > .15) return { '--endpoint': pct(endpoint) };
+    const beforeLine = baselinePosition > .5;
+    const edge = beforeLine ? Math.min(baselinePosition, endpoint) : Math.max(baselinePosition, endpoint);
+    return { '--endpoint': 'calc(' + pct(edge) + (beforeLine ? ' - 4px)' : ' + 4px)'),
+      '--endpoint-shift': beforeLine ? '-100%' : '0%',
+      '--endpoint-min': beforeLine ? '3rem' : '0px', '--endpoint-max': beforeLine ? '100%' : 'calc(100% - 3rem)' };
+  };
   const shade = (value) => performanceColor(value, current, direction, '#E9B5B5', '#9ACBBD', '#AAB8B7');
   return <div className="tornado" role="region" aria-label="Tornado chart" data-baseline={current}
-    style={{ '--baseline-x': position(current) }}>
-    <h3>Static sensitivity</h3>
-    <p className="note sensitivity-caption">Other variables held at confirmed baseline values.</p>
+    style={{ '--baseline-x': baselinePosition }}>
+    <ChartHeading title="Tornado Chart" caption="Other inputs at baseline values"/>
     <div className="tornado-rows">
       {curves.map(({ variable, min, max, spread }) => {
         const split = Math.min(max, Math.max(min, current));
@@ -29,8 +44,8 @@ function Tornado({ curves, current, active, choose, format, exact, direction }) 
                 <i key={a} style={{ background: shade((a + b) / 2), left: pct(position(a)), width: pct(position(b) - position(a)) }}/>)}
               {min === max && <i className="tornado-flat" style={{ left: pct(position(min)) }}/>}
             </span>
-            <span className="tornado-low" style={{ '--endpoint': pct(position(min)) }} title={exact(min)}>{format(min)}</span>
-            {min !== max && <span className="tornado-high" style={{ '--endpoint': pct(position(max)) }} title={exact(max)}>{format(max)}</span>}
+            <span className="tornado-low" style={endpointStyle(min)} title={exact(min)}>{format(min)}</span>
+            {min !== max && <span className="tornado-high" style={endpointStyle(max)} title={exact(max)}>{format(max)}</span>}
           </span>
         </button>;
       })}
@@ -38,6 +53,21 @@ function Tornado({ curves, current, active, choose, format, exact, direction }) 
     <p className="tornado-baseline" title={exact(current)} tabIndex={0}>Baseline {format(current)}
       <span className="analytical-tooltip" aria-hidden="true">{exact(current)}</span></p>
   </div>;
+}
+
+function placeTrialLabel(cx, cy, width, label, obstacles) {
+  const labelWidth = label.length * 7.6;
+  const preferredY = cy < 61 ? [cy + 24, cy - 12] : [cy - 12, cy + 24];
+  const preferredSide = cx < width * .63 ? [1, -1] : [-1, 1];
+  const candidates = preferredY.flatMap((y) => preferredSide.map((side) => {
+    const x = cx + side * 11;
+    const left = side === 1 ? x : x - labelWidth;
+    const right = left + labelWidth;
+    const conflicts = obstacles.filter((point) =>
+      point.x >= left - 3 && point.x <= right + 3 && point.y >= y - 14 && point.y <= y + 4).length;
+    return { x, y, side, cost: conflicts + Number(left < 2 || right > width - 2 || y < 25 || y > 150) * 100 };
+  }));
+  return candidates.reduce((best, candidate) => candidate.cost < best.cost ? candidate : best);
 }
 
 function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact, format, exact, zero, measureTitle, regions }) {
@@ -64,12 +94,15 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
   const yTicks = [...new Set([lower, upper, ...(!zero ? [lower + (upper - lower) / 2] : [])])];
   const crossings = zero ? zeroCrossings(points) : [];
   const cx = x(input), cy = y(current);
-  const labelRight = cx < width * .63;
-  const labelY = cy < 61 ? cy + 25 : cy - 15;
+  const label = inputFormat(input) + ', ' + format(current);
+  const labelPosition = placeTrialLabel(cx, cy, width, label, [
+    ...points.map((point) => ({ x: x(point.x), y: y(point.y) })),
+    ...crossings.map((value, i) => ({ x: x(value), y: y(0) + (i % 2 === 0 ? 12 : -12) })),
+  ]);
   return <div ref={container} className="sensitivity-detail" data-selected={variable.title} data-reference={referenceOutcome}>
-    <h3>Dynamic sensitivity · {variable.title}</h3>
-    <p className="note sensitivity-caption">Other variables held at current trial values.</p>
-    <svg viewBox={'0 0 ' + width + ' 175'} role="img" aria-label={'Sensitivity curve for ' + variable.title}
+    <ChartHeading title="Sensitivity Curve" caption="Other inputs at trial values"/>
+    <p className="sensitivity-variable">{variable.title}</p>
+    <svg viewBox={'0 0 ' + width + ' 170'} role="img" aria-label={'Sensitivity curve for ' + variable.title}
       data-plot-width={rightEdge - leftGutter}>
       <title>One-variable evaluations at current trial assumptions</title>
       <text x={leftGutter} y="15">{measureTitle}</text>
@@ -103,10 +136,10 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
       </g>)}
       <g className="sensitivity-trial" tabIndex="0" aria-label={'Current trial · ' + inputExact(input) + ' · ' + exact(current)}>
         <title>Current trial · {inputExact(input)} · {exact(current)}</title>
-        <line x1={cx} y1={cy} x2={cx + (labelRight ? 8 : -8)} y2={labelY - 4}/>
+        <line x1={cx} y1={cy} x2={labelPosition.x - labelPosition.side * 3} y2={labelPosition.y - 4}/>
         <circle className="sensitivity-current" cx={cx} cy={cy} r="5" data-value={current}/>
-        <text x={cx + (labelRight ? 11 : -11)} y={labelY} textAnchor={labelRight ? 'start' : 'end'}>
-          {inputFormat(input)}, {format(current)}
+        <text x={labelPosition.x} y={labelPosition.y} textAnchor={labelPosition.side === 1 ? 'start' : 'end'}>
+          {label}
         </text>
       </g>
     </svg>

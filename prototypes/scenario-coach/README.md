@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.44
+# Scenario Analysis Coach V0.45
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -57,6 +57,8 @@ Set `SCENARIO_WHAT_IF_FIXTURE` to a desktop Excel reference JSON to validate the
 Set `SCENARIO_SENSITIVITY_FIXTURE` to independently recalculated Excel samples for `check-compatible.cjs`. Each workbook's case array specifies the swept `variable` index, the other current `inputs` in configured order, the sampled `x`, and the primary outcome `y`.
 
 Dynamic curve colors mark reliably ordered worst-to-reference and reference-to-best scenario input intervals. A plateau can stay green through the best scenario's input. Inconsistent or ambiguous ordering uses the neutral curve. Set `SCENARIO_CORRECTED_FIXTURE` to a JSON object with the revised scenario's Excel result under `original` and `second` to verify live correction against Excel during the mapped browser check.
+
+Run `node check-layout.cjs before` against the V0.44 preview and `node check-layout.cjs after` against V0.45, using the same `SCENARIO_EXPORT_TEST_DIR` and workbook paths. The checks compare sensitivity geometry and analytical values at matched desktop settings and capture narrower desktop and mobile layouts.
 
 Desktop Excel independently rebuilt 20 cases per reference model, including edited price and overhead, multiple decision values, endpoints and preference reversals. The generalized evaluator matched all 1,800 formula cells, including the D35–C35 dependency in both models. The two model exports and two complete exports opened and recalculated in desktop Excel with the expected formulas, values and worksheet counts.
 
