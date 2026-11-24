@@ -275,14 +275,14 @@ async function check() {
       await perspective.getByRole('status').filter({ hasText: /Generating AI advice/ }).waitFor();
       assert.ok(await generate.isDisabled());
       await perspective.getByText(/Browser test fixture/).waitFor();
-      await generate.click();
-      assert.equal(requests, 1);
+      await Promise.all([page.waitForResponse((response) => response.url().endsWith('/api/scenario/management-perspective')), generate.click()]);
+      assert.equal(requests, 2);
       await businessContext.fill('Protect near-term liquidity.');
       await perspective.getByText(/reflects earlier inputs/).waitFor();
-      assert.equal(requests, 1);
+      assert.equal(requests, 2);
       await generate.click();
       await perspective.getByRole('alert').waitFor();
-      assert.equal(requests, 2);
+      assert.equal(requests, 3);
       assert.ok(await discover.isVisible());
       await panel('Discover Insights').click();
       assert.equal(await advisorControl.getAttribute('aria-pressed'), 'false');

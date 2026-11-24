@@ -119,7 +119,6 @@ async function check() {
       if (!result.cached) await appendFile(resolve(output, 'live-advisor.jsonl'), JSON.stringify({ id, ...evidence, ...result }) + '\n');
       await panel.locator('.perspective-narrative').waitFor();
       await panel.screenshot({ path: resolve(output, id + '-management-perspective.png') });
-      await panel.getByRole('button', { name: 'Generate AI Advice' }).click();
       assert.equal(requests, 1);
       await page.screenshot({ path: resolve(output, id + '-live-advisor.png'), fullPage: true });
       console.log(id, result.usage, { cached: Boolean(result.cached) });

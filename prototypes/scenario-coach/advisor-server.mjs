@@ -95,7 +95,6 @@ export function advisorLocalPlugin({
     model: 'gpt-6-luna', outputLimit, reasoning: 'none', serviceTier: 'default', store: false,
   };
   const session = randomBytes(32).toString('hex');
-  const cache = new Map();
   let inFlight = false;
   let lastDispatch = 0;
   return {
@@ -142,8 +141,6 @@ export function advisorLocalPlugin({
         }
         const configurationFingerprint = createHash('sha256')
           .update(JSON.stringify([config, messages[0], ...(twoStep ? [editorPrompts[editor]] : [])])).digest('hex');
-        const key = createHash('sha256').update('scenario-guard-v0693' + configurationFingerprint + JSON.stringify(messages)).digest('hex');
-        if (cache.has(key)) return send(200, { ...cache.get(key), cached: true });
         if (inFlight || Date.now() - lastDispatch < 1500) return send(429, { error: 'Wait for the current request to finish, then retry.' });
         inFlight = true;
         lastDispatch = Date.now();
@@ -176,8 +173,6 @@ export function advisorLocalPlugin({
             milliseconds: Math.round(performance.now() - start), inputTokens: after.inputTokens - before.inputTokens,
             outputTokens: after.outputTokens - before.outputTokens, microUSD: after.spentMicros - before.spentMicros,
           } };
-          if (cache.size >= 16) cache.delete(cache.keys().next().value);
-          cache.set(key, result);
           return send(200, result);
         } catch (error) {
           const message = String(error.message ?? '');

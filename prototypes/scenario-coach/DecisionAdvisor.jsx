@@ -23,7 +23,6 @@ export function ManagementPerspective({ facts, managementActions, onManagementAc
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
-  const cache = useRef(new Map());
   const body = facts ? JSON.stringify({ facts, businessContext: businessContext.trim() }) : '';
   const outdated = result && result.key !== body;
 
@@ -31,10 +30,6 @@ export function ManagementPerspective({ facts, managementActions, onManagementAc
     event.preventDefault();
     if (!body || inFlight.current) return;
     setError('');
-    if (cache.current.has(body)) {
-      setResult(cache.current.get(body));
-      return;
-    }
     inFlight.current = true;
     setPending(true);
     try {
@@ -46,10 +41,7 @@ export function ManagementPerspective({ facts, managementActions, onManagementAc
         setError(data?.error || 'AI is unavailable in this preview. You can retry or continue with Discover Insights.');
         return;
       }
-      const answer = { key: body, narrative: data.narrative.trim() };
-      if (cache.current.size >= 12) cache.current.delete(cache.current.keys().next().value);
-      cache.current.set(body, answer);
-      setResult(answer);
+      setResult({ key: body, narrative: data.narrative.trim() });
     } catch {
       setError('AI did not respond. Check the local connection and retry.');
     } finally {

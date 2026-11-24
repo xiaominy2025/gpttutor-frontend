@@ -75,7 +75,7 @@ test('unknown objective direction stays neutral and context stays isolated from 
   assert.equal(validNarrative('Illustrative sentence. '.repeat(80)), true);
 });
 
-test('local advisor enforces local session and origin before dispatch and caches a settled request', async () => {
+test('local advisor enforces local session and origin before dispatch and dispatches a fresh request for unchanged inputs', async () => {
   const model = analysis();
   const { facts } = buildInsights(model, staticSensitivity(model), {}, () => undefined);
   let calls = 0, middleware;
@@ -110,6 +110,7 @@ test('local advisor enforces local session and origin before dispatch and caches
   const response = await invoke({ headers });
   assert.equal(response.status, 200);
   assert.equal(response.body.usage.inputTokens, 20);
-  assert.equal((await invoke({ headers })).body.cached, true);
-  assert.equal(calls, 1);
+  await new Promise((resolve) => setTimeout(resolve, 1510));
+  assert.equal((await invoke({ headers })).status, 200);
+  assert.equal(calls, 2);
 });

@@ -37,7 +37,7 @@ test('structured reasoning rejects fabricated references and a direct contradict
   }
 });
 
-test('local two-step flow retries malformed considerations once and caches only the final advice', async () => {
+test('local two-step flow retries malformed considerations once and returns only the final advice', async () => {
   let handler;
   const calls = [];
   const plugin = advisorLocalPlugin({ variant: 'two-step', enabled: true, credential: () => 'mock',
@@ -74,6 +74,6 @@ test('local two-step flow retries malformed considerations once and caches only 
   assert.equal(response.body.architecture, 'two requests');
   assert.equal(response.body.considerations, undefined);
   assert.deepEqual(calls[2].considerations, draft);
-  assert.equal((await invoke(route, 'POST', headers)).body.cached, true);
+  assert.equal((await invoke(route, 'POST', headers)).status, 429);
   assert.equal(calls.length, 3);
 });
