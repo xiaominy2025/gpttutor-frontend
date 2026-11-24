@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import IconAction from './IconAction.jsx';
+import MappingPreview from './MappingPreview.jsx';
 import { inRectangle, useGridDrag } from './grid-selection.js';
 import { addressOf, keyOf } from './mapped-analysis.js';
 import { formatExcelValue } from './excel-display.js';
@@ -100,16 +101,8 @@ export default function Configuration({ project, resolve, inspect, editing, corr
   const mapOutput = (i) => changeMeasure(i, (item, value) => ({ ...item, cells: [value] }));
 
   const canRetain = focus.length === 1 && focus[0].scenario && review.includes(focus[0].id) && Number.isFinite(resolve(focus[0].ref));
-  const previewTable = (caption, rows) => rows.length > 0 && <div className="table-wrap"><table>
-    <caption>{caption}</caption><thead><tr><th>Accept</th><th>Mapping</th><th>Suggested cell</th><th>Resolved value</th></tr></thead>
-    <tbody>{rows.map(({ id, role, ref, explicit, context, previous }) => <tr key={id}>
-      <td><input type="checkbox" aria-label={'Accept ' + role.toLowerCase() + ' ' + ref.cell + (context ? ' for ' + context : '')}
-        checked={preview.accepted.includes(id)} onChange={() => toggleSuggestion(id)}/></td>
-      <td>{context || explicit.cell}</td><td>{previous && <small>From {previous.cell}</small>}{ref.cell}</td>
-      <td>{formatExcelValue(resolve(ref), inspect(ref)?.format)}</td>
-    </tr>)}</tbody>
-  </table></div>;
-  return <section ref={section} className="configuration-panel" data-dragging={Boolean(drag.extension)} data-extending={focus.length > 1} {...drag.handlers}>
+  return <section ref={section} className="configuration-panel" data-workspace-panel="configuration"
+    data-dragging={Boolean(drag.extension)} data-extending={focus.length > 1} {...drag.handlers}>
     <div className="configuration-header"><h2>Analysis configuration</h2>
       <p className={error ? 'configuration-error' : 'note'} role={error ? 'alert' : 'status'}>{error || (editing ?
         focus.length === 1 ? 'Select ' + (focus[0].type === 'label' ? 'an Excel text cell.' : 'a numeric Excel cell.') :
@@ -118,26 +111,14 @@ export default function Configuration({ project, resolve, inspect, editing, corr
       <IconAction icon="reset" label="Undo mapping change" disabled={!editing || !canUndo} onClick={undo}/>
       <IconAction icon="pencil" label="Edit Mappings" aria-pressed={editing} disabled={correcting} onClick={toggle}/>
     </div>
-    {editing && (focus[0]?.heading || (focus.length === 1 && focus[0].ref && !focus[0].required) || preview) ? <div className="configuration-instructions">
-      {!preview && focus[0]?.heading && <button onClick={() => choose(focus[0].heading)}>Map scenario name</button>}{' '}
-      {!preview && focus.length === 1 && focus[0].ref && !focus[0].required && <button onClick={clear}>Clear mapping</button>}{' '}
-      {!preview && canRetain && <button onClick={retainAssumption}>Keep current assumption</button>}
-      {preview && <div className="mapping-preview" role="dialog" aria-labelledby="mapping-preview-title">
-        <strong id="mapping-preview-title">{preview.stage === 'explicit' ? 'Review batch assignments' : 'Suggested related mappings'}</strong>
-        {preview.stage === 'explicit' ? <div className="table-wrap"><table><thead><tr>
-          <th>Configuration target</th><th>Selected Excel cell</th><th>Resolved value</th></tr></thead><tbody>
-          {preview.assignments.map(({ target, ref }) => <tr key={target.id}>
-            <td>{target.context || target.title}</td><td>{ref.cell}</td><td>{formatExcelValue(resolve(ref), inspect(ref)?.format)}</td></tr>)}
-        </tbody></table></div> : <>
-          {previewTable('Related cell mappings', preview.variableSuggestions)}
-          {previewTable('Related scenario mappings', preview.scenarios.suggestions)}
-        </>}
-        <div className="mapping-slot">
-          <IconAction icon="check" label={preview.stage === 'explicit' ? 'Apply batch' : 'Accept selected suggestions'} onClick={applyPreview}/>
-          <IconAction icon="close" label={preview.stage === 'explicit' ? 'Cancel batch' : 'Decline all suggestions'} onClick={cancelPreview}/>
-        </div>
+    {editing && !preview && (focus[0]?.heading || (focus.length === 1 && focus[0].ref && !focus[0].required)) &&
+      <div className="configuration-instructions">
+        {focus[0]?.heading && <button onClick={() => choose(focus[0].heading)}>Map scenario name</button>}
+        {focus.length === 1 && focus[0].ref && !focus[0].required && <button onClick={clear}>Clear mapping</button>}
+        {canRetain && <button onClick={retainAssumption}>Keep current assumption</button>}
       </div>}
-    </div> : null}
+    {editing && preview && <MappingPreview preview={preview} panel={section} apply={applyPreview} cancel={cancelPreview}
+      toggle={toggleSuggestion} resolve={resolve} inspect={inspect}/>}
     <details open><summary>Uncertain Variables &amp; Scenarios</summary>
       <div className="scenario-table-actions">
         {icon('plus', 'Add scenario', () => append('scenarios', { name: null, sources: {} },

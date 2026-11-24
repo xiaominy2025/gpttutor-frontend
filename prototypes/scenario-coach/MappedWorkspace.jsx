@@ -44,6 +44,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const correcting = mode === 'correction';
   const [targets, setTargets] = useState([]);
   const [preview, setPreview] = useState(null);
+  const [activePanel, setActivePanel] = useState(null);
   const [history, setHistory] = useState([]);
   const review = project.review ?? [];
   const [corrections, setCorrections] = useState([]);
@@ -164,7 +165,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     const explicit = new Set(plan.assignments.map(({ target }) => target.id));
     const headers = plan.assignments.filter(({ target, ref }) => target.scenarioHeader !== undefined && ref &&
       keyOf(target.ref) !== keyOf(ref)).map(({ target }) => target.scenarioHeader);
-    const related = { stage: 'suggestions', before: project.mapping, mapping: plan.mapping, explicit, headers, variableSuggestions: plan.suggestions };
+    const related = { stage: 'suggestions', batch: plan.batch, anchorIds: plan.anchorIds, before: project.mapping,
+      mapping: plan.mapping, explicit, headers, variableSuggestions: plan.suggestions };
     const scenarioPlan = relatedScenarios(related, []);
     const cleared = new Set([...plan.cleared, ...scenarioPlan.cleared]);
     changeMapping(plan.mapping, [...new Set([...review, ...plan.review, ...scenarioPlan.review])].filter((id) => !cleared.has(id)), true);
@@ -200,21 +202,25 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       setError('');
     } catch (failure) { setError(failure.message); }
   }
-  function applyPreview() {
+  function applyPreview(singleId) {
     if (preview.stage === 'explicit') { applyExplicit(preview); return; }
     try {
-      if (!preview.accepted.length) { clearSelection(); return; }
-      const approvedScenarios = preview.scenarios.suggestions.filter(({ id }) => preview.accepted.includes(id));
-      const mapping = applyScenarioMappings(applyRelatedVariables(preview, preview.accepted), approvedScenarios);
+      const accepted = singleId ? [singleId] : preview.accepted;
+      if (!accepted.length) { clearSelection(); return; }
+      const scenarios = relatedScenarios(preview, accepted);
+      const approvedScenarios = scenarios.suggestions.filter(({ id, ref }) => accepted.includes(id) &&
+        preview.scenarios.suggestions.some((item) => item.id === id && keyOf(item.ref) === keyOf(ref)));
+      const mapping = applyScenarioMappings(applyRelatedVariables(preview, accepted), approvedScenarios);
       validateUniqueInputs(mapping);
-      const resolved = new Set([...preview.accepted, ...preview.scenarios.cleared]);
-      changeMapping(mapping, [...new Set([...review, ...preview.scenarios.review])].filter((id) => !resolved.has(id)), true);
+      const resolved = new Set([...preview.variableSuggestions.filter(({ id }) => accepted.includes(id)).map(({ id }) => id),
+        ...approvedScenarios.map(({ id }) => id), ...scenarios.cleared]);
+      changeMapping(mapping, [...new Set([...review, ...scenarios.review])].filter((id) => !resolved.has(id)), true);
     } catch (failure) { setError(failure.message); }
   }
   function propose(assignments, batch = false) {
     const mapping = patchAssignments(assignments);
     const related = planRelatedMappings(assignments, mapping, validation.sheets, resolve);
-    const plan = { ...related, assignments, mapping, stage: 'explicit' };
+    const plan = { ...related, assignments, mapping, stage: 'explicit', batch, anchorIds: assignments.map(({ target }) => target.id) };
     if (batch) setPreview(plan);
     else applyExplicit(plan);
   }
@@ -375,7 +381,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     const updateSplit = correcting ? setCorrectionSplit : setSplit;
     updateSplit(Math.min(70, Math.max(20, value)));
   }
-  return <div className="workbench mapped-workspace" data-correcting={correcting}
+  const activatePanel = (event) => setActivePanel(event.target.closest('[data-workspace-panel]')?.dataset.workspacePanel ?? null);
+  return <div className="workbench mapped-workspace" data-correcting={correcting} data-active-panel={activePanel}
+    onPointerDownCapture={activatePanel} onFocusCapture={activatePanel}
     style={{ '--config-share': proportion + 'fr', '--model-share': (100 - proportion) + 'fr' }}>
     {exportToolbar && createPortal(<ExportActions onModel={!correcting && (current || !project.edits.length) ? () => exportModel(false) : undefined}
       onAnalysis={analysis ? () => exportModel(true) : undefined}/>, exportToolbar)}
@@ -427,7 +435,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       }}/>
     <WorkspaceViews active={tab} analysis={analysis} onSelect={(view) => { setTab(view); setCurveKey(''); }}/>
     <div className="output-panel">
-      <section>
+      <section data-workspace-panel={tab === 'Economic Model' ? 'model' : undefined}>
         {tab === 'Economic Model' && <>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
           <h2>Data &amp; Model</h2>

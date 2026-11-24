@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.34
+# Scenario Analysis Coach V0.4
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -7,7 +7,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Upload either verified reference workbook, or inspect another bounded XLSX model. The Coach parses the workbook in the browser. Discovery suggests worksheet-qualified references for variables, scenario names and values, decision inputs and outputs. Review the three mapping tables before choosing **Use Suggested Setup**. Select individual cells, use Shift+Click to select a rectangle, or Ctrl+Click to pick individual cells. Apply the selected mapping, review the resolved values, then confirm the setup.
+Upload either verified reference workbook or inspect another bounded XLSX model. The Coach parses the workbook in the browser and suggests worksheet-qualified references for variables, scenarios, decision inputs, and outputs. In **Edit Mappings**, select individual cells or use Shift-click or drag for a rectangle. Review the resolved mappings, explicitly choose a primary objective, and confirm the setup.
 
 The model panel edits workbook source data independently from trial scenarios. Select a cell for its value or formula. Numeric, text, blank and supported formula edits recalculate before being applied. In configuration, displayed values and labels resolve from workbook references. A formula-derived variable is shown as a calculated indicator and has no override slider. A numerical decision can use one shared output or a separate output slot for each workbook comparison column. Trial values are temporary and do not modify the workbook. The working V0.2 is preserved on `codex/scenario-v02-checkpoint`, commit `6db9e05`. Existing version 1 projects reopen in their original workspace.
 
@@ -19,7 +19,7 @@ The Economic Model opens in **Read / Select**. Enable **Correct Model** to make 
 
 ## Calculation compatibility
 
-Paired-mapping suggestions use nearby workbook cells, their types, and formula references for variable, decision, and output mappings. Accept applies the suggested counterpart with the explicit selection. Decline keeps the explicit selection and leaves only the unresolved counterpart highlighted. Batches present one preview, and Undo restores the complete mapping operation. If the workbook supports multiple plausible matches, map the counterpart manually.
+Paired-mapping suggestions use nearby workbook cells, their types, and formula references for variable, decision, and output mappings. The explicit mapping applies first. Accepted suggestions apply in a separate operation that can be undone independently. Declined or ambiguous relationships remain highlighted for manual review.
 
 The desktop divider can be dragged or moved with the arrow keys. Correct Model opens with approximately 75% of the workspace and restores the earlier split when it closes. Cell edits are staged until **Confirm Model Corrections**. Clicking the active pencil with pending corrections offers confirmation, discard, and continuation. An invalid formula leaves the draft in place. Confirmed edits that invalidate a mapping require configuration review before analysis can run again.
 
@@ -31,7 +31,7 @@ Comparisons and sweeps run only on confirmed mappings. Sweeps hold other inputs 
 
 New/Open/Save follows the local file toolbar convention. Version 3 projects embed the original workbook, source edits, worksheet-qualified mappings, and reference scenario. Multi-alternative version 2 projects require a proposed-decision choice on open. A single alternative whose value sources already point to its model inputs can migrate automatically to review. Migrated copies retain the original mappings and use current workbook values for proposed inputs. Version 1 projects retain their legacy workspace. Opening reruns the calculation from restored inputs.
 
-**Export Excel Model** downloads the edited workbook with original worksheets and formulas. **Export Complete Analysis** adds Scenario Results and Sensitivity Analysis for a proposed decision. Excel chart objects are outside the current export subset. The original input file is never overwritten. Virtual results views and project saves do not add worksheets to the source model.
+**Export Economic Model** downloads the edited workbook with original worksheets and formulas. **Export Complete Analysis** adds Scenario Results and Sensitivity Analysis for a proposed decision. Excel chart objects are outside the current export subset. The original input file is never overwritten. Virtual results views and project saves do not add worksheets to the source model.
 
 ## Validation
 
@@ -52,4 +52,4 @@ Desktop Excel independently rebuilt 20 cases per reference model, including edit
 
 Management Actions uses a deterministic mock. [AI evaluation cases](AI-EVALUATION.md) remain local. An explicitly authorized localhost binding to the existing shared Navigator–Forecasting credential, gate and budget is still required before real-AI evaluation. The workspace shows Session unavailable until an authoritative platform adapter is supplied.
 
-For V0.4, validate another real workbook with cross-sheet formulas and more than two meaningful decision alternatives against desktop Excel. Expand formula support only where independent parity supports it. Evaluate interval-aware thresholds and native Excel charts as separate additions.
+Mapping previews appear alongside the affected table on wider screens. On narrow screens they fit above or below the affected rows when space permits and scroll internally for longer batches. Scenario suggestions rely on recognizable workbook patterns. Ambiguous relationships remain available for manual confirmation.

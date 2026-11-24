@@ -13,6 +13,18 @@ async function drag(page, first, last) {
   await page.mouse.up();
 }
 
+async function checkPopupBounds(popup, row) {
+  const box = await popup.boundingBox();
+  const { width, height } = await popup.evaluate(() => ({
+    width: document.documentElement.clientWidth, height: document.documentElement.clientHeight,
+  }));
+  assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1);
+  if (!row) return;
+  const target = await row.boundingBox();
+  assert.ok(box.x >= target.x + target.width || box.x + box.width <= target.x ||
+    box.y >= target.y + target.height || box.y + box.height <= target.y, 'Popup should keep the affected row visible');
+}
+
 async function check() {
   const browser = await chromium.launch({ channel: 'chrome' });
   const output = process.env.SCENARIO_EXPORT_TEST_DIR;
@@ -26,6 +38,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
+      assert.match(await page.title(), /V0\.4/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -86,6 +99,11 @@ async function check() {
         .screenshot({ path: resolve(output, label + '-objectives.png') });
       assert.ok(await page.getByRole('button', { name: 'Scenario Results', exact: true }).isDisabled());
       await page.getByRole('button', { name: 'Edit Mappings' }).click();
+      assert.equal(await page.locator('.mapped-workspace[data-active-panel="configuration"]').count(), 1);
+      if (output && width === 1440) {
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: resolve(output, 'active-configuration.png'), fullPage: true });
+      }
       const undoMapping = button('Undo mapping change');
       const configurationPanel = page.locator('.configuration-panel');
       const selectedTarget = configurationPanel.locator('[aria-selected="true"]');
@@ -108,9 +126,9 @@ async function check() {
       await button('Add output').click();
       if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Capital planning economic model');
       await page.locator('.sheet-grid [data-cell="C46"]').click();
-      const related = page.getByRole('dialog', { name: 'Suggested related mappings' });
-      await related.getByRole('checkbox', { name: /^Accept label/ }).waitFor();
-      await button('Decline all suggestions').click();
+      const related = page.getByRole('dialog', { name: /^Suggested mapping/ });
+      await related.getByRole('button', { name: 'Accept suggestion', exact: true }).waitFor();
+      await button('Decline suggestion').click();
       assert.match(await configurationPanel.locator('[data-mapping-id="outputs:3:1"]').innerText(), /C46/);
       assert.equal(await page.getByRole('radio', { checked: true }).count(), 0);
       await undoMapping.click();
@@ -120,8 +138,8 @@ async function check() {
           ['Add decision variable', 'B18', 'decisions:1:1']]) {
           await button(action).click();
           await page.locator('.sheet-grid [data-cell="' + source + '"]').click();
-          await related.getByRole('checkbox', { name: /^Accept label/ }).waitFor();
-          await button('Accept selected suggestions').click();
+          await related.getByRole('button', { name: 'Accept suggestion', exact: true }).waitFor();
+          await button('Accept suggestion').click();
           assert.match(await configurationPanel.locator('[data-mapping-id="' + id + '"]').innerText(), new RegExp(source));
           for (let i = 0; i < 3; i++) await undoMapping.click();
         }
@@ -312,9 +330,14 @@ async function check() {
       if (output) await configuration.screenshot({ path: resolve(output, label + '-single-selection.png') });
       if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Capital planning economic model');
       await page.getByRole('cell', { name: /^C38 / }).click();
-      await page.getByText('Suggested related mappings', { exact: true }).waitFor();
-      if (output) await configuration.screenshot({ path: resolve(output, label + '-related-confirmation.png') });
-      await page.getByRole('button', { name: 'Decline all suggestions' }).click();
+      await related.getByText('Suggested mapping', { exact: true }).waitFor();
+      assert.equal(await related.locator('table, input[type="checkbox"]').count(), 0);
+      assert.ok(await related.locator('.mapping-preview-body').evaluate((node) => node.scrollHeight <= node.clientHeight + 1));
+      assert.equal(await related.getAttribute('data-suggestions'), 'true');
+      assert.equal(await page.locator('.mapped-workspace[data-active-panel="model"]').count(), 1);
+      await checkPopupBounds(related, objective);
+      if (output) await page.screenshot({ path: resolve(output, label + '-related-confirmation.png') });
+      await page.getByRole('button', { name: 'Decline suggestion' }).click();
       await objective.getByRole('cell', { name: /^Map output cell: C38/ }).waitFor();
       await objective.locator('th[data-review]').waitFor();
       if (output) await configuration.screenshot({ path: resolve(output, label + '-related-review.png') });
@@ -328,7 +351,10 @@ async function check() {
         await page.getByRole('cell', { name: /^C38 / }).click();
         await page.getByRole('cell', { name: /^C39 / }).click({ modifiers: ['Shift'] });
         await page.getByText('Review batch assignments').waitFor();
-        if (output) await configuration.screenshot({ path: resolve(output, label + '-batch-related-confirmation.png') });
+        const batch = page.getByRole('dialog', { name: 'Review batch assignments' });
+        assert.equal(await batch.getAttribute('data-suggestions'), 'false');
+        await checkPopupBounds(batch);
+        if (output) await page.screenshot({ path: resolve(output, label + '-batch-related-confirmation.png') });
         await page.getByRole('button', { name: 'Apply batch', exact: true }).click();
         await page.getByRole('button', { name: 'Decline all suggestions' }).click();
         assert.equal(await outputCells.locator('th[data-review]').count(), 2);
@@ -358,7 +384,7 @@ async function check() {
       const slot = (address) => scenarios.getByRole('cell', { name: new RegExp('^Variable input for .*: ' + address + ' ·') });
       const sourceCell = (address) => page.locator('.sheet-grid').getByRole('cell', { name: new RegExp('^' + address + ' ') });
       const declineSuggestions = async () => {
-        const decline = page.getByRole('button', { name: 'Decline all suggestions' });
+        const decline = page.getByRole('button', { name: /^Decline (all suggestions|suggestion)$/ });
         if (await decline.count()) await decline.click();
       };
       await slot(thirdInput).click();
@@ -378,7 +404,7 @@ async function check() {
       await sourceCell(thirdInput).click({ modifiers: ['Shift'] });
       await page.getByRole('button', { name: 'Apply batch', exact: true }).click();
       if (label === 'second' && firstInput === 'B9') {
-        const dialog = page.getByRole('dialog', { name: 'Suggested related mappings' });
+        const dialog = page.getByRole('dialog', { name: 'Suggested mappings' });
         const variableSuggestions = dialog.getByRole('checkbox', { name: /^Accept label/ });
         const scenarioSuggestions = dialog.getByRole('checkbox', { name: /^Accept scenario assumption/ });
         assert.equal(await variableSuggestions.count(), 2);
@@ -425,7 +451,7 @@ async function check() {
 
       await scenarios.getByRole('cell', { name: new RegExp('^Variable input for ' + inputAddress + ':') }).click();
       await page.locator('.sheet-grid').getByRole('cell', { name: new RegExp('^' + inputAddress + ' ') }).click();
-      await page.getByRole('button', { name: 'Accept selected suggestions' }).click();
+      await page.getByRole('button', { name: 'Accept suggestion', exact: true }).click();
       await scenarios.getByRole('rowheader', { name: /^Label for Sales demand growth:/ }).waitFor();
       if (width === 1440) {
         await drag(page, scenarios.getByRole('cell', { name: /^Sales demand growth for Likely case:/ }),
