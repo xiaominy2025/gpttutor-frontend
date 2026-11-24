@@ -36,7 +36,7 @@ function discoveryFixture() {
 async function check() {
   const workbook = process.env.SCENARIO_REFERENCE_WORKBOOK;
   assert.ok(workbook, 'Set SCENARIO_REFERENCE_WORKBOOK to the original workbook path.');
-  const browser = await chromium.launch({ channel: 'chrome' });
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--no-proxy-server'] });
   const errors = [];
   try {
     for (const width of [1440, 390]) {
@@ -44,7 +44,7 @@ async function check() {
       page.on('pageerror', (error) => errors.push(error.message));
       const url = new URL(process.env.SCENARIO_URL || 'http://127.0.0.1:4173/');
       url.searchParams.set('legacy', '1');
-      await page.goto(url.href);
+      await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 45000 });
       const menu = page.getByLabel('Account: Session unavailable');
       await menu.focus();
       await page.keyboard.press('Enter');

@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.691
+# Scenario Analysis Coach V0.692
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -68,6 +68,6 @@ Desktop Excel independently rebuilt 20 cases per reference model, including edit
 
 ## AI readiness and V0.4
 
-[V0.691 two-step and workspace review](eval/V0691.md) records the independent experiments, local previews and browser captures. [V0.69 reasoning and editorial evaluation](eval/V069.md) records the experimental Advisor and project notes verification. [V0.68 Executive reliability evaluation](eval/V068.md) records the controlled trials and promotion decision. [V0.67 two-stage evaluation](eval/V067.md) documents the simulated references, paired live comparison and independent validation. The legacy workbook interface retains its deterministic mock. The mapped workspace uses the shared live integration when enabled on localhost. [Decision Advisor V0.67](DECISION-ADVISOR.md) documents that binding and its evaluation. The shared Engent Labs header shows Session unavailable until an authoritative platform adapter is supplied.
+[V0.692 single-request reliability review](eval/V0692.md) records the comparison and live previews. [V0.691 two-step and workspace review](eval/V0691.md) records the independent experiments, local previews and browser captures. [V0.69 reasoning and editorial evaluation](eval/V069.md) records the experimental Advisor and project notes verification. [V0.68 Executive reliability evaluation](eval/V068.md) records the controlled trials and promotion decision. [V0.67 two-stage evaluation](eval/V067.md) documents the simulated references, paired live comparison and independent validation. The legacy workbook interface retains its deterministic mock. The mapped workspace uses the shared live integration when enabled on localhost. [Decision Advisor V0.67](DECISION-ADVISOR.md) documents that binding and its evaluation. The shared Engent Labs header shows Session unavailable until an authoritative platform adapter is supplied.
 
 Mapping previews appear alongside the affected table on wider screens. On narrow screens they fit above or below the affected rows when space permits and scroll internally for longer batches. Scenario suggestions rely on recognizable workbook patterns. Ambiguous relationships remain available for manual confirmation.

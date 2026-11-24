@@ -3,10 +3,10 @@ const { readFile } = require('node:fs/promises');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 async function check() {
-  const browser = await chromium.launch({ channel: 'chrome' });
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--no-proxy-server'] });
   try {
     const page = await browser.newPage();
-    await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
+    await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/', { waitUntil: 'domcontentloaded', timeout: 45000 });
     const sensitivity = process.env.SCENARIO_SENSITIVITY_FIXTURE
       ? JSON.parse((await readFile(process.env.SCENARIO_SENSITIVITY_FIXTURE, 'utf8')).replace(/^\uFEFF/, '')) : {};
     for (const [path, fixture, cells] of [

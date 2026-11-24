@@ -7,6 +7,7 @@ import { advisorEvidence, evidenceVersion } from './advisor-evidence.mjs';
 import { directionEvidence, directionEvidenceVersion } from './advisor-direction-evidence.mjs';
 import { editorialSystem } from './advisor-v069.mjs';
 import { advisorContradictions } from './advisor-factual-checks.mjs';
+import { evidence692, evidenceVersion692, prompts692 } from './advisor-v0692.mjs';
 import { reasoningVersion, editorVersion, reasoningEvidenceVersion, reasoningPrompts, editorPrompts,
   reasoningEvidence, readConsiderations, editingInput } from './advisor-v0691.mjs';
 
@@ -77,16 +78,17 @@ export function advisorLocalPlugin({
     },
   }),
 } = {}) {
-  if (!['baseline', 'editorial', 'two-step'].includes(variant)) throw Error('Unknown local Advisor review configuration.');
+  const refined = Object.hasOwn(prompts692, variant);
+  if (!refined && !['baseline', 'editorial', 'two-step'].includes(variant)) throw Error('Unknown local Advisor review configuration.');
   const experimental = variant !== 'baseline';
   const twoStep = variant === 'two-step';
   const reason = Number(process.env.SCENARIO_REVIEW_REASON ?? '1');
   const editor = Number(process.env.SCENARIO_REVIEW_EDITOR ?? '1');
   if (twoStep && (!reasoningPrompts[reason] || !editorPrompts[editor])) throw Error('Unknown two-step prompt selection.');
   const config = {
-    promptVersion: twoStep ? reasoningVersion + '-' + reason + '+' + editorVersion + '-' + editor
+    promptVersion: refined ? 'scenario-management-v0692-' + variant : twoStep ? reasoningVersion + '-' + reason + '+' + editorVersion + '-' + editor
       : experimental ? 'scenario-management-v069-' + variant : promptVersion,
-    evidenceVersion: twoStep ? reasoningEvidenceVersion : experimental ? directionEvidenceVersion : evidenceVersion,
+    evidenceVersion: refined ? evidenceVersion692 : twoStep ? reasoningEvidenceVersion : experimental ? directionEvidenceVersion : evidenceVersion,
     architecture: twoStep ? 'two requests' : 'single request',
     model: 'gpt-6-luna', outputLimit, reasoning: 'none', serviceTier: 'default', store: false,
   };
@@ -127,16 +129,16 @@ export function advisorLocalPlugin({
         let value;
         try { value = await readBody(request); } catch { return send(400, { error: 'The request could not be read. Shorten the business context and retry.' }); }
         if (!validAdvisorRequest(value)) return send(400, { error: 'The analytical context is incomplete or too large. Review the configuration and retry.' });
-        const evidence = (twoStep ? reasoningEvidence : experimental ? directionEvidence : advisorEvidence)(value.facts, value.businessContext);
+        const evidence = (refined ? evidence692 : twoStep ? reasoningEvidence : experimental ? directionEvidence : advisorEvidence)(value.facts, value.businessContext);
         const make = (system, payload) => [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(payload) }];
-        const messages = make(twoStep ? reasoningPrompts[reason] : experimental ? editorialSystem
+        const messages = make(refined ? prompts692[variant] : twoStep ? reasoningPrompts[reason] : experimental ? editorialSystem
           : advisorMessages(value.facts, value.businessContext)[0].content, evidence);
         if (boundAdvisorInputTokens({ input: messages }) > 4096) {
           return send(413, { error: 'This model sends too much analytical context. Shorten the business context or use a smaller analysis setup.' });
         }
         const configurationFingerprint = createHash('sha256')
           .update(JSON.stringify([config, messages[0], ...(twoStep ? [editorPrompts[editor]] : [])])).digest('hex');
-        const key = createHash('sha256').update(configurationFingerprint + JSON.stringify(messages)).digest('hex');
+        const key = createHash('sha256').update('scenario-guard-v0692' + configurationFingerprint + JSON.stringify(messages)).digest('hex');
         if (cache.has(key)) return send(200, { ...cache.get(key), cached: true });
         if (inFlight || Date.now() - lastDispatch < 1500) return send(429, { error: 'Wait for the current request to finish, then retry.' });
         inFlight = true;
@@ -159,7 +161,7 @@ export function advisorLocalPlugin({
             narrative = await budget.complete(edit, outputLimit);
           }
           if (!validNarrative(narrative)) return send(502, { error: 'AI returned an incomplete perspective. You can retry.' });
-          if (advisorContradictions(value.facts, narrative).length) {
+          if (advisorContradictions(value.facts, narrative, value.businessContext).length) {
             return send(502, { error: 'AI advice contradicted the model results. Generate again or use Discover Insights.' });
           }
           const after = budget.snapshot();

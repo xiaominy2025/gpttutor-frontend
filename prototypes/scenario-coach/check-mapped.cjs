@@ -26,7 +26,7 @@ async function checkPopupBounds(popup, row) {
 }
 
 async function check() {
-  const browser = await chromium.launch({ channel: 'chrome' });
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--no-proxy-server'] });
   const output = process.env.SCENARIO_EXPORT_TEST_DIR;
   if (output) await mkdir(output, { recursive: true });
   try {
@@ -43,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-      assert.match(await page.title(), /V0\.691\b/);
+      assert.match(await page.title(), /V0\.692\b/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
