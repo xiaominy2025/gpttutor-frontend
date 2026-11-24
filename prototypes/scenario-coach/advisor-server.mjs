@@ -16,6 +16,8 @@ import { reasoningVersion, editorVersion, reasoningEvidenceVersion, reasoningPro
 
 import { buildSensitivityContext, relationshipContradictions, relationshipVersion, sensitivityContextVersion, sensitivityPrompt, sensitivityPromptVersion } from './advisor-v071.mjs';
 
+import { buildTimingContext, timingContradictions, timingContextVersion, timingEvidenceVersion, timingPrompt, timingPromptVersion } from './advisor-v072.mjs';
+
 const ledgerDirectory = fileURLToPath(new URL('../forecasting-coach/dist/coach-ai-eval/', import.meta.url));
 const route = '/api/scenario/management-perspective';
 const cookie = 'scenario_local_advisor';
@@ -92,7 +94,8 @@ export function advisorLocalPlugin({
   const refined = Object.hasOwn(prompts692, variant);
   const management = variant === 'management';
   const sensitivity = ['sensitivity-editorial', 'sensitivity-management'].includes(variant);
-  const focused = sensitivity || ['focused-editorial', 'focused-management'].includes(variant);
+  const timing = variant === 'decision-timing';
+  const focused = timing || sensitivity || ['focused-editorial', 'focused-management'].includes(variant);
   const magnitudes = process.env.SCENARIO_CONTEXT_MAGNITUDES === '1';
   if (!focused && !refined && !management && !['baseline', 'editorial', 'two-step'].includes(variant)) throw Error('Unknown local Advisor review configuration.');
   const experimental = variant !== 'baseline';
@@ -101,11 +104,11 @@ export function advisorLocalPlugin({
   const editor = Number(process.env.SCENARIO_REVIEW_EDITOR ?? '1');
   if (twoStep && (!reasoningPrompts[reason] || !editorPrompts[editor])) throw Error('Unknown two-step prompt selection.');
   const config = {
-    promptVersion: variant === 'sensitivity-management' ? sensitivityPromptVersion : focused ? variant === 'focused-management' ? focusedPromptVersion : 'scenario-management-v069-editorial'
+    promptVersion: timing ? timingPromptVersion : variant === 'sensitivity-management' ? sensitivityPromptVersion : focused ? variant === 'focused-management' ? focusedPromptVersion : 'scenario-management-v069-editorial'
       : management ? managementVersion : refined ? 'scenario-management-v0692-' + variant : twoStep ? reasoningVersion + '-' + reason + '+' + editorVersion + '-' + editor
       : experimental ? 'scenario-management-v069-' + variant : promptVersion,
-    evidenceVersion: sensitivity ? relationshipVersion : focused ? advisorContextVersion : management ? semanticVersion : refined ? evidenceVersion692 : twoStep ? reasoningEvidenceVersion : experimental ? directionEvidenceVersion : evidenceVersion,
-    ...(focused && { contextVersion: sensitivity ? sensitivityContextVersion : advisorContextVersion, selectionRulesVersion, magnitudes: sensitivity || magnitudes }),
+    evidenceVersion: timing ? timingEvidenceVersion : sensitivity ? relationshipVersion : focused ? advisorContextVersion : management ? semanticVersion : refined ? evidenceVersion692 : twoStep ? reasoningEvidenceVersion : experimental ? directionEvidenceVersion : evidenceVersion,
+    ...(focused && { contextVersion: timing ? timingContextVersion : sensitivity ? sensitivityContextVersion : advisorContextVersion, selectionRulesVersion, magnitudes: timing || sensitivity || magnitudes }),
     architecture: twoStep ? 'two requests' : 'single request',
     model: 'gpt-6-luna', outputLimit, reasoning: 'none', serviceTier: 'default', store: false,
   };
@@ -148,11 +151,11 @@ export function advisorLocalPlugin({
         if (focused && !value.selection) return send(400, { error: 'Reload the Advisor and confirm the analysis before generating.' });
         const encode = management ? semanticEvidence : refined ? evidence692
           : twoStep ? reasoningEvidence : experimental ? directionEvidence : advisorEvidence;
-        const evidence = focused ? (sensitivity ? buildSensitivityContext : buildAdvisorContext)({ facts: value.facts, selection: value.selection }, {
+        const evidence = focused ? (timing ? buildTimingContext : sensitivity ? buildSensitivityContext : buildAdvisorContext)({ facts: value.facts, selection: value.selection }, {
           currentFacts: value.facts, businessContext: value.businessContext, magnitudes,
         }).generationContext : encode(value.facts, value.businessContext);
         const make = (system, payload) => [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(payload) }];
-        const messages = make(variant === 'sensitivity-management' ? sensitivityPrompt : variant === 'focused-management' ? focusedPrompt : management ? managementPrompt : refined ? prompts692[variant] : twoStep ? reasoningPrompts[reason] : experimental ? editorialSystem
+        const messages = make(timing ? timingPrompt : variant === 'sensitivity-management' ? sensitivityPrompt : variant === 'focused-management' ? focusedPrompt : management ? managementPrompt : refined ? prompts692[variant] : twoStep ? reasoningPrompts[reason] : experimental ? editorialSystem
           : advisorMessages(value.facts, value.businessContext)[0].content, evidence);
         if (boundAdvisorInputTokens({ input: messages }) > 4096) {
           return send(413, { error: 'This model sends too much analytical context. Shorten the business context or use a smaller analysis setup.' });
@@ -181,7 +184,8 @@ export function advisorLocalPlugin({
           }
           if (!validNarrative(narrative)) return send(502, { error: 'AI returned an incomplete perspective. You can retry.' });
           if (advisorContradictions(value.facts, narrative, value.businessContext).length ||
-              (sensitivity && relationshipContradictions(value.facts, narrative).length)) {
+              (sensitivity && relationshipContradictions(value.facts, narrative).length) ||
+              (timing && timingContradictions(value.facts, narrative).length)) {
             return send(502, { error: 'AI advice contradicted the model results. Generate again or use Discover Insights.' });
           }
           const after = budget.snapshot();
