@@ -81,7 +81,9 @@ async function check() {
       page.on('request', (request) => { if (request.url().endsWith('/api/scenario/management-perspective')) requests++; });
       await toolbar.getByRole('button', { name: 'Decision Advisor' }).click();
       const panel = page.locator('#management-perspective-content');
-      if (context) await panel.getByRole('textbox').fill(context);
+      if (context) await panel.getByRole('textbox', { name: 'Strategic objectives or business context (optional)' }).fill(context);
+      await panel.getByRole('textbox', { name: 'Your Management Actions' })
+        .fill('Review the critical business signal before changing the commitment.');
       assert.equal(requests, 0);
       const pending = page.waitForResponse((response) => response.url().endsWith('/api/scenario/management-perspective'));
       await panel.getByRole('button', { name: 'Generate AI Advice' }).click();
@@ -90,6 +92,7 @@ async function check() {
       assert.ok(response.ok(), id + ' ' + response.status() + ': ' + result.error);
       assert.ok(result.narrative && result.usage);
       const evidence = response.request().postDataJSON();
+      assert.deepEqual(Object.keys(evidence).sort(), ['businessContext', 'facts']);
       assert.equal(Boolean(evidence.facts.alternative), alternative);
       if (!result.cached) await appendFile(resolve(output, 'live-advisor.jsonl'), JSON.stringify({ id, ...evidence, ...result }) + '\n');
       await panel.locator('.perspective-narrative').waitFor();

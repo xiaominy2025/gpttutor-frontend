@@ -43,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.65\b/);
+      assert.match(await page.title(), /V0\.65\.1\b/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -237,7 +237,7 @@ async function check() {
       const advisorControl = workspaceViews.getByRole('button', { name: 'Decision Advisor' });
       const perspective = page.locator('#management-perspective-content');
       const discover = page.locator('#discover-insights-content');
-      const businessContext = perspective.getByRole('textbox');
+      const businessContext = perspective.getByRole('textbox', { name: 'Strategic objectives or business context (optional)' });
       const generate = perspective.getByRole('button', { name: 'Generate AI Advice' });
       let requests = 0;
       await page.route('**/api/scenario/management-perspective', async (route) => {
@@ -250,6 +250,8 @@ async function check() {
         return route.fulfill({ json: { narrative: 'Browser test fixture. Review the demand signal before committing.\n\nKeep ownership of the decision with management.' } });
       });
       await advisorControl.click();
+      const actions = perspective.getByRole('textbox', { name: 'Your Management Actions' });
+      await actions.fill('Review customer commitments before changing capacity.');
       assert.equal(await generate.getAttribute('title'), 'Generate AI Advice');
       assert.equal(await advisorControl.getAttribute('aria-pressed'), 'true');
       assert.equal(await inputsPanel.getAttribute('aria-expanded'), 'false');
@@ -283,6 +285,9 @@ async function check() {
       assert.ok(await discover.isVisible());
       await panel('Discover Insights').click();
       assert.equal(await advisorControl.getAttribute('aria-pressed'), 'false');
+      await advisorControl.click();
+      assert.equal(await actions.inputValue(), 'Review customer commitments before changing capacity.');
+      await panel('Discover Insights').click();
       await inputsPanel.click();
       await toggleSensitivity.click();
       assert.equal(await inputsPanel.getAttribute('aria-expanded'), 'false');

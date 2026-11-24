@@ -11,6 +11,7 @@ export function DiscoverInsights({ insights }) {
 
 export function ManagementPerspective({ facts }) {
   const [businessContext, setBusinessContext] = useState('');
+  const [managementActions, setManagementActions] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -64,5 +65,8 @@ export function ManagementPerspective({ facts }) {
       {outdated && <p className="note">This perspective reflects earlier inputs. Generate again to update it.</p>}
       {result && <div className="perspective-narrative">{result.narrative.split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</div>}
     </div>
+    <label className="management-actions">Your Management Actions
+      <textarea rows="3" value={managementActions} onChange={(event) => setManagementActions(event.target.value)}/>
+    </label>
   </>;
 }

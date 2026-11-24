@@ -9,8 +9,10 @@ main { max-width: 1440px; }
 .advisor-question p { margin: .35rem 0 0; }
 .perspective-narrative p { margin: .55rem 0; }
 .perspective-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .55rem; }
-.perspective-form textarea { width: 100%; resize: vertical; padding: .55rem .65rem; font: inherit;
+.perspective-form textarea, .management-actions textarea { width: 100%; resize: vertical; padding: .55rem .65rem; font: inherit;
   color: inherit; border: 1px solid #aab8b7; border-radius: 6px; }
+.management-actions { display: grid; gap: .35rem; margin-top: .8rem; font-weight: 650; }
+.management-actions textarea { font-weight: 400; }
 .perspective-form .scenario-icon-action:enabled { background: #087167; color: white; }
 .perspective-form .scenario-icon-action:enabled:hover { background: #065b53; }
 .perspective-form .scenario-icon-tooltip { left: auto; right: 0; }

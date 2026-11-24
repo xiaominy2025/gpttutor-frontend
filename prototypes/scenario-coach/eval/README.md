@@ -1,10 +1,8 @@
-# Scenario Decision Advisor V0.65 evaluation
+# Scenario Decision Advisor V0.65.1 evaluation
 
-## Budget gate
+## Live authorization and metering
 
-The existing production role returned `AccessDeniedException` on a read-only `GetItem` for the current UTC month's hosted Navigator/Forecasting budget record. Shared spend, reservations and remaining allowance could not be confirmed. No live optimization, generation or evaluator requests were made for V0.65.
-
-Forecasting's local evaluation ledger tracks local requests and cannot establish the hosted balance. The live runner fails closed unless the current hosted balance can be read. It rechecks that balance before each dispatch, preserves $0.50 for ordinary usage, and accounts conservatively for recorded local spending. It reuses the existing durable Forecasting evaluation ledger and credential. Each phase has a hard request and worst-case cost limit. The default pilot plans up to 66 generation and judge requests at a combined maximum estimated $0.054912, below the requested $2 exercise ceiling. The existing local shared evaluation cap and call limit also apply and may stop a phase sooner. Cached calls can be resumed when the same approved lane has sufficient capacity. The hosted read is a snapshot. It cannot atomically reserve hosted spending, so leave headroom and stop if hosted and local activity cannot be reconciled.
+V0.65.1 explicitly authorizes the local live optimization. The harness no longer reads the hosted monthly ledger or applies a separate $2 optimization cap. It shares the approved server-side credential and Forecasting local meter with ordinary Advisor generation. The existing meter records token use, estimated cost and unreconciled reservations. The explicit mode flag, fixed datasets, per-phase request bounds and single comparison pass protect against unintended loops. Provider and hosted production limits are unchanged.
 
 ## Method and cases
 
@@ -37,11 +35,19 @@ node eval/run.mjs mock holdout
 
 Use the same optional candidate IDs after the phase argument for every command. The offline mode verifies the pipeline using fixed test responses and scores. Its results are not evidence of model quality. Results and per-call cache entries live under ignored `advisor-optimization.local/` with distinct mock and live directories. The manifest fingerprints the fixed inputs. An interrupted phase can reuse completed call records. A completed phase cannot be repeated in place.
 
-The live command is `node eval/run.mjs live development` with `SCENARIO_OPTIMIZATION_LIVE=1` and the existing approved server-side OpenAI credential. The read-only hosted usage prerequisite must be resolved first. If the development run freezes a qualifying candidate, run `node eval/run.mjs live holdout` with the same configuration. There is no unattended iteration. V0.65 retains V0.61 until a live candidate passes both phases and is reviewed.
+The live command is `node eval/run.mjs live development` with `SCENARIO_OPTIMIZATION_LIVE=1` and the existing approved server-side OpenAI credential. If the development run freezes a qualifying candidate, run `node eval/run.mjs live holdout` with the same configuration. There is no unattended iteration. The versioned V0.61 baseline remains available independently of the active local prompt.
+
+## V0.65.1 live results
+
+Round one tested the V0.61 baseline against two prompt overlays on six development cases. Strategy scored 4.34 against 4.33 and was blocked on four cases. Adaptive scored 4.32 against 4.33 and was blocked on two. Some numerical flags involved arithmetic derived from valid scenario values. The judge also occasionally conflated the impact of the sensitivity sweep with causality. An irregular judge failure label was preserved as a blocking flag. These limitations warrant human inspection of the raw examples.
+
+Round two reused the baseline drafts and tested `judgment-v2`, which asks for decision-specific reasoning without numerical recap and explicitly bounds sensitivity and probe claims. It scored 4.53 against 4.33, with no flagged development cases. The gain was below 0.25 and the cash-constrained case regressed. A diagnostic-only pass on the six untouched holdouts scored 3.85 against the baseline's 4.28. It flagged the all-case improvement and multiple-uncertainty cases and found three case-level regressions. The runner kept the diagnostic result ineligible for promotion. `judgment-v2` is the strongest development candidate to inspect, and V0.61 remains active in the live browser.
+
+The two rounds and diagnostic holdout used 73 actual generation and judging requests. The existing shared local meter recorded 42,955 input tokens, 12,307 output tokens and an estimated $0.011551, with no unsettled reservation. Measured request latency was 1.3–12.6 seconds with a 2.9-second median. A separate browser smoke request was used to verify live generation. The local reports retain paired drafts, blind judge scores, flags and latency. The metric deltas apply to this evaluation sample.
 
 ## Archived V0.61 baseline observations
 
-In the previous live outputs, the liquidity example distinguished profit from liquidity and used monthly customer commitments for a scale and leasing review. Its identical-context replay was 192 words. The four current-context responses were 205–215 words. The staffing response overgeneralized an improvement that applied only to the worst case. The revised capital comparison also needed clearer separation of complete-scenario preference reversal from a one-variable curve comparison. These are historical observations, not paired scores on the frozen synthetic dataset. Paired baseline, candidate and holdout quality results remain pending.
+In the previous live outputs, the liquidity example distinguished profit from liquidity and used monthly customer commitments for a scale and leasing review. Its identical-context replay was 192 words. The four current-context responses were 205–215 words. The staffing response overgeneralized an improvement that applied only to the worst case. The revised capital comparison also needed clearer separation of complete-scenario preference reversal from a one-variable curve comparison. These observations precede the paired evaluation above.
 
 A retrospective manual pass on the five archived final drafts used the rubric dimensions in the order listed above:
 

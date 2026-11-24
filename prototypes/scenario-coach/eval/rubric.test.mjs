@@ -31,4 +31,6 @@ test('blind order is stable and material failures override a high weighted score
   assert.deepEqual(result.blocked, [item.id]);
   assert.ok(screen(generationMessages(item), 'A 79% chance justifies commitment.').requiresReview);
   assert.throws(() => parsePair(JSON.stringify({ reviews: [baseline, review(6, [])] }), false));
+  const unexpected = parsePair(JSON.stringify({ reviews: [baseline, review(5, ['grounding'])] }), false);
+  assert.equal(summarize([{ id: item.id, reviews: unexpected, checks: [checked, checked] }]).qualifies, false);
 });
