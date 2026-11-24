@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.6
+# Scenario Analysis Coach V0.61
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -15,7 +15,7 @@ The configuration tables use a balanced desktop split and scroll internally when
 
 Map the controllable Excel inputs that together define the original decision, then map one cell per economic output and confirm the configuration. The optional **De-risking Analysis** toolbar opens both decision panels when hidden and closes both when either is visible.
 
-What-If Analysis and Decision Alternatives are visible and collapsed before confirmation. Successful confirmation opens What-If Analysis, Scenario Results, and Sensitivity Analysis, and collapses Analysis Configuration, Data & Model, Decision Alternatives, and De-risking Analysis. Toolbar buttons and panel headers control the same linked groups. Draft mappings and corrections keep the Economic Model group open. Open Decision Advisor to review deterministic Discover Insights and request an AI-assisted Management Perspective. The panel does not generate automatically. See [Decision Advisor V0.6](DECISION-ADVISOR.md) for context, live integration and evaluation. Reset restores the confirmed workbook inputs. Sliders temporarily override uncertainties while decision inputs stay fixed. Scenario colors identify complete scenarios on the outcome bars and scenario input positions on the sensitivity curve. The latter are one-variable evaluations with the other trial assumptions held fixed.
+What-If Analysis and Decision Alternatives are visible and collapsed before confirmation. Successful confirmation opens What-If Analysis, Scenario Results, and Sensitivity Analysis, and collapses Analysis Configuration, Data & Model, Decision Alternatives, and De-risking Analysis. Toolbar buttons and panel headers control the same linked groups. Draft mappings and corrections keep the Economic Model group open. Open Decision Advisor to review deterministic Discover Insights and request an AI-assisted Management Perspective. The panel does not generate automatically. See [Decision Advisor V0.61](DECISION-ADVISOR.md) for context, live integration and evaluation. Reset restores the confirmed workbook inputs. Sliders temporarily override uncertainties while decision inputs stay fixed. Scenario colors identify complete scenarios on the outcome bars and scenario input positions on the sensitivity curve. The latter are one-variable evaluations with the other trial assumptions held fixed.
 
 The static tornado chart ranks each variable's sampled primary-outcome spread with the other inputs held at confirmed workbook values. The dynamic curve holds those other variables at their current trial values. Slider movement selects the adjusted variable. Clicking a tornado row selects its curve and leaves the assumptions intact. A sweep uses up to 65 evenly spaced samples plus distinct scenario and in-range confirmed values. Workload limits apply, and sampled extrema and interpolated zero crossings are approximate. Complete Analysis XLSX retains its saved-scenario sensitivity report.
 
@@ -68,6 +68,6 @@ Desktop Excel independently rebuilt 20 cases per reference model, including edit
 
 ## AI readiness and V0.4
 
-The legacy workbook interface retains its deterministic mock. The mapped workspace uses the shared live integration when enabled on localhost. [Decision Advisor V0.6](DECISION-ADVISOR.md) documents that binding and its evaluation. The shared Engent Labs header shows Session unavailable until an authoritative platform adapter is supplied.
+The legacy workbook interface retains its deterministic mock. The mapped workspace uses the shared live integration when enabled on localhost. [Decision Advisor V0.61](DECISION-ADVISOR.md) documents that binding and its evaluation. The shared Engent Labs header shows Session unavailable until an authoritative platform adapter is supplied.
 
 Mapping previews appear alongside the affected table on wider screens. On narrow screens they fit above or below the affected rows when space permits and scroll internally for longer batches. Scenario suggestions rely on recognizable workbook patterns. Ambiguous relationships remain available for manual confirmation.

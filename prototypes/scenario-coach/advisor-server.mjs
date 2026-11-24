@@ -31,6 +31,9 @@ export function validAdvisorRequest(value) {
       flat: (n) => n === null || pair(n) }),
     alternative: (v) => v === null || shape(v, { range: pair, spread: (n) => optional(n, number),
       crossings: (n) => optional(n, (x) => list(x, 6, number)) }),
+    exposure: (v) => v == null || shape(v, { downside: number, upside: number }),
+    exploration: (v) => v == null || shape(v, { variable: label, format: label, original: number, alternative: number,
+      improvement: number, bestChange: number, testedWorst: number, testedBest: number }),
   }) });
 }
 

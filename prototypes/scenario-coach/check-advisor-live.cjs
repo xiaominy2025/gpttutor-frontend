@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { appendFile, mkdir } = require('node:fs/promises');
+const { appendFile, mkdir, readFile } = require('node:fs/promises');
 const { resolve } = require('node:path');
 const { zipSync, strToU8 } = require('fflate');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -33,6 +33,24 @@ async function check() {
   await mkdir(output, { recursive: true });
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
+    if (process.argv[2] === 'replay') {
+      const rows = (await readFile(process.env.SCENARIO_ADVISOR_REPLAY_FILE, 'utf8')).trim().split(/\r?\n/).map(JSON.parse);
+      const { facts, businessContext } = rows.find(({ id }) => id === 'capital-liquidity');
+      const page = await browser.newPage();
+      await page.goto(process.env.SCENARIO_URL);
+      const result = await page.evaluate(async (evidence) => {
+        const response = await fetch('/api/scenario/management-perspective', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(evidence),
+        });
+        return { status: response.status, ...(await response.json()) };
+      }, { facts, businessContext });
+      assert.equal(result.status, 200, result.error);
+      await appendFile(resolve(output, 'live-advisor.jsonl'), JSON.stringify({
+        id: 'capital-liquidity-identical-context', facts, businessContext, ...result,
+      }) + '\n');
+      console.log('capital-liquidity-identical-context', result.usage);
+      return;
+    }
     for (const [id, workbook, alternative, context] of [
       ['capital-baseline', process.env.SCENARIO_REFERENCE_WORKBOOK, false, ''],
       ['capital-liquidity', process.env.SCENARIO_REFERENCE_WORKBOOK, true, 'The company prioritizes profitable growth while preserving liquidity. Customer commitments are reviewed monthly. Leasing may be available, but terms are unverified.'],
@@ -66,17 +84,20 @@ async function check() {
       if (context) await panel.getByRole('textbox').fill(context);
       assert.equal(requests, 0);
       const pending = page.waitForResponse((response) => response.url().endsWith('/api/scenario/management-perspective'));
-      await panel.getByRole('button', { name: 'Generate Management Perspective' }).click();
+      await panel.getByRole('button', { name: 'Generate Perspective' }).click();
       const response = await pending;
       const result = await response.json();
       assert.ok(response.ok(), id + ' ' + response.status() + ': ' + result.error);
       assert.ok(result.narrative && result.usage);
       const evidence = response.request().postDataJSON();
       assert.equal(Boolean(evidence.facts.alternative), alternative);
-      await appendFile(resolve(output, 'live-advisor.jsonl'), JSON.stringify({ id, cached: Boolean(result.cached), ...evidence, ...result }) + '\n');
+      if (!result.cached) await appendFile(resolve(output, 'live-advisor.jsonl'), JSON.stringify({ id, ...evidence, ...result }) + '\n');
       await panel.locator('.perspective-narrative').waitFor();
+      for (const section of await page.locator('#discover-insights-content details').all()) {
+        if (!await section.evaluate((item) => item.open)) await section.locator('summary').click();
+      }
       await panel.screenshot({ path: resolve(output, id + '-management-perspective.png') });
-      await panel.getByRole('button', { name: 'Generate Management Perspective' }).click();
+      await panel.getByRole('button', { name: 'Generate Perspective' }).click();
       assert.equal(requests, 1);
       await page.screenshot({ path: resolve(output, id + '-live-advisor.png'), fullPage: true });
       console.log(id, result.usage, { cached: Boolean(result.cached) });

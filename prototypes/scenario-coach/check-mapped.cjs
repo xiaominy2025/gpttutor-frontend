@@ -43,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.6\b/);
+      assert.match(await page.title(), /V0\.61\b/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -238,7 +238,7 @@ async function check() {
       const perspective = page.locator('#management-perspective-content');
       const discover = page.locator('#discover-insights-content');
       const businessContext = perspective.getByRole('textbox');
-      const generate = perspective.getByRole('button', { name: 'Generate Management Perspective' });
+      const generate = perspective.getByRole('button', { name: 'Generate Perspective' });
       let requests = 0;
       await page.route('**/api/scenario/management-perspective', async (route) => {
         requests++;
@@ -262,7 +262,7 @@ async function check() {
         if (output) await question.screenshot({ path: resolve(output, label + '-insight-' + (i + 1) + '.png') });
       }
       assert.match(await questions.nth(1).innerText(), /Sales demand growth/);
-      assert.match(await questions.nth(2).innerText(), /No distinct alternative/);
+      assert.match(await questions.nth(2).innerText(), /improves the least favorable outcome/);
       assert.equal(requests, 0);
       if (output) await page.screenshot({ path: resolve(output, label + '-advisor-workspace.png'), fullPage: true });
       await generate.click();

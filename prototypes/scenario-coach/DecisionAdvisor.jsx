@@ -58,10 +58,10 @@ export function ManagementPerspective({ facts }) {
     <p className="note">Connect analytical insights to strategic and adaptive decision-making.</p>
     <form className="perspective-form" onSubmit={generate}>
       <textarea aria-label="Strategic objectives or additional business context (optional)"
-        placeholder="Strategic objectives or additional business context (optional)" rows="3" maxLength={600}
+        placeholder="Strategic objectives or additional business context (optional)" rows="2" maxLength={600}
         value={businessContext} onChange={(event) => setBusinessContext(event.target.value)}/>
       <button className="primary perspective-generate" disabled={!facts || pending}>
-        {pending ? 'Generating…' : 'Generate Management Perspective'}
+        {pending ? 'Generating…' : 'Generate Perspective'}
       </button>
     </form>
     {error && <p role="alert" className="configuration-error">{error}</p>}

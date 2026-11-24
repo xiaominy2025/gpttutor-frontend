@@ -36,10 +36,28 @@ test('insights use actual complete outcomes and the confirmed static curve', () 
   assert.deepEqual(current.facts.sensitivity.flat, [180, 300]);
   assert.deepEqual(current.facts.sensitivity.crossings, []);
   assert.equal(current.facts.alternative, null);
-  assert.match(current.findings[2][0].text, /optional/);
+  assert.match(current.findings[2][0].text, /De-risking Analysis/);
   const alternative = buildInsights(model, staticSensitivity(model), { hours: { value: 80 } }, () => undefined);
   assert.deepEqual(alternative.facts.outcomes.map(({ alternative }) => alternative), [2240, 3380, 6800]);
   assert.equal(alternative.facts.alternative.spread, 4560);
+});
+
+test('targeted probes use the allowed dial values and keep the original and manual alternatives separate', () => {
+  const model = analysis();
+  const bounds = Object.freeze({ min: 50, max: 150, step: 1, value: 100 });
+  const decisions = Object.freeze({ hours: bounds });
+  const result = buildInsights(model, staticSensitivity(model), decisions, () => undefined);
+  assert.deepEqual(result.facts.exposure, { downside: 3420, upside: 0 });
+  assert.equal(result.facts.exploration.alternative, 150);
+  assert.equal(result.facts.exploration.improvement, 1450);
+  assert.equal(result.facts.exploration.bestChange, -1400);
+  assert.equal(result.facts.alternative, null);
+  assert.equal(model.alternatives[0].values.hours, 100);
+  assert.equal(decisions.hours.value, 100);
+  const manual = buildInsights(model, staticSensitivity(model), { hours: { ...bounds, value: 80 } }, () => undefined);
+  assert.equal(manual.facts.exploration, null);
+  assert.deepEqual(manual.facts.alternative.range, [2240, 6800]);
+  assert.ok(validAdvisorRequest({ facts: result.facts, businessContext: '' }));
 });
 
 test('unknown objective direction stays neutral and context stays isolated from the prompt', () => {
