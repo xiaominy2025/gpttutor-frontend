@@ -6,6 +6,7 @@ import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
 import { downloadWorkbook } from './workbook-export.js';
 import IconAction from './IconAction.jsx';
 import { ExportActions, WorkspaceViews } from './WorkspaceToolbar.jsx';
+import { PanelHeading, WhatIfInputs, WhatIfResults } from './WhatIfWorkspace.jsx';
 import Configuration from './Configuration.jsx';
 import { carryReview } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
@@ -20,19 +21,23 @@ const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US'
 const colors = ['#087167', '#295e7d', '#9c522c', '#633d8e', '#485c27'];
 
 function useValidation(sheets, project) {
+  const { edits, confirmed, mapping } = project;
   return useMemo(() => {
     try {
-      const workbook = checkWorkbook(sheets, project.edits);
+      const workbook = checkWorkbook(sheets, edits);
       let analysis, mappingError;
-      try { analysis = project.confirmed ? createAnalysis(workbook.engine, workbook.sheets, project.mapping) : null; }
+      try { analysis = confirmed ? createAnalysis(workbook.engine, workbook.sheets, mapping) : null; }
       catch (error) { mappingError = error.message; }
       return { ...workbook, analysis, mappingError };
-    } catch (error) { return { sheets: editedSheets(sheets, project.edits), workbookError: error.message }; }
-  }, [sheets, project]);
+    } catch (error) { return { sheets: editedSheets(sheets, edits), workbookError: error.message }; }
+  }, [sheets, edits, confirmed, mapping]);
 }
 
 export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload }) {
   const [tab, setTab] = useState('Economic Model');
+  const [panels, setPanels] = useState(() => ({ configuration: !project.confirmed, model: !project.confirmed, inputs: true, results: true }));
+  const togglePanel = (key) => setPanels((prior) => ({ ...prior, [key]: !prior[key] }));
+  const showModel = () => setPanels((prior) => ({ ...prior, model: true }));
   const [sheetName, setSheetName] = useState(() => {
     const mappedSheet = project.mapping.variables.find(({ input }) => input)?.input.sheet;
     return sheets.some(({ name }) => name === mappedSheet) ? mappedSheet : sheets[0].name;
@@ -67,7 +72,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }, [hasPending, onCorrectionPending]);
   const reference = project.reference ?? 0;
   const [trial, setTrial] = useState({});
-  const [decision, setDecision] = useState(0);
+  const [decisionTrial, setDecisionTrial] = useState({});
+
   const [curveKey, setCurveKey] = useState('');
   const [narrative, setNarrative] = useState(false);
   const draftProject = useMemo(() => pendingEdits ? { ...project, edits: pendingEdits } : project, [project, pendingEdits]);
@@ -82,7 +88,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       { sheet: sheetName, row: Number(first.dataset.sheetRow), col: Number(first.dataset.sheetCol) });
   });
   const setMapping = (mapping, confirmed = false, nextReview = []) => {
-    setNarrative(false); setTrial({}); setDecision(0); setError('');
+    setNarrative(false); setTrial({}); setDecisionTrial({}); setError('');
     update({ ...project, mapping, confirmed, reference: 0, review: nextReview });
   };
   function choose(row, col, event, start = anchor) {
@@ -125,14 +131,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       }
       setTargets(picks);
     } else setTargets([target]);
-    setTab('Economic Model'); setSelection([]); setAnchor(null); setPreview(null); setError(''); setEdit(null);
+    showModel(); setTab('Economic Model'); setSelection([]); setAnchor(null); setPreview(null); setError(''); setEdit(null);
   }
   function chooseColumn(cells, heading) {
     if (preview) { setError('Review or cancel the current mapping first.'); return; }
     if (!cells.length) { chooseTarget(heading); return; }
     clearSelection();
     setTargets(cells.map((item, i) => ({ ...item, row: i + 1, heading })));
-    setTab('Economic Model');
+    showModel(); setTab('Economic Model');
   }
   function changeMapping(mapping, nextReview = carryReview(review, project.mapping, mapping), remapped = false) {
     setHistory((prior) => [...prior.slice(-29), { ...project, review }]);
@@ -242,7 +248,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     const snapshot = history.at(-1);
     if (!snapshot) return;
     update({ ...project, mapping: snapshot.mapping, confirmed: snapshot.confirmed, reference: snapshot.reference, review: snapshot.review });
-    setNarrative(false); setTrial({}); setDecision(0);
+    setNarrative(false); setTrial({}); setDecisionTrial({});
     setHistory((prior) => prior.slice(0, -1));
     clearSelection();
   }
@@ -310,7 +316,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         catch (failure) { mappingError = failure.message; }
       }
       update({ ...project, edits, confirmed: project.confirmed && !mappingError });
-      setStale(project.confirmed && !mappingError); setNarrative(false); setTrial({});
+      setStale(project.confirmed && !mappingError); setNarrative(false); setTrial({}); setDecisionTrial({});
       finishCorrection();
       if (mappingError) setError('Review configuration: ' + mappingError);
     } catch (failure) { setError(failure.message); }
@@ -331,7 +337,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       setMapping({ ...project.mapping, primaryChosen: true }, true);
       setStale(false);
       setMode('read'); setEdit(null);
-      setTab('Scenario Results');
+      setPanels({ configuration: false, model: false, inputs: true, results: true });
+      setTab(null);
     } catch (failure) { setError(failure.message); }
   }
   async function exportModel(includeResults) {
@@ -347,7 +354,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   try {
     if (analysis) {
       const scenario = analysis.scenarios[Math.min(reference, analysis.scenarios.length - 1)];
-      live = analysis.evaluate(scenario.values, analysis.alternatives[Math.min(decision, analysis.alternatives.length - 1)], trial);
+      live = analysis.evaluate(scenario.values, analysis.alternatives[0], trial);
       if (tab === 'Sensitivity' || tab === 'Decision Comparison') curves = analysis.curves(reference, tab === 'Decision Comparison');
     }
   } catch (failure) { viewError = failure.message; }
@@ -389,7 +396,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       onAnalysis={analysis ? () => exportModel(true) : undefined}/>, exportToolbar)}
     {upload}
     <div className="configuration-stack">
-      <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} correcting={correcting} toggle={toggleEditing}
+      <Configuration open={panels.configuration} togglePanel={() => togglePanel('configuration')} project={project} resolve={resolve} inspect={inspect} editing={editing} correcting={correcting} toggle={toggleEditing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
         toggleSuggestion={toggleSuggestion} retainAssumption={() => {
@@ -402,24 +409,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         }}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         confirm={confirm} canCalculate={Boolean(validation.engine)} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
-      {analysis && <section><div className="mapping-heading exploration-heading"><h2>What-If Analysis</h2>
-        <IconAction icon="reset" label="Reset exploration" disabled={!Object.keys(trial).length} onClick={() => setTrial({})}/></div>
-        <label>Load scenario<select value={reference} onChange={(event) => {
-          update({ ...project, reference: Number(event.target.value) }); setTrial({}); setNarrative(false);
-        }}>
-          {analysis.scenarios.map(({ title }, i) => <option key={i} value={i}>{title}</option>)}</select></label>
-        {!analysis.proposed && <label>Explore decision<select value={decision} onChange={(event) => { setDecision(Number(event.target.value)); setTrial({}); }}>
-          {analysis.alternatives.map(({ title }, i) => <option key={i} value={i}>{title}</option>)}</select></label>}
-        {analysis.variables.filter(({ indicator }) => !indicator).map((variable) => <Trial key={variable.key}
-          variable={variable} values={analysis.scenarios.map(({ title, values }) => [title, values[variable.key]])}
-          value={trial[variable.key] ?? analysis.scenarios[reference].values[variable.key]} change={(value) => setTrial({ ...trial, [variable.key]: value })}/>)}
-        {analysis.inputs.filter((input) => Object.hasOwn(analysis.alternatives[decision].values, input.key)).map((input) => {
-          const values = analysis.alternatives.flatMap((alt) => Object.hasOwn(alt.values, input.key) ? [[alt.title, alt.values[input.key]]] : []);
-          const original = analysis.alternatives[decision].values[input.key];
-          return <Trial key={input.key} variable={input} values={values} step={values.every(([, value]) => Number.isInteger(value)) ? 1 : 'any'}
-            value={trial[input.key] ?? original} change={(value) => setTrial({ ...trial, [input.key]: value })}/>;
-        })}
-        {live && <p>Live {analysis.measures[0].title}: <strong>{fmt(live.values[0])}</strong></p>}
+      {analysis && <section className="what-if-panel">
+        <PanelHeading title="What-If Analysis" id="what-if-content" open={panels.inputs} toggle={() => togglePanel('inputs')}/>
+        <div id="what-if-content" hidden={!panels.inputs}>
+          <WhatIfInputs analysis={analysis} trial={trial} reference={reference} inspect={inspect}
+            load={(index) => { update({ ...project, reference: index }); setTrial({}); setNarrative(false); }}
+            change={(key, value) => setTrial((prior) => ({ ...prior, [key]: value }))} reset={() => setTrial({})}/>
+        </div>
       </section>}
     </div>
     <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
@@ -433,12 +429,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
       }}/>
-    <WorkspaceViews active={tab} analysis={analysis} onSelect={(view) => { setTab(view); setCurveKey(''); }}/>
+    <WorkspaceViews active={tab} analysis={analysis} onSelect={(view) => { setTab(view); setCurveKey(''); if (view === 'Economic Model') showModel();
+      if (view === 'Scenario Results') setPanels((prior) => ({ ...prior, results: true })); }}/>
     <div className="output-panel">
-      <section data-workspace-panel={tab === 'Economic Model' ? 'model' : undefined}>
-        {tab === 'Economic Model' && <>
+      <section data-workspace-panel="model">
+        <PanelHeading title="Data & Model" id="economic-model-content" open={panels.model} toggle={() => togglePanel('model')}/>
+        <div id="economic-model-content" hidden={!panels.model}>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
-          <h2>Data &amp; Model</h2>
+
           <select aria-label="Worksheet" title={sheetName} value={sheetName} onChange={(event) => {
             if (correcting && edit !== null) { setError('Apply the cell edit or press Escape to clear it.'); return; }
             setSheetName(event.target.value); setSelection([]); setEdit(null);
@@ -501,14 +499,30 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
             </div>}
             <IconAction icon="check" label="Confirm Model Corrections" onClick={confirmCorrections}/>
           </div>}
-        </>}
+        </div>
         {stale && project.confirmed && <p className="model-stale">Analysis is stale after a model correction.{' '}
           <button onClick={refreshAnalysis}>Refresh analysis</button></p>}
-        {tab === 'Scenario Results' && analysis && <Results analysis={analysis}/>}
-        {tab === 'Decision Exploration' && analysis && <p>Use the decision input trial values in What-If Analysis to evaluate changes to the proposed decision. Comparison across predefined alternatives is unavailable in this configuration.</p>}
-        {curves && <CurveView curves={curves} analysis={analysis} scope={tab} selected={curveKey} change={setCurveKey}
-          reference={reference} trial={trial}/>}
       </section>
+      {analysis && <section className="what-if-panel">
+        <PanelHeading title="Scenario Results" id="scenario-results-content" open={panels.results} toggle={() => togglePanel('results')}/>
+        <div id="scenario-results-content" hidden={!panels.results}>
+          {viewError && !live && <p role="alert">{viewError}</p>}
+          <WhatIfResults analysis={analysis} live={live} inspect={inspect}/>
+        </div>
+      </section>}
+      {tab === 'Decision Exploration' && analysis && <section><h2>Decision Exploration</h2>
+        <p>Comparison across predefined alternatives is unavailable in this configuration.</p>
+        {analysis.inputs.map((input) => {
+          const original = analysis.alternatives[0].values[input.key];
+          return <Trial key={input.key} variable={input} values={[[analysis.alternatives[0].title, original]]}
+            value={decisionTrial[input.key] ?? original} step={Number.isInteger(original) ? 1 : 'any'}
+            change={(value) => setDecisionTrial((prior) => ({ ...prior, [input.key]: value }))}/>;
+        })}
+        <DecisionTrialResult analysis={analysis} reference={reference} trial={trial} decisionTrial={decisionTrial}/>
+        <IconAction icon="reset" label="Reset decision exploration" onClick={() => setDecisionTrial({})}/>
+      </section>}
+      {curves && <section><CurveView curves={curves} analysis={analysis} scope={tab} selected={curveKey} change={setCurveKey}
+        reference={reference} trial={trial}/></section>}
       {analysis && tab === 'Scenario Results' && <section><h2>Discover Insights</h2>
         <h3>How does my decision perform under different scenarios?</h3>
         {analysis.alternatives.map((alternative, i) => {
@@ -543,21 +557,11 @@ function Trial({ variable, values, value, change, step = 'any' }) {
   </div>;
 }
 
-function Results({ analysis }) {
-  const all = analysis.rows.flatMap(({ entries }) => entries.map(({ values }) => values[0]));
-  const low = Math.min(0, ...all), high = Math.max(0, ...all);
-  const x = (value) => (value - low) / (high - low || 1) * 100;
-  return <><h2>Scenario Results</h2><figure aria-hidden="true">{analysis.rows.map(({ scenario, entries, preferred }, i) =>
-    <div key={i} className="chart-group">{scenario.title}{entries.map(({ values }, j) => <div className="track" key={j}>
-      <div className={'bar' + (!analysis.proposed && preferred.includes(j) ? ' best-bar' : '')} style={{ background: colors[j % colors.length],
-        left: Math.min(x(values[0]), x(0)) + '%', width: Math.abs(x(values[0]) - x(0)) + '%' }}/></div>)}</div>)}</figure>
-    <div className="table-wrap"><table><thead><tr><th>Scenario</th>{!analysis.proposed && <th>Decision</th>}
-      {analysis.measures.map(({ title }, i) => <th key={i}>{title}</th>)}
-      {analysis.variables.filter(({ indicator }) => indicator).map(({ title, key }) => <th key={key}>{title}</th>)}{!analysis.proposed && <th>Preference</th>}</tr></thead>
-      <tbody>{analysis.rows.flatMap(({ scenario, entries, preferred }, i) => entries.map(({ values, indicators }, j) =>
-        <tr key={i + '-' + j} className={!analysis.proposed && preferred.includes(j) ? 'preferred' : ''}><th scope="row">{scenario.title}</th>{!analysis.proposed && <td>{analysis.alternatives[j].title}</td>}
-          {values.map((value, k) => <td key={k}>{fmt(value)}</td>)}{Object.entries(indicators).map(([key, value]) => <td key={key}>{fmt(value)}</td>)}
-          {!analysis.proposed && <td>{preferred.includes(j) ? preferred.length > 1 ? 'Tie' : 'Preferred' : '—'}</td>}</tr>))}</tbody></table></div></>;
+function DecisionTrialResult({ analysis, reference, trial, decisionTrial }) {
+  try {
+    const result = analysis.evaluate(analysis.scenarios[reference].values, analysis.alternatives[0], { ...trial, ...decisionTrial });
+    return <p>Live {analysis.measures[0].title}: <strong>{fmt(result.values[0])}</strong></p>;
+  } catch (error) { return <p role="alert">{error.message}</p>; }
 }
 
 function CurveView({ curves, analysis, scope, selected, change, reference, trial }) {

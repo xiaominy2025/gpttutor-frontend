@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import IconAction from './IconAction.jsx';
 import MappingPreview from './MappingPreview.jsx';
+import { PanelHeading } from './WhatIfWorkspace.jsx';
 import { inRectangle, useGridDrag } from './grid-selection.js';
 import { addressOf, keyOf } from './mapped-analysis.js';
 import { formatExcelValue } from './excel-display.js';
@@ -26,7 +27,8 @@ function removeInputs(mapping, category, indexes) {
 const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, [{ group, index, ref }]);
 
 export default function Configuration({ project, resolve, inspect, editing, correcting, toggle, focus, choose, chooseColumn, preview,
-  applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review }) {
+  applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
+  open, togglePanel }) {
   const mapping = project.mapping;
   const registry = new Map();
   const section = useRef(null);
@@ -103,14 +105,17 @@ export default function Configuration({ project, resolve, inspect, editing, corr
   const canRetain = focus.length === 1 && focus[0].scenario && review.includes(focus[0].id) && Number.isFinite(resolve(focus[0].ref));
   return <section ref={section} className="configuration-panel" data-workspace-panel="configuration"
     data-dragging={Boolean(drag.extension)} data-extending={focus.length > 1} {...drag.handlers}>
-    <div className="configuration-header"><h2>Analysis configuration</h2>
+    <PanelHeading title="Analysis Configuration" id="configuration-content" open={open} toggle={togglePanel}>
+      {open && <div className="configuration-header">
       <p className={error ? 'configuration-error' : 'note'} role={error ? 'alert' : 'status'}>{error || (editing ?
         focus.length === 1 ? 'Select ' + (focus[0].type === 'label' ? 'an Excel text cell.' : 'a numeric Excel cell.') :
         focus.length ? 'Select a matching Excel range.' : review.length ? 'Mappings updated. Review the highlighted cells.' : 'Select a configuration cell.' :
         project.confirmed ? '' : review.length ? 'Review highlighted cells before confirming.' : 'Review the suggested configuration')}</p>
       <IconAction icon="reset" label="Undo mapping change" disabled={!editing || !canUndo} onClick={undo}/>
       <IconAction icon="pencil" label="Edit Mappings" aria-pressed={editing} disabled={correcting} onClick={toggle}/>
-    </div>
+      </div>}
+    </PanelHeading>
+    <div id="configuration-content" hidden={!open}>
     {editing && !preview && (focus[0]?.heading || (focus.length === 1 && focus[0].ref && !focus[0].required)) &&
       <div className="configuration-instructions">
         {focus[0]?.heading && <button onClick={() => choose(focus[0].heading)}>Map scenario name</button>}
@@ -201,6 +206,7 @@ export default function Configuration({ project, resolve, inspect, editing, corr
       <span role="status">{project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
       <IconAction icon="check" label="Confirm Configuration" data-confirmed={project.confirmed} disabled={!canCalculate || Boolean(preview) || correcting}
         onClick={confirm}/>
+    </div>
     </div>
   </section>;
 }

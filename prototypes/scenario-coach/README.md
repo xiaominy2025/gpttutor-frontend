@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.4
+# Scenario Analysis Coach V0.41
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -13,7 +13,9 @@ The model panel edits workbook source data independently from trial scenarios. S
 
 The configuration tables use a balanced desktop split and scroll internally when the mapped columns exceed it. Use **Edit Mappings** to select a mapping or a scenario header, then select its Excel cell or contiguous range. Use Shift-click or drag in either grid. A valid single mapping applies immediately. A batch shows one preview and applies together. Press Escape to clear the selection. **Undo mapping change** restores the last configuration change during the session. Label/input pairing looks for a nearby text/numeric pair supported by formula dependencies. Existing counterparts stay in place unless the user accepts a suggested replacement. Row and column removal affects configuration only.
 
-Map the controllable Excel inputs that together define one proposed decision, then map one cell per economic output and confirm the configuration. Benchmark calculations stay in Excel. Temporary trial values remain available in What-If Analysis. The Decision Exploration tab directs the user there while the comparison view is deferred.
+Map the controllable Excel inputs that together define one proposed decision, then map one cell per economic output and confirm the configuration. Benchmark calculations stay in Excel. Comparison across predefined alternative decisions remains deferred in the proposed-decision workspace.
+
+After confirmation, Configuration and Data & Model collapse and the What-If Analysis and Scenario Results panels open. Each panel can be reopened independently. Starting-scenario buttons load a full set of assumptions. The what-if sliders temporarily override uncertain variables while the confirmed decision inputs stay fixed. Each output has its own scale, and a scale expands if a live value falls beyond its current bounds. Matching scenario markers share a position. The Decision Exploration control retains its separate trial inputs.
 
 The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last correction during the session. Applied corrections mark confirmed analysis stale until it is refreshed. Save/Open continues to recalculate from the restored workbook, corrections, and configuration.
 
@@ -45,6 +47,8 @@ npm.cmd run build
 ```
 
 From a running Vite dev instance, `node check-compatible.cjs` compares both source workbooks against Excel-recalculated fixtures. `node check-mapped.cjs` tests the mapped desktop and mobile workflows. `node check-browser.cjs` tests legacy project behavior. Set `SCENARIO_URL` to the local dev origin and `PLAYWRIGHT_MODULE` to a local Playwright installation if needed. An optional `SCENARIO_EXPORT_TEST_DIR` captures the browser-generated Excel files and screenshots for inspection.
+
+Set `SCENARIO_WHAT_IF_FIXTURE` to a desktop Excel reference JSON to validate the browser's live outputs. The fixture contains `original` and `second` case arrays, with four slider `inputs` in row order and the three `outputs` in configured order for each case.
 
 Desktop Excel independently rebuilt 20 cases per reference model, including edited price and overhead, multiple decision values, endpoints and preference reversals. The generalized evaluator matched all 1,800 formula cells, including the D35–C35 dependency in both models. The two model exports and two complete exports opened and recalculated in desktop Excel with the expected formulas, values and worksheet counts.
 
