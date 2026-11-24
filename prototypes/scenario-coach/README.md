@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.46
+# Scenario Analysis Coach V0.47
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -21,7 +21,7 @@ The static tornado chart ranks each variable's sampled primary-outcome spread wi
 
 Analytical labels use compact formatting. Chart tooltips expose underlying values. Scenario Results uses a colored performance boundary only when one scenario matches the confirmed assumptions and objective direction is established for a recognized measure. Its scale can expand to include an out-of-range trial while preserving the scenario values.
 
-De-risking Analysis compares one session-local alternative against the original decision across the highest-ranked uncertainty from the static tornado. Both decisions use identical sample inputs and hold other uncertainties at confirmed model values. The sampled exposure measures this conditional comparison. Editable ranges and increments support exploration. A zero original value requires explicit endpoints. Alternative values and ranges live in the session, separate from project saves and workbook exports.
+De-risking Analysis compares one session-local alternative against the original decision. Scenario Comparison evaluates each complete scenario for both decisions. Sensitivity Curve Comparison varies only the highest-ranked uncertainty from the static tornado, with other uncertainties held at confirmed model values. Opening the workspace collapses ordinary analysis panels while preserving their state. Editable endpoints and a contextual increment control support exploration, and a zero original value requires explicit endpoints. Alternative values and ranges live in the session, separate from project saves and workbook exports.
 
 The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last draft correction during the session. Confirmed corrections refresh the analysis automatically when mappings remain valid. A broken mapping reopens configuration review. A calculation failure suppresses the affected analysis and identifies the failing scenario. Save/Open recalculates from the restored workbook, corrections, and configuration.
 
@@ -58,7 +58,7 @@ Set `SCENARIO_WHAT_IF_FIXTURE` to a desktop Excel reference JSON to validate the
 
 Set `SCENARIO_SENSITIVITY_FIXTURE` to independently recalculated Excel samples for `check-compatible.cjs`. Each workbook's case array specifies the swept `variable` index, the other current `inputs` in configured order, the sampled `x`, and the primary outcome `y`.
 
-Set `SCENARIO_DECISION_FIXTURE` to the desktop Excel comparison JSON for the mapped browser checks. Its `original` and `second` arrays contain the machine count and sampled demand/outcome pairs for both decisions.
+Set `SCENARIO_DECISION_FIXTURE` to the desktop Excel comparison JSON for the mapped browser checks. Its `original` and `second` arrays contain the machine count, complete scenario outcomes, and sampled demand/outcome pairs for both decisions.
 
 Dynamic curve colors mark reliably ordered worst-to-reference and reference-to-best scenario input intervals. A plateau can stay green through the best scenario's input. Inconsistent or ambiguous ordering uses the neutral curve. Set `SCENARIO_CORRECTED_FIXTURE` to a JSON object with the revised scenario's Excel result under `original` and `second` to verify live correction against Excel during the mapped browser check.
 

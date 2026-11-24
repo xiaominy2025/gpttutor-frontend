@@ -30,9 +30,9 @@ export function resetDecision(decision, original) {
   return { ...decision, value: original, min: Math.min(decision.min, original), max: Math.max(decision.max, original) };
 }
 
-export function tradeoffs(original, alternative, direction) {
-  const min = alternative.min - original.min, max = alternative.max - original.max;
-  return { first: direction === 'min' ? max : min, second: direction === 'min' ? min : max,
-    exposure: original.spread === 0 ? alternative.spread - original.spread :
-      (alternative.spread - original.spread) / original.spread, exposureIsPercent: original.spread !== 0 };
+export function evaluateAlternativeScenarios(analysis, overrides) {
+  return analysis.scenarios.map(({ title, values }) => {
+    try { return analysis.evaluate(values, analysis.alternatives[0], overrides).values[0]; }
+    catch (error) { throw Error(title + ': ' + error.message); }
+  });
 }

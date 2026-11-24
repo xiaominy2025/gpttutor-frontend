@@ -5,11 +5,15 @@ import { compactValue, exactValue, matchReferenceScenario, performanceColor, per
 
 test('analytical formatting preserves units, compact magnitude, exact values and meaningful small values', () => {
   assert.equal(compactValue(.06, '0%'), '6.0%');
-  assert.equal(compactValue(663900, '$#,##0'), '$663.9K');
+  assert.equal(compactValue(663900, '$#,##0'), '$664K');
+  assert.equal(compactValue(999500, '$#,##0'), '$1.0M');
+  assert.equal(compactValue(-571200, '$#,##0'), '−$571K');
+  assert.equal(compactValue(4, '0', 'integer'), '4');
+  assert.equal(compactValue(1.025, '0.0', 'continuous'), '1.025');
   assert.equal(compactValue(-1_454_400, '$#,##0'), '−$1.5M');
-  assert.equal(compactValue(1250, '[$-409]0'), '1.3K');
+  assert.equal(compactValue(1250, '[$-409]0'), '1K');
   assert.equal(compactValue(0.00021, '0%'), '0.021%');
-  assert.equal(compactValue(1200, '0" hours"'), '1.2K hours');
+  assert.equal(compactValue(1200, '0" hours"'), '1K hours');
   assert.equal(exactValue(663912.5, '$#,##0'), '$663912.5');
 });
 

@@ -7,14 +7,18 @@ function units(format) {
   return { symbol: currency[symbol] ? symbol : '', percentage, suffix: suffix ? ' ' + suffix.trim() : '' };
 }
 
-export function compactValue(value, format = '') {
+export function compactValue(value, format = '', decisionType) {
   const { symbol, percentage, suffix } = units(format);
   const magnitude = Math.abs(value) * (percentage ? 100 : 1);
-  const divisor = percentage ? 1 : magnitude >= 999_950 ? 1_000_000 : magnitude >= 1000 ? 1000 : 1;
+  const divisor = percentage || decisionType === 'integer' && !symbol ? 1 :
+    magnitude >= 999_500 ? 1_000_000 : magnitude >= 999.95 ? 1000 : 1;
   const scaled = magnitude / divisor;
-  const decimals = scaled > 0 && scaled < .05 ? Math.min(10, Math.ceil(-Math.log10(scaled)) + 1) : 1;
+  const decimals = divisor === 1000 || decisionType === 'integer' && divisor === 1 && !percentage ? 0 :
+    scaled > 0 && scaled < .05 ? Math.min(10, Math.ceil(-Math.log10(scaled)) + 1) : 1;
+  const continuous = decisionType === 'continuous' && divisor === 1 && !percentage;
   const display = scaled > 0 && scaled < 1e-9 ? scaled.toExponential(1) :
-    scaled.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    scaled.toLocaleString('en-US', { minimumFractionDigits: continuous ? 0 : decimals,
+      maximumFractionDigits: continuous ? Math.max(6, decimals) : decimals });
   return (value < 0 ? '−' : '') + symbol + display + (percentage ? '%' : divisor === 1000 ? 'K' : divisor > 1 ? 'M' : '') + suffix;
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decisionValue, resetDecision, suggestedDecision, tradeoffs, updateDecisionRange } from './de-risking.js';
+import { decisionValue, evaluateAlternativeScenarios, resetDecision, suggestedDecision, updateDecisionRange } from './de-risking.js';
 import { sensitivitySampler } from './current-sensitivity.js';
 
 test('decision controls handle integer, continuous, negative and zero originals', () => {
@@ -18,13 +18,15 @@ test('decision controls handle integer, continuous, negative and zero originals'
   assert.deepEqual(resetDecision(edited, 4), { min: 4, max: 7, value: 4, step: 1 });
 });
 
-test('trade-offs respect direction and report absolute changes for zero original exposure', () => {
-  const original = { min: -2, max: 8, spread: 10 };
-  const alternative = { min: -1, max: 6, spread: 7 };
-  assert.deepEqual(tradeoffs(original, alternative, 'max'), { first: 1, second: -2, exposure: -.3, exposureIsPercent: true });
-  assert.equal(tradeoffs(original, alternative, 'min').first, -2);
-  assert.deepEqual(tradeoffs({ min: 0, max: 0, spread: 0 }, alternative, null),
-    { first: -1, second: 6, exposure: 7, exposureIsPercent: false });
+test('alternative scenario evaluation uses every assumption without altering the scenario snapshot', () => {
+  const values = Object.freeze({ demand: 4, price: 6 });
+  const analysis = { scenarios: [{ title: 'High', values }, { title: 'Low', values: { demand: 2, price: 5 } }],
+    alternatives: [{ values: { machines: 4 } }],
+    evaluate: (inputs, decision, overrides) => ({
+      values: [inputs.demand * inputs.price * (overrides.machines ?? decision.values.machines)],
+    }) };
+  assert.deepEqual(evaluateAlternativeScenarios(analysis, { machines: 2 }), [48, 20]);
+  assert.deepEqual(values, { demand: 4, price: 6 });
 });
 
 test('decision overrides retain identical uncertainty samples and expose invalid alternatives', () => {

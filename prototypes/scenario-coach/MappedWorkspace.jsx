@@ -442,7 +442,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           }}/>}
         </PanelHeading>
         <div id="decision-input-content" hidden={!panels.decisionInputs}>
-          <DecisionAlternatives analysis={analysis} critical={critical} decisions={decisions} inspect={inspect}
+          <DecisionAlternatives analysis={analysis} decisions={decisions} inspect={inspect}
             resetToken={decisionReset} change={(key, value) => setDecisionEdits((prior) => ({ ...prior, [key]: value }))}/>
         </div>
       </section>}
@@ -461,7 +461,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     <WorkspaceViews visibility={{ model: panels.model, results: Boolean(analysis && panels.results), decision: decisionVisible }}
       analysis={analysis} canDerisk={canDerisk} onSelect={(key) => {
         if (key === 'decision') {
-          setPanels((prior) => ({ ...prior, decisionInputs: !decisionVisible, decisionResults: !decisionVisible }));
+          setPanels((prior) => decisionVisible ? { ...prior, decisionInputs: false, decisionResults: false } : {
+            ...prior, configuration: editing && prior.configuration, model: (editing || correcting) && prior.model,
+            inputs: false, results: false, sensitivity: false, decisionInputs: true, decisionResults: true,
+          });
           return;
         }
         if (key === 'results') setShowInsights(true);

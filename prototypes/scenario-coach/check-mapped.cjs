@@ -43,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.46/);
+      assert.match(await page.title(), /V0\.47/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -370,10 +370,14 @@ async function check() {
       assert.ok(Number(await sliders.first().inputValue()) > .06);
       await button('Reset exploration').click();
       const decisionControl = workspaceViews.getByRole('button', { name: 'De-risking Analysis', exact: true });
+      const savedCurve = await curvePoint.getAttribute('data-value');
       assert.equal(await decisionControl.getAttribute('aria-pressed'), 'false');
       const decisionInputs = page.locator('#decision-input-content');
       const decisionResults = page.locator('#decision-results-content');
       await decisionControl.click();
+      for (const name of ['Analysis Configuration', 'Data & Model', 'What-If Analysis', 'Scenario Results', 'Sensitivity Analysis']) {
+        assert.equal(await panel(name).getAttribute('aria-expanded'), 'false');
+      }
       await panel('Decision Alternatives').click();
       assert.equal(await decisionControl.getAttribute('aria-pressed'), 'true');
       assert.equal(await panel('De-risking Analysis').getAttribute('aria-expanded'), 'true');
@@ -381,7 +385,8 @@ async function check() {
       assert.equal(await decisionControl.getAttribute('aria-pressed'), 'false');
       await decisionControl.click();
       assert.equal(await panel('Decision Alternatives').getAttribute('aria-expanded'), 'true');
-      assert.match(await decisionInputs.locator('.critical-uncertainty').textContent(), /Sales demand growth/);
+      assert.equal(await decisionInputs.locator('.critical-uncertainty').count(), 0);
+      assert.equal(await decisionResults.locator('.comparison-heading .sensitivity-variable').textContent(), 'Sales demand growth');
       assert.equal(await decisionInputs.getByRole('combobox').count(), 0);
       const machineTrial = decisionInputs.getByRole('slider');
       const minDecision = decisionInputs.getByRole('spinbutton', { name: /Minimum/ });
@@ -389,7 +394,10 @@ async function check() {
       assert.equal(await minDecision.inputValue(), '2');
       assert.equal(await maxDecision.inputValue(), '6');
       assert.equal(await machineTrial.inputValue(), '4');
+      assert.equal(await decisionInputs.getByRole('spinbutton', { name: /increment/ }).count(), 0);
+      await decisionInputs.getByRole('button', { name: /Adjust increment/ }).click();
       assert.equal(await decisionInputs.getByRole('spinbutton', { name: /increment/ }).inputValue(), '1');
+      await decisionInputs.getByRole('button', { name: /Adjust increment/ }).click();
       await minDecision.fill('8');
       await minDecision.press('Enter');
       assert.equal(await minDecision.getAttribute('aria-invalid'), 'true');
@@ -404,47 +412,74 @@ async function check() {
       await minDecision.fill('2');
       await minDecision.press('Enter');
       const savedOutcomes = await currentOutputs();
-      const savedCurve = await curvePoint.getAttribute('data-value');
       const savedAssumptions = await readInputs();
-      const originalDecision = decisionResults.locator('[data-decision="Original Decision"]');
-      const alternativeDecision = decisionResults.locator('[data-decision="Alternative Decision"]');
+      const originalDecision = decisionResults.locator('.decision-comparison [data-decision="Original Decision"]');
+      const alternativeDecision = decisionResults.locator('.decision-comparison [data-decision="Alternative Decision"]');
+      const scenarioComparison = decisionResults.getByRole('region', { name: 'Scenario Comparison' });
+      const scenarioValues = async (name) => JSON.parse(await scenarioComparison.locator('[data-decision="' + name + '"]')
+        .getAttribute('data-outcomes'));
+      const fixedScenarioValues = (await primary.locator('.what-if-reference').evaluateAll((nodes) =>
+        nodes.map((node) => Number(node.dataset.value)))).sort((a, b) => a - b);
+      const exactOriginalScenarios = await scenarioValues('Original Decision');
+      assert.deepEqual([...exactOriginalScenarios].sort((a, b) => a - b), fixedScenarioValues);
+      assert.equal(await scenarioComparison.locator('.scenario-legend').count(), 1);
+      assert.equal(await scenarioComparison.getByText('Trial', { exact: true }).count(), 0);
+      assert.equal(await scenarioComparison.locator('.what-if-current').count(), 0);
       const originalSamples = await originalDecision.getAttribute('data-samples');
       await machineTrial.press('ArrowLeft');
-      assert.equal(await machineTrial.inputValue(), '3');
+      await machineTrial.press('ArrowLeft');
+      assert.equal(await machineTrial.inputValue(), '2');
       await alternativeDecision.waitFor();
       assert.equal(await originalDecision.getAttribute('data-samples'), originalSamples);
       assert.equal(await originalDecision.getAttribute('stroke-dasharray'), '6 4');
       assert.equal(await alternativeDecision.getAttribute('stroke-dasharray'), null);
       const alternativeSamples = JSON.parse(await alternativeDecision.getAttribute('data-samples'));
+      const exactAlternativeScenarios = await scenarioValues('Alternative Decision');
+      const scenarioRows = scenarioComparison.locator('.comparison-scenario-row');
+      for (const row of await scenarioRows.all()) {
+        const [low, high] = await scenarioComparison.evaluate((node) => [Number(node.dataset.min), Number(node.dataset.max)]);
+        for (const marker of await row.locator('.what-if-reference').all()) {
+          const [percent, value] = await marker.evaluate((node) => [parseFloat(node.style.left), Number(node.dataset.value)]);
+          assert.ok(Math.abs(percent - 100 * (value - low) / (high - low)) < .0002);
+        }
+      }
       assert.deepEqual(JSON.parse(originalSamples).map(({ x }) => x), alternativeSamples.map(({ x }) => x));
       for (const sample of decisionCases[label] ?? []) {
         const series = sample.machines === 4 ? JSON.parse(originalSamples) : alternativeSamples;
+        assert.deepEqual(sample.machines === 4 ? exactOriginalScenarios : exactAlternativeScenarios, sample.scenarios);
         for (const { x, y } of sample.points) {
           const actual = series.find((point) => Math.abs(point.x - x) < 1e-12)?.y;
           assert.ok(Math.abs(actual - y) < 1e-5, label + ' Excel decision sample ' + x + ': ' + actual + ' vs ' + y);
         }
       }
       assert.deepEqual(await currentOutputs(), savedOutcomes);
-      assert.equal(await curvePoint.getAttribute('data-value'), savedCurve);
       assert.deepEqual(await readInputs(), savedAssumptions);
-      assert.deepEqual(await readTornado(), staticRanges);
       assert.equal(await decisionResults.getByRole('slider').count(), 0);
-      assert.match(await decisionResults.locator('dt').filter({ hasText: 'Economic exposure change' })
-        .locator('..').innerText(), /−38\.5%/);
+      assert.equal(await decisionResults.getByText('Economic exposure change', { exact: true }).count(), 0);
       if (output) {
         await page.evaluate(() => document.activeElement?.blur());
         await page.mouse.move(0, 0);
         await decisionInputs.locator('..').screenshot({ path: resolve(output, label + '-decision-alternatives.png') });
         await decisionInputs.locator('.decision-unified').screenshot({ path: resolve(output, label + '-editable-range.png') });
-        await decisionResults.getByRole('region', { name: 'Economic Exposure' }).screenshot({ path: resolve(output, label + '-economic-exposure.png') });
+        await scenarioComparison.screenshot({ path: resolve(output, label + '-scenario-comparison.png') });
         await decisionResults.locator('.decision-comparison').screenshot({ path: resolve(output, label + '-curve-comparison.png') });
         await page.screenshot({ path: resolve(output, label + '-de-risking-workspace.png'), fullPage: true });
+        if (width === 1440) {
+          await page.setViewportSize({ width: 1024, height: 900 });
+          await page.screenshot({ path: resolve(output, label + '-de-risking-narrow.png'), fullPage: true });
+          await page.setViewportSize({ width, height: 900 });
+        }
       }
+      await inputsPanel.click();
+      await toggleSensitivity.click();
+      assert.equal(await curvePoint.getAttribute('data-value'), savedCurve);
+      assert.deepEqual(await readTornado(), staticRanges);
       await page.getByLabel(/Sales demand growth slider/).fill('0.08');
       await sensitivity.getByRole('img', { name: /Sensitivity curve for Sales demand growth/ }).waitFor();
       assert.equal(Number(await sliders.first().inputValue()), .08);
-      assert.match(await decisionResults.locator('.critical-uncertainty').textContent(), /Sales demand growth/);
+      assert.equal(await decisionResults.locator('.comparison-heading .sensitivity-variable').textContent(), 'Sales demand growth');
       assert.equal(await alternativeDecision.getAttribute('data-samples'), JSON.stringify(alternativeSamples));
+      assert.deepEqual(await scenarioValues('Alternative Decision'), exactAlternativeScenarios);
       await page.getByRole('button', { name: 'Reset exploration' }).click();
       assert.equal(Number(await page.getByLabel(/Sales demand growth slider/).inputValue()), 0.06);
       await page.getByRole('button', { name: 'Economic Model', exact: true }).click();
@@ -817,6 +852,7 @@ async function check() {
         await decisionResults.getByRole('alert').filter({ hasText: 'Adjust the alternative' }).waitFor();
         assert.equal(await alternativeDecision.count(), 0);
         assert.equal(await originalDecision.getAttribute('data-samples'), validOriginal);
+        await modelControl.click();
       }
       await correct(originalMapping.objective.label, '123');
       await page.getByRole('alert').filter({ hasText: 'Review configuration' }).waitFor();

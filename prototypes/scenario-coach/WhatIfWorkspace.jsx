@@ -33,7 +33,7 @@ function referenceMarkers(points, scale) {
   });
 }
 
-function Scale({ points, scale, value, format, label, onChange, reference, direction }) {
+export function OutcomeScale({ points, scale, value, format, label, onChange, reference, direction, extent }) {
   const movable = Boolean(onChange);
   const renderValue = (number) => compactValue(number, format);
   const markers = referenceMarkers(points, scale);
@@ -41,14 +41,24 @@ function Scale({ points, scale, value, format, label, onChange, reference, direc
   const laneCount = 1 + Math.max(...markers.map(({ lane }) => lane));
   const boundary = position(scale, reference);
   const shade = (value) => performanceColor(value, reference, direction, '#E9B5B5', '#9ACBBD', '#AAB8B7');
+  let background;
+  if (extent) {
+    const [min, max] = extent;
+    const split = Number.isFinite(reference) ? Math.max(min, Math.min(max, reference)) : max;
+    const start = percent(position(scale, min)), end = percent(position(scale, max));
+    const edge = percent(position(scale, split));
+    background = 'linear-gradient(to right, #edf1f2 ' + start + ', ' +
+      shade((min + split) / 2) + ' ' + start + ' ' + edge + ', ' +
+      shade((split + max) / 2) + ' ' + edge + ' ' + end + ', #edf1f2 ' + end + ')';
+  } else if (direction && Number.isFinite(reference) && scale[0] !== scale[1]) {
+    background = 'linear-gradient(to right, ' + shade(scale[0]) + ' ' + percent(boundary) + ', ' +
+      shade(scale[1]) + ' ' + percent(boundary) + ')';
+  }
   return <div className="what-if-scale" data-output={!movable} style={{ '--marker-lanes': laneCount }}>
     <div className="what-if-plot">
       <div className="what-if-track" data-reference={direction ? reference : undefined}
         title={direction && Number.isFinite(reference) ? 'Scenario reference · ' + exactValue(reference, format) : undefined}
-        style={direction && Number.isFinite(reference) && scale[0] !== scale[1] ? {
-          background: 'linear-gradient(to right, ' + shade(scale[0]) + ' ' + percent(boundary) + ', ' +
-            shade(scale[1]) + ' ' + percent(boundary) + ')',
-        } : undefined}/>
+        style={background ? { background } : undefined}/>
       {markers.map(({ value, x, lane, scenarios }) => {
         const detail = scenarios.map(({ title }) => title).join(', ') + ' · ' + exactValue(value, format);
         return <React.Fragment key={value}>
@@ -74,10 +84,10 @@ function Scale({ points, scale, value, format, label, onChange, reference, direc
   </div>;
 }
 
-function ScenarioLegend({ scenarios }) {
+export function ScenarioLegend({ scenarios, showTrial = true }) {
   return <ul className="scenario-legend" aria-label="Scenario colors">
     {scenarios.map(({ title }, i) => <li key={i}><i style={{ '--scenario-color': scenarioColor(i) }} aria-hidden="true"/>{title}</li>)}
-    <li><i className="trial-legend" aria-hidden="true"/>Trial</li>
+    {showTrial && <li><i className="trial-legend" aria-hidden="true"/>Trial</li>}
   </ul>;
 }
 
@@ -93,7 +103,7 @@ export function WhatIfInputs({ analysis, trial, baseline, change, reset, inspect
       const [low, high] = scenarioRange(analysis.scenarios, key);
       const confirmed = analysis.confirmedInputs[key];
       return <div className="what-if-line" key={key} data-selected={selected === key}><h3>{title}</h3>
-        <Scale points={points} scale={[Math.min(low, confirmed), Math.max(high, confirmed)]} value={value}
+        <OutcomeScale points={points} scale={[Math.min(low, confirmed), Math.max(high, confirmed)]} value={value}
           format={inspect(input)?.format} label={title} onChange={(next) => change(key, next)}/>
       </div>;
     })}
@@ -112,7 +122,7 @@ function Outcome({ measure, points, value, format, primary, reference, direction
   }, [scale[0], scale[1], extent]);
   return <div className="what-if-line" data-primary={primary}><h3>{measure.title}</h3>
     {primary && <ScenarioLegend scenarios={scenarios}/>}
-    <Scale points={points} scale={scale} value={value} format={format} label={measure.title} direction={direction} reference={reference}/>
+    <OutcomeScale points={points} scale={scale} value={value} format={format} label={measure.title} direction={direction} reference={reference}/>
   </div>;
 }
 
