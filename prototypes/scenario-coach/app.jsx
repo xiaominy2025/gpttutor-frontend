@@ -12,6 +12,7 @@ import { confirmDiscoveredSetup, reviewConfirmedSetup } from './discovery-setup.
 import DiscoveryReview from './DiscoveryReview.jsx';
 import MappedWorkspace from './MappedWorkspace.jsx';
 import IconAction from './IconAction.jsx';
+import { ExportActions, WorkspaceViews } from './WorkspaceToolbar.jsx';
 import { createAnalysis, keyOf } from './mapped-analysis.js';
 import { migrateDecision, proposedMapping } from './proposed-decision.js';
 import { checkWorkbook, editedSheets } from './workbook-state.js';
@@ -31,7 +32,7 @@ const inputNumber = (event) => event.target.value === '' ? '' : Number(event.tar
 const scenarioInputs = (scenario) => Object.fromEntries(keys.map((key) => [key, scenario[key]]));
 
 function ProjectAction({ kind, name, disabled, onClick }) {
-  return <IconAction icon={{ new: 'plus', open: 'folder', save: 'save' }[kind]} label={name} disabled={disabled} onClick={onClick}/>;
+  return <IconAction icon={{ new: 'plus', open: 'folderOpen', save: 'save' }[kind]} label={name} disabled={disabled} onClick={onClick}/>;
 }
 
 function App() {
@@ -215,9 +216,10 @@ function App() {
   const upload = <div className="file-line">
     <input hidden ref={workbookPicker} aria-label="Excel economic model" disabled={busy}
       type="file" accept=".xlsx" onChange={(event) => load(event, false)}/>
-    <IconAction icon="upload" label="Upload Excel" disabled={busy || pendingCorrection} onClick={() => workbookPicker.current.click()}>Upload Excel</IconAction>
-    <div><span>{file?.name ?? 'No Excel workbook loaded.'}</span>
-      <p role="status">{busy ? 'Reading local file…' : status}</p></div>
+    <IconAction icon="upload" label={file ? 'Replace Economic Model' : 'Upload Economic Model'} disabled={busy || pendingCorrection}
+      onClick={() => workbookPicker.current.click()}/>
+    <div><span>{file?.name ?? 'Upload Economic Model'}</span>
+      <p role="status">{busy ? 'Reading local file…' : file ? status : 'Excel workbook (.xlsx)'}</p></div>
   </div>;
   return <>
     <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
@@ -230,13 +232,17 @@ function App() {
         <div className="toolbar" role="group" aria-label="Project controls">
           <ProjectAction kind="new" name="New Project" disabled={busy || pendingCorrection} onClick={() =>
             canReplace() && replace(null, [], structuredClone(initialSettings), false, 'New project')}/>
-          <ProjectAction kind="open" name="Open Project" disabled={busy || pendingCorrection} onClick={() => projectPicker.current.click()}/>
-          <ProjectAction kind="save" name="Save Project" disabled={busy || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={save}/>
+          <ProjectAction kind="open" name="Open Project (.json)" disabled={busy || pendingCorrection} onClick={() => projectPicker.current.click()}/>
+          <ProjectAction kind="save" name="Save Project (.json)" disabled={busy || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={save}/>
           <input hidden ref={projectPicker} type="file" accept=".json" onChange={(event) => load(event, true)}/>
-          <div id="scenario-project-exports"/>
+          <div id="scenario-project-exports">{!mappedWorkspace && <ExportActions/>}</div>
         </div>
       </div>
-      {!mappedWorkspace && upload}
+      {!mappedWorkspace && <div className="workbench mapped-workspace">
+        {upload}
+        <WorkspaceViews/>
+        {!file && <section className="workspace-start">Upload an Excel economic model or open an existing analysis project.</section>}
+      </div>}
       {(error || analysis.error) && <p className="error" role="alert">{error || analysis.error}</p>}
       {file && mapped?.migration && <section>
         <h2>Review the proposed decision</h2>

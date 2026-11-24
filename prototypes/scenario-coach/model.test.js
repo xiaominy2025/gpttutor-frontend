@@ -52,6 +52,17 @@ test('project validates before restore and rejects unsupported bytes', async () 
   await assert.rejects(validateWorkbook(new Uint8Array(2_000_001)), /2 MB/);
 });
 
+test('worksheet-mapped drafts can retain blank input rows and scenario review on reopen', async () => {
+  const workspace = { confirmed: false, edits: [], review: ['scenarios:2:4'], mapping: {
+    direction: 'max', variables: [{ input: null, label: null }], inputs: [{ input: null, label: null }],
+    scenarios: [{ name: null, sources: {} }], objective: { cells: [] }, secondary: [],
+  } };
+  const project = { application: 'engent-labs-scenario-coach', version: 3, file: { name: 'draft.xlsx', data: 'AA==' }, workspace };
+  assert.deepEqual((await openProject(JSON.stringify(project))).workspace, workspace);
+  workspace.confirmed = true;
+  await assert.rejects(openProject(JSON.stringify(project)), /valid worksheet-mapped project/);
+});
+
 test('verified project round trip preserves exact workbook bytes and settings', { skip: !process.env.SCENARIO_REFERENCE_WORKBOOK }, async () => {
   const bytes = await readFile(process.env.SCENARIO_REFERENCE_WORKBOOK);
   await validateWorkbook(bytes);

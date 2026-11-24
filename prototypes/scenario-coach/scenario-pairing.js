@@ -8,7 +8,7 @@ export function planScenarioMappings(before, after, sheets, resolve, explicit = 
   const suggestions = [], review = [], cleared = [];
   for (const [index, variable] of after.variables.entries()) {
     const previous = before.variables[index];
-    if (!previous || (keyOf(previous.input) === keyOf(variable.input) && keyOf(previous.label) === keyOf(variable.label))) continue;
+    if (!variable.input || !previous || (keyOf(previous.input) === keyOf(variable.input) && keyOf(previous.label) === keyOf(variable.label))) continue;
     if (sheets.find(({ name }) => name === variable.input.sheet)?.cells[variable.input.cell]?.formula !== undefined) continue;
     for (const [i, scenario] of after.scenarios.entries()) {
       const id = 'scenarios:' + (index + 1) + ':' + (i + 2);
@@ -23,6 +23,35 @@ export function planScenarioMappings(before, after, sheets, resolve, explicit = 
     }
   }
   return { suggestions, review, cleared };
+}
+
+export function planScenarioColumn(mapping, index, sheets, resolve, explicit) {
+  const { name, sources } = mapping.scenarios[index];
+  const heading = parts(name);
+  if (!heading || mapping.scenarios.some((other, i) => i !== index && keyOf(other.name) === keyOf(name))) return [];
+  const [column, headerRow] = heading;
+  const peers = mapping.scenarios.flatMap((other, i) => {
+    const location = parts(other.name);
+    if (i === index || other.name?.sheet !== name.sheet || location?.[1] !== headerRow) return [];
+    const rows = new Map(mapping.variables.flatMap(({ input }) => {
+      const key = keyOf(input), source = other.sources[key], cell = parts(source);
+      return input && source?.sheet === name.sheet && cell?.[0] === location[0] && Number(cell[1]) > Number(headerRow)
+        ? [[key, cell[1]]] : [];
+    }));
+    return new Set(rows.values()).size >= 2 ? [rows] : [];
+  });
+  return mapping.variables.flatMap(({ input, label }, variable) => {
+    const id = 'scenarios:' + (variable + 1) + ':' + (index + 2);
+    if (!input || explicit.has(id) || sheets.find(({ name }) => name === input.sheet)?.cells[input.cell]?.formula !== undefined) return [];
+    const key = keyOf(input);
+    const rows = new Set(peers.map((peer) => peer.get(key)).filter(Boolean));
+    if (rows.size !== 1) return [];
+    const ref = { sheet: name.sheet, cell: column + [...rows][0] };
+    const previous = sources[key];
+    if (!Number.isFinite(resolve(ref)) || keyOf(previous) === keyOf(ref)) return [];
+    return [{ id, role: 'Scenario assumption', ref, explicit: name, previous, scenario: index, variable,
+      context: (resolve(label) || input.cell) + ' · ' + resolve(name) }];
+  });
 }
 
 function findAssumption(before, variable, header, scenarioIndex, sheets, resolve) {

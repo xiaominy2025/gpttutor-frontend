@@ -92,6 +92,9 @@ main { max-width: 1440px; }
 .objective-controls input[type="radio"] { width: 17px; height: 17px; min-height: 0; padding: 0; margin: 0; cursor: inherit; }
 .mapped-workspace .sheet-grid td:focus-visible, .configuration-panel .mapping-entry:focus-visible { outline-offset: -2px; }
 .configuration-panel .table-wrap { position: relative; max-width: 100%; }
+.configuration-panel details > .table-wrap { overflow-x: auto; overflow-y: hidden; padding-block: 2px; }
+.scenario-table-actions { float: right; margin-inline-start: .5rem; }
+.scenario-table-actions:empty { display: none; }
 .configuration-panel .mapping-entry small { max-width: 8rem; white-space: normal; overflow-wrap: anywhere; }
 .configuration-panel .mapping-entry[data-status="Missing mapping"] { color: #596976; }
 .configuration-panel .mapping-entry[data-status="Invalid reference"] { background: #fbe9eb; color: #881f31; }
@@ -126,7 +129,8 @@ main { max-width: 1440px; }
 .scenario-icon-tooltip { display: none; position: absolute; z-index: 8; bottom: calc(100% + 4px); left: 0; width: max-content;
   max-width: 14rem; background: #263d37; color: white; border-radius: 4px; padding: .25rem .45rem; font-size: .75rem; white-space: normal; }
 .scenario-icon-action:not(.has-label):is(:hover, :focus-visible) .scenario-icon-tooltip { display: block; }
-.export-actions { margin-block: .6rem; }
+.export-actions { display: flex; gap: 8px; padding-inline-start: 9px; border-inline-start: 1px solid #c6d5d2; }
+.workspace-start { grid-column: 1 / -1; margin-top: .25rem; }
 .workbench-top, .file-line, .view-heading, .view-switch, .control-heading {
   display: flex; align-items: center; gap: .65rem; flex-wrap: wrap;
 }

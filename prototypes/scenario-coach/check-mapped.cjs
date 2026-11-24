@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { readFile, mkdir } = require('node:fs/promises');
 const { resolve } = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { unzipSync, strFromU8 } = require('fflate');
 async function drag(page, first, last) {
   await last.scrollIntoViewIfNeeded();
   await first.scrollIntoViewIfNeeded();
@@ -25,8 +26,32 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      await page.locator('input[type="file"][accept=".xlsx"]').setInputFiles(filename);
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const modelExport = button('Export Economic Model (.xlsx)');
+      const analysisExport = button('Export Complete Analysis (.xlsx)');
+      const uploads = button('Upload Economic Model');
+      const workspaceViews = page.getByRole('group', { name: 'Workbook views' });
+      await page.getByText('Upload an Excel economic model or open an existing analysis project.').waitFor();
+      for (const control of [button('New Project'), button('Open Project (.json)'), uploads]) assert.ok(await control.isEnabled());
+      for (const control of [button('Save Project (.json)'), modelExport, analysisExport, ...await workspaceViews.getByRole('button').all()]) {
+        assert.ok(await control.isDisabled());
+      }
+      assert.equal(await page.locator('.configuration-panel').count(), 0);
+      assert.notEqual(await modelExport.locator('path').getAttribute('d'), await analysisExport.locator('path').getAttribute('d'));
+      if (output && width === 1440) await page.screenshot({ path: resolve(output, 'initial-workspace.png') });
+      const [uploadFile] = await Promise.all([page.waitForEvent('filechooser'), uploads.click()]);
+      await uploadFile.setFiles(filename);
       await page.getByText(/Configuration requires review/).waitFor();
+      assert.ok(await modelExport.isEnabled());
+      assert.ok(await analysisExport.isDisabled());
+      const [replacement] = await Promise.all([page.waitForEvent('filechooser'), button('Replace Economic Model').click()]);
+      const dismissed = page.waitForEvent('dialog').then(async (dialog) => {
+        assert.match(dialog.message(), /Discard unsaved project changes/);
+        await dialog.dismiss();
+      });
+      await replacement.setFiles({ name: 'cancelled.xlsx', mimeType: 'application/octet-stream', buffer: await readFile(filename) });
+      await dismissed;
+      assert.equal(await page.getByText('cancelled.xlsx', { exact: true }).count(), 0);
       const decisions = page.getByRole('table', { name: 'Decision Variables' });
       assert.equal(await decisions.locator('tbody tr').count(), 1);
       assert.equal(await decisions.getByRole('button').count(), 0);
@@ -34,13 +59,12 @@ async function check() {
       assert.equal(await page.getByRole('table', { name: 'Uncertain Variables and Scenarios' }).getByRole('rowheader').count(), 4);
       assert.equal(await page.getByRole('table', { name: 'Uncertain Variables and Scenarios' })
         .getByText('Unit price growth', { exact: true }).count(), 1);
-      assert.equal(await page.getByRole('button', { name: 'Upload Excel' }).count(), 1);
-      const workspaceViews = page.getByRole('group', { name: 'Workbook views' });
+      assert.equal(await page.getByRole('button', { name: 'Replace Economic Model' }).count(), 1);
       assert.equal(await workspaceViews.getByRole('button').count(), 4);
       assert.equal(await page.locator('.output-panel').getByRole('group', { name: 'Workbook views' }).count(), 0);
       if (width === 1440) {
         const nav = await workspaceViews.boundingBox();
-        const upload = await page.getByRole('button', { name: 'Upload Excel' }).boundingBox();
+        const upload = await page.getByRole('button', { name: 'Replace Economic Model' }).boundingBox();
         const left = await page.locator('.configuration-panel').boundingBox();
         const right = await page.locator('.output-panel > section').boundingBox();
         assert.equal(nav.x, right.x);
@@ -48,6 +72,10 @@ async function check() {
         assert.equal(left.y, right.y);
         assert.ok(Math.abs(upload.y - nav.y) < 10);
         if (output) await page.screenshot({ path: resolve(output, 'workspace-navigation.png') });
+        if (output) {
+          await page.mouse.move(0, 0);
+          await page.locator('.workbench-top').screenshot({ path: resolve(output, 'project-export-toolbar.png') });
+        }
       }
       assert.equal(await page.getByRole('button', { name: 'Edit Mappings' }).evaluate((element) => element.offsetWidth), 44);
       assert.equal(await decisions.getByText('Output slot').count(), 0);
@@ -58,6 +86,69 @@ async function check() {
         .screenshot({ path: resolve(output, label + '-objectives.png') });
       assert.ok(await page.getByRole('button', { name: 'Scenario Results', exact: true }).isDisabled());
       await page.getByRole('button', { name: 'Edit Mappings' }).click();
+      const undoMapping = button('Undo mapping change');
+      const configurationPanel = page.locator('.configuration-panel');
+      const selectedTarget = configurationPanel.locator('[aria-selected="true"]');
+      for (const [action, id, labelId] of [['Add variable', 'scenarios:5:1', 'scenarios:5:0'],
+        ['Add decision variable', 'decisions:1:1', 'decisions:1:0'], ['Add output', 'outputs:3:1', 'outputs:3:0']]) {
+        await button(action).click();
+        assert.equal(await selectedTarget.getAttribute('data-mapping-id'), id);
+        assert.equal(await selectedTarget.getAttribute('data-status'), 'Missing mapping');
+        assert.equal(await selectedTarget.evaluate((node) => node === document.activeElement), true);
+        if (output && width === 1440) {
+          await page.mouse.move(0, 0);
+          await selectedTarget.locator('xpath=ancestor::details')
+            .screenshot({ path: resolve(output, action.toLowerCase().replaceAll(' ', '-') + '.png') });
+        }
+        const labelCell = configurationPanel.locator('[data-mapping-id="' + labelId + '"]');
+        await labelCell.click();
+        assert.equal(await selectedTarget.getAttribute('data-mapping-id'), labelId);
+        await undoMapping.click();
+      }
+      await button('Add output').click();
+      if (label === 'original') await page.getByLabel('Worksheet', { exact: true }).selectOption('Capital planning economic model');
+      await page.locator('.sheet-grid [data-cell="C46"]').click();
+      const related = page.getByRole('dialog', { name: 'Suggested related mappings' });
+      await related.getByRole('checkbox', { name: /^Accept label/ }).waitFor();
+      await button('Decline all suggestions').click();
+      assert.match(await configurationPanel.locator('[data-mapping-id="outputs:3:1"]').innerText(), /C46/);
+      assert.equal(await page.getByRole('radio', { checked: true }).count(), 0);
+      await undoMapping.click();
+      await undoMapping.click();
+      if (label === 'second') {
+        for (const [action, source, id] of [['Add variable', 'B16', 'scenarios:5:1'],
+          ['Add decision variable', 'B18', 'decisions:1:1']]) {
+          await button(action).click();
+          await page.locator('.sheet-grid [data-cell="' + source + '"]').click();
+          await related.getByRole('checkbox', { name: /^Accept label/ }).waitFor();
+          await button('Accept selected suggestions').click();
+          assert.match(await configurationPanel.locator('[data-mapping-id="' + id + '"]').innerText(), new RegExp(source));
+          for (let i = 0; i < 3; i++) await undoMapping.click();
+        }
+      }
+      if (label === 'second') await button('Remove scenario Strong economy').click();
+      await button('Add scenario').click();
+      assert.equal(await selectedTarget.getAttribute('data-mapping-id'), label === 'second' ? 'scenarios:0:4' : 'scenarios:0:5');
+      assert.equal(await selectedTarget.getAttribute('data-status'), 'Missing mapping');
+      if (output && width === 1440) {
+        await page.mouse.move(0, 0);
+        await selectedTarget.locator('xpath=ancestor::details').screenshot({ path: resolve(output, 'add-scenario.png') });
+      }
+      if (label === 'second') {
+        await page.locator('.sheet-grid [data-cell="D8"]').click();
+        const suggestions = related.getByRole('checkbox', { name: /^Accept scenario assumption/ });
+        assert.equal(await suggestions.count(), 4);
+        await suggestions.last().uncheck();
+        await button('Accept selected suggestions').click();
+        assert.match(await configurationPanel.locator('[data-mapping-id="scenarios:1:4"]').innerText(), /D9/);
+        assert.equal(await configurationPanel.locator('[data-mapping-id="scenarios:4:4"]').getAttribute('data-status'), 'Missing mapping');
+        await undoMapping.click();
+        await undoMapping.click();
+      }
+      await undoMapping.click();
+      if (label === 'second') await undoMapping.click();
+      assert.ok(await configurationPanel.locator('details > .table-wrap').evaluateAll((nodes) =>
+        nodes.every((node) => node.scrollHeight <= node.clientHeight + 1)));
       await page.getByRole('radio', { name: 'Make Profit change primary' }).check();
       const radio = await page.getByRole('radio', { name: 'Make Profit change primary' }).boundingBox();
       assert.equal(radio.width, 17);
@@ -163,22 +254,28 @@ async function check() {
       await page.getByRole('button', { name: 'Apply model edit' }).click();
       await page.getByRole('cell', { name: /^A1 V0.3 export validation/ }).waitFor();
       assert.ok(await page.getByRole('button', { name: 'Scenario Results', exact: true }).isDisabled());
-      assert.ok(await page.getByRole('button', { name: 'Save Project' }).isDisabled());
+      assert.ok(await page.getByRole('button', { name: 'Save Project (.json)' }).isDisabled());
       await page.getByRole('button', { name: 'Correct Model' }).click();
       await page.getByRole('group', { name: 'Pending model corrections' }).waitFor();
       await page.getByRole('button', { name: 'Continue correcting' }).click();
       await page.getByRole('button', { name: 'Confirm Model Corrections' }).click();
       await page.getByText(/Analysis is stale/).waitFor();
+      assert.ok(await analysisExport.isDisabled());
+      assert.ok(await modelExport.isEnabled());
       await page.getByText('Configuration confirmed').waitFor();
       if (width === 1440) assert.equal(await divider.getAttribute('aria-valuenow'), priorSplit);
       if (output) await page.screenshot({ path: resolve(output, label + '-restored-workspace.png') });
       await page.getByRole('button', { name: 'Refresh analysis' }).click();
 
-      for (const [control, suffix] of [['Export Excel Model', 'model'], ['Export Complete Analysis', 'analysis']]) {
+      for (const [control, suffix] of [['Export Economic Model (.xlsx)', 'model'], ['Export Complete Analysis (.xlsx)', 'analysis']]) {
         const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: control }).click()]);
+        const parts = unzipSync(await readFile(await download.path()));
+        const manifest = strFromU8(parts['xl/workbook.xml']);
+        assert.equal(manifest.includes('Scenario Results'), suffix === 'analysis');
+        assert.equal(manifest.includes('Sensitivity Analysis'), suffix === 'analysis');
         if (output) await download.saveAs(resolve(output, label + '-' + suffix + '.xlsx'));
       }
-      const [project] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project' }).click()]);
+      const [project] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project (.json)' }).click()]);
       const bytes = await readFile(await project.path());
       const payload = JSON.parse(bytes);
       assert.equal(payload.version, 3);
@@ -186,7 +283,7 @@ async function check() {
       assert.deepEqual(Buffer.from(payload.file.data, 'base64'), await readFile(filename));
       assert.equal(payload.workspace.edits.length, 2);
       await page.getByRole('button', { name: 'New Project' }).click();
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open Project' }).click()]);
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open Project (.json)' }).click()]);
       await chooser.setFiles({ name: 'workspace.json', mimeType: 'application/json', buffer: bytes });
       await page.getByText('Project opened').waitFor();
       await page.getByText('Configuration confirmed').waitFor();
@@ -369,7 +466,7 @@ async function check() {
       await page.getByRole('button', { name: 'Undo mapping change' }).click();
       assert.equal(await decisions.locator('tbody tr').count(), 1);
       await page.getByRole('button', { name: 'Edit Mappings' }).click();
-      await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project' }).click()]);
+      await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project (.json)' }).click()]);
       await page.getByText('Project download started').waitFor();
       if (label === 'original') {
         const original = payload.workspace.mapping;
@@ -382,13 +479,13 @@ async function check() {
             slot, name: null, sources: { [JSON.stringify([sheet, cell])]: ref(cell) },
           })),
         } } };
-        const [oldFile] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open Project' }).click()]);
+        const [oldFile] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open Project (.json)' }).click()]);
         await oldFile.setFiles({ name: 'legacy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy)) });
         await page.getByRole('heading', { name: 'Review the proposed decision' }).waitFor();
-        assert.ok(await page.getByRole('button', { name: 'Save Project' }).isDisabled());
+        assert.ok(await page.getByRole('button', { name: 'Save Project (.json)' }).isDisabled());
         await page.getByRole('button', { name: /^Alternative 1 / }).click();
         assert.ok(await page.getByRole('button', { name: 'Scenario Results', exact: true }).isDisabled());
-        const [savedMigration] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project' }).click()]);
+        const [savedMigration] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project (.json)' }).click()]);
         const migrated = JSON.parse(await readFile(await savedMigration.path()));
         assert.equal(migrated.version, 3);
         assert.deepEqual(migrated.workspace.legacyMapping, legacy.workspace.mapping);

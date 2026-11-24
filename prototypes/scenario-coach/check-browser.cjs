@@ -126,7 +126,7 @@ async function check() {
       const newProject = page.getByRole('button', { name: 'New Project' });
       const dismiss = page.waitForEvent('dialog').then((dialog) => dialog.dismiss());
       await Promise.all([dismiss, newProject.click()]);
-      const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project' }).click()]);
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project (.json)' }).click()]);
       const saved = await readFile(await download.path());
       const data = JSON.parse(saved);
       assert.equal(createHash('sha256').update(Buffer.from(data.file.data, 'base64')).digest('hex'),
@@ -136,7 +136,7 @@ async function check() {
       assert.deepEqual(data.settings.confirmedSetup.variables.map(({ cell }) => cell), ['B8', 'B9', 'B10', 'B11']);
       await newProject.click();
       assert.equal(await worksheet.count(), 0);
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open Project' }).click()]);
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open Project (.json)' }).click()]);
       await chooser.setFiles({ name: 'restored.scenario.json', mimeType: 'application/json', buffer: saved });
       await page.getByText('Project opened', { exact: true }).waitFor();
       await page.getByText(/User-confirmed mappings/).waitFor();

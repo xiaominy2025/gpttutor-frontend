@@ -5,12 +5,13 @@ import { addressOf, createAnalysis, keyOf } from './mapped-analysis.js';
 import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
 import { downloadWorkbook } from './workbook-export.js';
 import IconAction from './IconAction.jsx';
+import { ExportActions, WorkspaceViews } from './WorkspaceToolbar.jsx';
 import Configuration from './Configuration.jsx';
 import { carryReview } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
 import { planRelatedMappings } from './variable-pairing.js';
 import { replaceInputs, trackPrimary, validateUniqueInputs } from './mapping-transaction.js';
-import { applyScenarioMappings, planScenarioMappings } from './scenario-pairing.js';
+import { applyScenarioMappings, planScenarioColumn, planScenarioMappings } from './scenario-pairing.js';
 import { inRectangle, useGridDrag } from './grid-selection.js';
 import { formatExcelValue } from './excel-display.js';
 
@@ -33,7 +34,7 @@ function useValidation(sheets, project) {
 export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload }) {
   const [tab, setTab] = useState('Economic Model');
   const [sheetName, setSheetName] = useState(() => {
-    const mappedSheet = project.mapping.variables[0]?.input.sheet;
+    const mappedSheet = project.mapping.variables.find(({ input }) => input)?.input.sheet;
     return sheets.some(({ name }) => name === mappedSheet) ? mappedSheet : sheets[0].name;
   });
   const [selection, setSelection] = useState([]);
@@ -161,10 +162,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   function applyExplicit(plan) {
     const explicit = new Set(plan.assignments.map(({ target }) => target.id));
-    const scenarioPlan = planScenarioMappings(project.mapping, plan.mapping, validation.sheets, resolve, explicit);
+    const headers = plan.assignments.filter(({ target, ref }) => target.scenarioHeader !== undefined && ref &&
+      keyOf(target.ref) !== keyOf(ref)).map(({ target }) => target.scenarioHeader);
+    const related = { stage: 'suggestions', before: project.mapping, mapping: plan.mapping, explicit, headers, variableSuggestions: plan.suggestions };
+    const scenarioPlan = relatedScenarios(related, []);
     const cleared = new Set([...plan.cleared, ...scenarioPlan.cleared]);
     changeMapping(plan.mapping, [...new Set([...review, ...plan.review, ...scenarioPlan.review])].filter((id) => !cleared.has(id)), true);
-    const related = { stage: 'suggestions', before: project.mapping, mapping: plan.mapping, explicit, variableSuggestions: plan.suggestions };
     const accepted = plan.suggestions.map(({ id }) => id);
     const scenarios = relatedScenarios(related, accepted);
     if (plan.suggestions.length || scenarios.suggestions.length) setPreview({ ...related, scenarios,
@@ -178,7 +181,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     return replacements.length ? replaceInputs(next, replacements) : next;
   }
   function relatedScenarios(plan, accepted) {
-    return planScenarioMappings(plan.before, applyRelatedVariables(plan, accepted), validation.sheets, resolve, plan.explicit);
+    const mapping = applyRelatedVariables(plan, accepted);
+    const scenarioPlan = planScenarioMappings(plan.before, mapping, validation.sheets, resolve, plan.explicit);
+    const columnSuggestions = plan.headers.flatMap((index) =>
+      planScenarioColumn(mapping, index, validation.sheets, resolve, plan.explicit));
+    const byId = new Map([...scenarioPlan.suggestions, ...columnSuggestions].map((item) => [item.id, item]));
+    return { ...scenarioPlan, suggestions: [...byId.values()],
+      review: [...new Set([...scenarioPlan.review, ...columnSuggestions.map(({ id }) => id)])] };
   }
   function toggleSuggestion(id) {
     try {
@@ -322,7 +331,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   async function exportModel(includeResults) {
     try {
       if (correcting) return;
-      if (!current) throw Error(validation.workbookError);
+      if (!current && project.edits.length) throw Error(validation.workbookError);
       if (includeResults && !analysis) throw Error('Confirm a valid analysis setup before exporting results.');
       await downloadWorkbook(bytes, project.edits, validation, includeResults ? analysis : null, reference, file.name);
       setError('');
@@ -368,10 +377,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   return <div className="workbench mapped-workspace" data-correcting={correcting}
     style={{ '--config-share': proportion + 'fr', '--model-share': (100 - proportion) + 'fr' }}>
-    {exportToolbar && createPortal(<div className="view-switch export-actions">
-      <IconAction icon="download" label="Export Excel Model" disabled={!current || correcting} onClick={() => exportModel(false)}/>
-      <IconAction icon="download" label="Export Complete Analysis" disabled={!analysis} onClick={() => exportModel(true)}/>
-    </div>, exportToolbar)}
+    {exportToolbar && createPortal(<ExportActions onModel={!correcting && (current || !project.edits.length) ? () => exportModel(false) : undefined}
+      onAnalysis={analysis ? () => exportModel(true) : undefined}/>, exportToolbar)}
     {upload}
     <div className="configuration-stack">
       <Configuration project={project} resolve={resolve} inspect={inspect} editing={editing} correcting={correcting} toggle={toggleEditing}
@@ -418,11 +425,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
       }}/>
-    <div className="view-switch workspace-views" role="group" aria-label="Workbook views">
-      {['Economic Model', 'Scenario Results', 'Sensitivity', 'Decision Exploration'].map((view) =>
-        <button key={view} disabled={view !== 'Economic Model' && !analysis} aria-pressed={tab === view}
-          onClick={() => { setTab(view); setCurveKey(''); }}>{view}</button>)}
-    </div>
+    <WorkspaceViews active={tab} analysis={analysis} onSelect={(view) => { setTab(view); setCurveKey(''); }}/>
     <div className="output-panel">
       <section>
         {tab === 'Economic Model' && <>

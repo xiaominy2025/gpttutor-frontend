@@ -3,9 +3,9 @@ import { validateSettings, validateWorkbook, workbookSizeLimit } from './model.j
 const validRef = (ref) => ref !== null && typeof ref === 'object' && typeof ref.sheet === 'string' &&
   /^[A-Z]{1,3}[1-9]\d{0,6}$/.test(ref.cell);
 const optional = (ref) => ref == null || validRef(ref);
-function validMapping(mapping, version) {
+function validMapping(mapping, version, confirmed) {
   if (!mapping || !['min', 'max'].includes(mapping.direction)) return false;
-  const item = (entry) => entry && validRef(entry.input) && optional(entry.label);
+  const item = (entry) => entry && (validRef(entry.input) || (version === 3 && !confirmed && entry.input === null)) && optional(entry.label);
   const source = (entry) => entry && optional(entry.name) && entry.sources && typeof entry.sources === 'object' &&
     !Array.isArray(entry.sources) && Object.values(entry.sources).every(optional);
   const output = (entry) => entry && optional(entry.label) && Array.isArray(entry.cells) && entry.cells.every(optional) &&
@@ -37,9 +37,10 @@ export async function openProject(text) {
     const { workspace } = project;
     const { mapping } = workspace ?? {};
     if (!workspace || typeof workspace.confirmed !== 'boolean' || !Array.isArray(workspace.edits) ||
-      !validMapping(mapping, project.version) ||
-      (workspace.review !== undefined && (!Array.isArray(workspace.review) || workspace.review.length > 64 ||
-        workspace.review.some((id) => typeof id !== 'string' || !/^(scenarios|decisions|outputs):[0-9]{1,2}:[01]$/.test(id)))) ||
+      !validMapping(mapping, project.version, workspace.confirmed) ||
+      (workspace.review !== undefined && (!Array.isArray(workspace.review) || workspace.review.length > 300 ||
+        workspace.review.some((id) => typeof id !== 'string' ||
+          !/^(scenarios:\d{1,2}:\d{1,2}|(decisions|outputs):\d{1,2}:[01])$/.test(id)))) ||
       (workspace.reference !== undefined && (!Number.isInteger(workspace.reference) || workspace.reference < 0 ||
         workspace.reference >= Math.max(1, mapping.scenarios.length)))) throw Error('Choose a valid worksheet-mapped project.');
   }

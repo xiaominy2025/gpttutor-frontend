@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { keyOf } from './mapped-analysis.js';
 import { replaceInputs } from './mapping-transaction.js';
-import { applyScenarioMappings, planScenarioMappings } from './scenario-pairing.js';
+import { applyScenarioMappings, planScenarioColumn, planScenarioMappings } from './scenario-pairing.js';
 
 const ref = (cell, sheet = 'Model') => ({ cell, sheet });
 const variable = (row) => ({ input: ref('B' + row), label: ref('A' + row) });
@@ -44,6 +44,17 @@ test('correcting labels on the reported one-row offset restores B9 through D11 s
   const plan = planScenarioMappings(stale, { ...stale, variables: mapping.variables }, [model], resolver([model]));
   assert.deepEqual(plan.suggestions.map(({ ref }) => ref.cell),
     ['B9', 'C9', 'D9', 'B10', 'C10', 'D10', 'B11', 'C11', 'D11']);
+});
+
+test('a newly mapped scenario heading uses agreeing peer rows and leaves conflicts for manual mapping', () => {
+  const newColumn = { ...mapping, scenarios: [...mapping.scenarios.slice(0, 2), { name: ref('D8'), sources: {} }] };
+  const resolve = resolver([model]);
+  assert.deepEqual(planScenarioColumn(newColumn, 2, [model], resolve, new Set()).map(({ ref }) => ref.cell), ['D9', 'D10', 'D11']);
+  const conflicting = { ...newColumn, scenarios: [
+    newColumn.scenarios[0], makeScenario('C', [9, 11, 10]), newColumn.scenarios[2],
+  ] };
+  assert.deepEqual(planScenarioColumn(conflicting, 2, [model], resolve, new Set()).map(({ ref }) => ref.cell), ['D9']);
+  assert.deepEqual(planScenarioColumn(conflicting, 2, [model], resolve, new Set(['scenarios:1:4'])), []);
 });
 
 test('label review finds a separate table with different row offsets and respects explicit mappings', () => {
