@@ -56,10 +56,15 @@ for (const phase of phases) {
     heading.push('', '### ' + row.id, '', row.source, '', 'Business context', '', row.businessContext || '(None)', '',
       'Discover Insights (' + row.insights.source + ')', '', ...row.insights.text.map((line) => '- ' + line));
     for (const response of row.responses) heading.push('', '#### Arm ' + response.arm, '', 'Model context', '',
-      '~~~json', JSON.stringify(response.context, null, 2), '~~~', '', 'Actual AI response', '', response.draft ?? response.unavailable);
+      '~~~json', JSON.stringify(response.context, null, 2), '~~~', '', 'Actual AI response', '', response.draft ?? response.unavailable,
+      '', 'Automated factual assessment', '', response.audit
+        ? '~~~json\n' + JSON.stringify(response.audit, null, 2) + '\n~~~' : 'No draft to assess.');
     heading.push('', 'Blind quality comparison', '', ...row.judgments.map((judgment) =>
       judgment?.why ? '- Scores (left/right) ' + JSON.stringify(judgment.scores) + '. ' + judgment.why : '- Unscored'));
   }
 }
+const report = await readFile(new URL('./V071.md', import.meta.url), 'utf8');
+const manual = report.split('## Case review')[1]?.split('## Development and freeze')[0]?.trim();
+if (manual) heading.push('', '## Manual case assessment', '', manual);
 await writeFile(new URL('review.md', root), heading.join('\n') + '\n');
 console.log(JSON.stringify(quality));
