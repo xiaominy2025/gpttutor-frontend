@@ -91,6 +91,10 @@ async function check() {
       const result = await response.json();
       assert.ok(response.ok(), id + ' ' + response.status() + ': ' + result.error);
       assert.ok(result.narrative && result.usage);
+      if (process.env.SCENARIO_EXPECTED_PROMPT_FINGERPRINT) {
+        assert.equal(result.promptFingerprint, process.env.SCENARIO_EXPECTED_PROMPT_FINGERPRINT);
+        assert.equal(Boolean(result.cached), false);
+      }
       const evidence = response.request().postDataJSON();
       assert.deepEqual(Object.keys(evidence).sort(), ['businessContext', 'facts']);
       assert.equal(Boolean(evidence.facts.alternative), alternative);
