@@ -9,8 +9,8 @@ import { ExportActions, WorkspaceViews } from './WorkspaceToolbar.jsx';
 import { PanelHeading, WhatIfInputs, WhatIfResults } from './WhatIfWorkspace.jsx';
 import SensitivityPanel from './SensitivityPanel.jsx';
 import { DecisionAlternatives, DeRiskingResults } from './DeRisking.jsx';
-import { resetDecision, suggestedDecision } from './de-risking.js';
-import { staticSensitivity } from './current-sensitivity.js';
+import { decisionValue, resetDecision, suggestedDecision } from './de-risking.js';
+import { scenarioRange, staticSensitivity } from './current-sensitivity.js';
 import Configuration from './Configuration.jsx';
 import { carryReview, selectSinglePrimary } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
@@ -118,8 +118,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       { sheet: sheetName, row: Number(first.dataset.sheetRow), col: Number(first.dataset.sheetCol) });
   });
   const setMapping = (mapping, confirmed = false, nextReview = []) => {
-    setNarrative(false); setTrial({}); setDecisionEdits({}); setCurveKey(''); setError('');
-    update({ ...project, mapping, confirmed, reference: 0, review: nextReview });
+    if (!confirmed) setNarrative(false);
+    setError('');
+    update({ ...project, mapping, confirmed, reference: confirmed ? project.reference : 0, review: nextReview });
   };
   function choose(row, col, event, start = anchor) {
     if (correcting && edit !== null && !targets.length) { setError('Apply the cell edit or press Escape to clear it.'); return; }
@@ -347,11 +348,26 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       }
       if (review.length) throw Error('Resolve the highlighted mapping relationships before confirming.');
       validateUniqueInputs(mapping);
-      createAnalysis(validation.engine, validation.sheets, mapping);
+      const next = createAnalysis(validation.engine, validation.sheets, mapping);
+      const variables = next.variables.filter(({ indicator }) => !indicator);
+      setTrial((prior) => Object.fromEntries(variables.flatMap(({ key }) => {
+        const [low, high] = scenarioRange(next.scenarios, key);
+        const base = next.confirmedInputs[key];
+        const value = prior[key];
+        return value >= Math.min(low, base) && value <= Math.max(high, base) ? [[key, value]] : [];
+      })));
+      setDecisionEdits((prior) => Object.fromEntries(next.inputs.flatMap(({ key }) => {
+        const decision = prior[key];
+        if (!decision) return [];
+        const original = next.alternatives[0].values[key];
+        const value = decision.min === null || decision.max === null ? null : decisionValue(decision, decision.value, original);
+        return value === decision.value ? [[key, decision]] : [];
+      })));
+      setCurveKey((key) => variables.some((variable) => variable.key === key) ? key : '');
       setMapping({ ...mapping, primaryChosen: true }, true);
       setActivePanel(null); clearSelection();
-      setPanels({ configuration: false, model: false, results: true, sensitivity: true });
-      setShowInsights(false);
+      setPanels({ configuration: false, model: false, inputs: true, results: true, sensitivity: true,
+        decisionInputs: false, decisionResults: false });
     } catch (failure) { setError(failure.message); }
   }
   async function exportModel(includeResults) {

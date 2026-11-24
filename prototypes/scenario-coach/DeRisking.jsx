@@ -3,8 +3,7 @@ import { compactValue, exactValue, matchReferenceScenario, performanceDirection,
   scenarioCurveColor, scenarioCurveRegions, zeroCrossings } from './analytical-display.js';
 import { incrementalProfit, sensitivitySampler } from './current-sensitivity.js';
 import { OutcomeScale, ScenarioLegend, scenarioColor } from './WhatIfWorkspace.jsx';
-import IconAction from './IconAction.jsx';
-import { comparisonAxis, decisionValue, dialFraction, evaluateAlternativeScenarios, updateDecisionRange } from './de-risking.js';
+import { comparisonAxis, decisionIncrement, decisionValue, dialFraction, evaluateAlternativeScenarios, updateDecisionRange } from './de-risking.js';
 
 const originalName = 'Original Decision';
 const alternativeName = 'Alternative Decision';
@@ -32,10 +31,9 @@ function colorRuns(points, region) {
   return runs;
 }
 
-function DecisionDial({ input, original, decision, change, format }) {
+function DecisionDial({ input, original, decision, change, format, showLegend }) {
   const [draft, setDraft] = useState({});
   const [invalid, setInvalid] = useState(null);
-  const [showIncrement, setShowIncrement] = useState(false);
   const display = (value) => compactValue(value, format, Number.isInteger(decision.step) && Number.isInteger(original) ? 'integer' : 'continuous');
   const range = [decision.min, decision.max];
   const ready = range.every(Number.isFinite);
@@ -50,8 +48,7 @@ function DecisionDial({ input, original, decision, change, format }) {
   const nearOriginalLabel = originalPoint && Math.abs(nominalTail[0] - originalPoint[0]) < 29 &&
     Math.abs(nominalTail[1] - (squareY - 13)) < 15;
   const pointerRadius = nearEndpoint ? 105 : nearOriginalLabel ? 101 : dialRadius + 8;
-  const tail = ready && dialPoint(fraction, pointerRadius);
-  const tip = ready && dialPoint(fraction, pointerRadius + 6);
+  const marker = ready && dialPoint(fraction, pointerRadius);
   let labelRadius = nearEndpoint ? 126 : nearOriginalLabel ? 120 : 95;
   let labelPoint = ready && dialPoint(fraction, labelRadius);
   const originalText = display(original);
@@ -61,7 +58,7 @@ function DecisionDial({ input, original, decision, change, format }) {
     Math.abs(labelPoint[0] - originalPoint[0]) < 43 && Math.abs(labelPoint[1] - (squareY - 13)) < 18) {
     labelPoint = dialPoint(fraction, ++labelRadius);
   }
-  const increment = decision.step ?? ((decision.max - decision.min) / 100);
+  const increment = ready ? decisionIncrement(decision) : null;
   const update = (value) => change({ ...decision, value: decisionValue(decision, value, original) });
   function adjustPointer(event) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -87,24 +84,13 @@ function DecisionDial({ input, original, decision, change, format }) {
     setDraft({});
     setInvalid(null);
   }
-  function commitStep() {
-    if (draft.step === undefined) return;
-    const step = draft.step.trim() === '' ? null : Number(draft.step);
-    if (step !== null && (!Number.isFinite(step) || step <= 0)) { setInvalid('step'); return; }
-    const next = { ...decision, step };
-    const value = ready ? decisionValue(next, decision.value, original) : decision.value;
-    if (value === null) { setInvalid('step'); return; }
-    change({ ...next, value });
-    setDraft((prior) => ({ ...prior, step: undefined }));
-    setInvalid(null);
-  }
   const endpoint = (key, label) => <input type="number" step="any" value={read(key)} aria-label={input.title + ' ' + label}
     className={key === 'min' ? 'dial-min' : 'dial-max'} aria-invalid={invalid === key} placeholder='—' onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
     onBlur={() => commitEndpoint(key)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}/>;
-  return <div className="decision-slider-row">
-    <div className="decision-slider-heading"><strong>{input.title}</strong>
-      <IconAction icon="pencil" label={'Adjust increment for ' + input.title} aria-expanded={showIncrement}
-        onClick={() => setShowIncrement((prior) => !prior)}/>
+  return <div className="decision-dial-row">
+    <div className="decision-dial-heading"><strong>{input.title}</strong>
+      {showLegend && <div className="decision-legend"><span><i className="original-square"/> Original</span>
+        <span><i className="alternative-circle"/> Alternative</span></div>}
     </div>
     <div className="decision-dial">
       <svg viewBox={`0 0 ${dialWidth} ${dialHeight}`} role="slider" tabIndex={ready ? 0 : -1}
@@ -125,6 +111,10 @@ function DecisionDial({ input, original, decision, change, format }) {
         <g className="decision-dial-ticks" aria-hidden="true">
           {dialTicks.map(([[x1, y1], [x2, y2]], i) => <line key={i} x1={x1} y1={y1} x2={x2} y2={y2}/>)}
         </g>
+        <g className="decision-dial-pointer" aria-hidden="true">
+          {marker && <line x1={dialWidth / 2} y1={dialCenter} x2={marker[0]} y2={marker[1]}/>}
+          <circle className="decision-dial-pivot" cx={dialWidth / 2} cy={dialCenter} r="3"/>
+        </g>
         {originalPoint && <>
           {squareY !== originalPoint[1] && <line className="decision-original-leader" x1={originalPoint[0]}
             x2={originalPoint[0]} y1={squareY} y2={originalPoint[1]}/>}
@@ -134,10 +124,7 @@ function DecisionDial({ input, original, decision, change, format }) {
           <text className="decision-dial-original-value" x={originalPoint[0]} y={squareY - 13}
             fontSize={Math.min(13, 70 / originalText.length)}>{originalText}</text>
         </>}
-        {tip && <g className="decision-dial-pointer" aria-hidden="true">
-          <line x1={tail[0]} y1={tail[1]} x2={tip[0]} y2={tip[1]}/>
-          <circle cx={tail[0]} cy={tail[1]} r="3"/>
-        </g>}
+        {marker && <circle className="decision-dial-pointer decision-dial-marker" aria-hidden="true" cx={marker[0]} cy={marker[1]} r="3"/>}
         {labelPoint && <text className="decision-dial-alternative-value" x={labelPoint[0]} y={labelPoint[1]}
           fontSize={Math.min(16, 56 / alternativeText.length)} data-value={decision.value}>
           {alternativeText}
@@ -152,27 +139,19 @@ function DecisionDial({ input, original, decision, change, format }) {
       <button type="button" aria-label={'Increase ' + input.title} disabled={!ready || decisionValue(decision, range[1], original) === decision.value}
         onClick={() => update(decision.value + increment)}>+</button>
     </div>
-    <div className="decision-increment">
-      {showIncrement && <label>Increment <input type="number" min="0" step="any" placeholder="Continuous" value={read('step')}
-        aria-label={input.title + ' increment'} aria-invalid={invalid === 'step'}
-        onChange={(event) => setDraft({ ...draft, step: event.target.value })} onBlur={commitStep}
-        onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}/></label>}
+    {(!ready || !included || invalid) && <div className="decision-range-note">
       {!ready && <span>Enter an absolute range for the zero original value.</span>}
       {ready && !included && <span>Original value is outside the range.</span>}
-      {invalid && <span role="alert">{invalid === 'step' ? 'Enter a positive increment that fits the range, or leave it blank.' :
-        'Enter finite endpoints with minimum below maximum and room for the increment.'}</span>}
-    </div>
+      {invalid && <span role="alert">Enter finite endpoints with minimum below maximum and room for the increment.</span>}
+    </div>}
   </div>;
 }
 
 export function DecisionAlternatives({ analysis, decisions, change, inspect, resetToken }) {
-  return <>
-    <div className="decision-legend"><span><i className="original-square"/> Original</span>
-      <span><i className="alternative-circle"/> Alternative</span></div>
-    <div className="decision-dial-grid">{analysis.inputs.map((input) => <DecisionDial key={input.key + ':' + resetToken} input={input}
+  return <div className="decision-dial-grid">{analysis.inputs.map((input, index) => <DecisionDial key={input.key + ':' + resetToken} input={input}
+      showLegend={index === 0}
       original={analysis.alternatives[0].values[input.key]} decision={decisions[input.key]}
-      change={(next) => change(input.key, next)} format={inspect(input.input)?.format}/>)}</div>
-  </>;
+      change={(next) => change(input.key, next)} format={inspect(input.input)?.format}/>)}</div>;
 }
 
 function ScenarioComparison({ series, domain, measure, format, direction, reference, scenarios }) {

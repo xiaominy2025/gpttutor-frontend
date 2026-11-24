@@ -17,7 +17,6 @@ async function check() {
       const button = (name) => page.getByRole('button', { name, exact: true });
       await page.getByRole('radio', { name: 'Make Profit change primary' }).check();
       await button('Confirm Configuration').click();
-      await button('What-If Analysis').click();
       const content = page.locator('#sensitivity-content');
       const panel = content.locator('..');
       const tornado = content.getByRole('region', { name: 'Tornado chart' });

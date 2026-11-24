@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comparisonAxis, decisionValue, dialFraction, evaluateAlternativeScenarios, resetDecision, suggestedDecision, updateDecisionRange } from './de-risking.js';
+import { comparisonAxis, decisionIncrement, decisionValue, dialFraction, evaluateAlternativeScenarios, resetDecision, suggestedDecision, updateDecisionRange } from './de-risking.js';
 
 test('dial maps the left, top and right to the full range', () => {
   assert.equal(dialFraction(-86, 0), 0);
   assert.equal(dialFraction(0, -86), .5);
   assert.equal(dialFraction(86, 0), 1);
+});
+
+test('dial increments use model count formats and adapt to the selected continuous range', () => {
+  assert.equal(decisionIncrement(suggestedDecision(4, 'Additional machine #')), 1);
+  assert.equal(decisionIncrement(suggestedDecision(200, 'Capacity', '#,##0')), 1);
+  const price = suggestedDecision(10.5, 'Unit cost');
+  assert.equal(decisionIncrement(price), .2);
+  assert.equal(decisionIncrement(updateDecisionRange(price, 5.25, 55.75)), 1);
 });
 
 test('comparison axis includes zero and samples with modest, asymmetric padding', () => {

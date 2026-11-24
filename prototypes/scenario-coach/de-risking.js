@@ -1,12 +1,22 @@
 export function suggestedDecision(original, title, format = '') {
   const count = /\b(?:headcount|staff count|(?:additional|number of|count of) (?:machines?|employees?|units))\b/i.test(title);
-  const whole = Number.isInteger(original) && count && !/[%$€£¥]/.test(format);
+  const wholeFormat = /^(?:#,##)?0$/.test(format?.split(';')[0].trim());
+  const whole = Number.isInteger(original) && (count || wholeFormat) && !/[%$€£¥]/.test(format);
   const half = Math.abs(original) / 2;
   return {
     min: original === 0 ? null : original - half,
     max: original === 0 ? null : original + half,
     value: original, step: whole ? 1 : null,
   };
+}
+
+export function decisionIncrement(decision) {
+  if (decision.step) return decision.step;
+  const target = decision.max / 50 - decision.min / 50;
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const scaled = target / magnitude;
+  const interval = scaled < 1.5 ? 1 : scaled < 3.5 ? 2 : scaled < 7.5 ? 5 : 10;
+  return magnitude ? magnitude * interval : target;
 }
 
 export function decisionValue(decision, value, original) {
