@@ -7,6 +7,8 @@ async function check() {
   try {
     const page = await browser.newPage();
     await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
+    const sensitivity = process.env.SCENARIO_SENSITIVITY_FIXTURE
+      ? JSON.parse((await readFile(process.env.SCENARIO_SENSITIVITY_FIXTURE, 'utf8')).replace(/^\uFEFF/, '')) : {};
     for (const [path, fixture, cells] of [
       [process.env.SCENARIO_REFERENCE_WORKBOOK, 'excel-reference.json', ['B8', 'B9', 'B10', 'B11', 'C43', 'D43']],
       [process.env.SCENARIO_SECOND_WORKBOOK, process.env.SCENARIO_SECOND_FIXTURE || 'excel-reference-second.json',
@@ -42,6 +44,29 @@ async function check() {
       }, { bytes, cases, cells });
       assert.equal(result.checked, result.cases * 45);
       process.stdout.write(result.sheet + ': ' + result.checked + ' Excel formula comparisons passed\n');
+      const samples = sensitivity[path === process.env.SCENARIO_REFERENCE_WORKBOOK ? 'original' : 'second'];
+      if (samples) {
+        await page.evaluate(async ({ bytes, samples }) => {
+          const { readWorkbook } = await import('/workbook.js');
+          const { discover } = await import('/discovery.js');
+          const { proposedMapping } = await import('/proposed-decision.js');
+          const { createAnalysis } = await import('/mapped-analysis.js');
+          const { createWorkbookEngine } = await import('/workbook-engine.js');
+          const { sensitivitySampler } = await import('/current-sensitivity.js');
+          const sheets = readWorkbook(Uint8Array.from(bytes));
+          const analysis = createAnalysis(createWorkbookEngine(sheets), sheets, proposedMapping(discover(sheets), sheets));
+          const sampler = sensitivitySampler(analysis);
+          for (const expected of samples) {
+            const baseline = Object.fromEntries(sampler.variables.map(({ key }, i) => [key, expected.inputs[i]]));
+            const curve = sampler.sample(sampler.variables[expected.variable], baseline);
+            const actual = curve.points.find(({ x }) => Math.abs(x - expected.x) < 1e-12)?.y;
+            if (actual === undefined || Math.abs(actual - expected.y) > Math.max(1e-6, Math.abs(expected.y) * 1e-11)) {
+              throw Error('Sensitivity at ' + expected.x + ': ' + actual + ' vs Excel ' + expected.y);
+            }
+          }
+        }, { bytes, samples });
+        process.stdout.write(result.sheet + ': ' + samples.length + ' Excel sensitivity samples passed\n');
+      }
     }
   } finally { await browser.close(); }
 }

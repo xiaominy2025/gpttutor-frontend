@@ -39,7 +39,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.41/);
+      assert.match(await page.title(), /V0\.42/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -81,7 +81,7 @@ async function check() {
       assert.equal(await page.getByRole('table', { name: 'Uncertain Variables and Scenarios' })
         .getByText('Unit price growth', { exact: true }).count(), 1);
       assert.equal(await page.getByRole('button', { name: 'Replace Economic Model' }).count(), 1);
-      assert.equal(await workspaceViews.getByRole('button').count(), 4);
+      assert.equal(await workspaceViews.getByRole('button').count(), 3);
       assert.equal(await page.locator('.output-panel').getByRole('group', { name: 'Workbook views' }).count(), 0);
       if (width === 1440) {
         const nav = await workspaceViews.boundingBox();
@@ -191,6 +191,13 @@ async function check() {
       const resultsPanel = panel('Scenario Results');
       const results = page.locator('#scenario-results-content');
       const inputs = page.locator('#what-if-content');
+      const sensitivity = page.locator('#sensitivity-content');
+      const toggleSensitivity = panel('Sensitivity Analysis');
+      const tornado = sensitivity.getByRole('region', { name: 'Tornado chart' });
+      const curve = sensitivity.locator('.sensitivity-detail');
+      const curvePoint = sensitivity.locator('.sensitivity-current');
+      const whenRanked = async () => tornado.getByRole('button').first().waitFor();
+      const readInputs = () => inputs.getByRole('slider').evaluateAll((nodes) => nodes.map((node) => Number(node.value)));
       assert.equal(await inputsPanel.getAttribute('aria-expanded'), 'true');
       assert.equal(await resultsPanel.getAttribute('aria-expanded'), 'true');
       const currentOutputs = () => results.locator('output[data-value]').evaluateAll((items) =>
@@ -198,6 +205,21 @@ async function check() {
       assert.equal((await currentOutputs())[0], 1224000);
       assert.equal(await inputs.getByRole('spinbutton').count(), 0);
       assert.equal(await results.getByRole('slider').count(), 0);
+      assert.equal(await sensitivity.locator('input, select').count(), 0);
+      assert.equal(await inputs.locator('.scenario-legend li').count(), 3);
+      assert.equal(await inputs.getByRole('button').count(), 1);
+      assert.equal(await results.locator('.what-if-axis').count(), 0);
+      await whenRanked();
+      const confirmedValues = await readInputs();
+      assert.deepEqual(confirmedValues, [.06, .02, .02, .02]);
+      const ranks = await tornado.locator('.tornado-row').evaluateAll((rows) => rows.map((row) => Number(row.dataset.spread)));
+      assert.deepEqual(ranks, [...ranks].sort((a, b) => b - a));
+      assert.equal(await tornado.locator('.tornado-row').first().getAttribute('aria-pressed'), 'true');
+      for (const index of [0, 1, 2]) {
+        const swatch = async (scope) => scope.locator('[data-scenario="' + index + '"]').first()
+          .evaluate((node) => node.style.getPropertyValue('--scenario-color'));
+        assert.equal(await swatch(inputs), await swatch(results));
+      }
       const sliders = inputs.getByRole('slider');
       assert.equal(await sliders.count(), 4);
       const expectedMarker = inputs.locator('.what-if-line').first().locator('.what-if-reference[data-value="0.06"]');
@@ -215,9 +237,8 @@ async function check() {
         { inputs: [.07, .02, .02, .02] }, { inputs: [.07, .035, .015, .025] }, { inputs: [.02, .01, .01, .01] },
       ];
       for (const [index, sample] of cases.entries()) {
-        if (index === 2) await inputs.getByRole('button', { name: /^(Worst|Recession)$/ }).click();
-        else for (const [i, value] of sample.inputs.entries()) await sliders.nth(i).fill(String(value));
-        const actualInputs = await sliders.evaluateAll((nodes) => nodes.map((node) => Number(node.value)));
+        for (const [i, value] of sample.inputs.entries()) await sliders.nth(i).fill(String(value));
+        const actualInputs = await readInputs();
         assert.deepEqual(actualInputs, sample.inputs);
         const actual = await currentOutputs();
         if (sample.outputs) sample.outputs.forEach((expected, i) =>
@@ -225,8 +246,29 @@ async function check() {
             label + ' Excel what-if ' + index + ', output ' + i + ': ' + actual[i] + ' vs ' + expected));
         if (index === 1) {
           assert.notEqual(actual[0], 1224000);
-          await inputs.getByText('Custom what-if', { exact: true }).waitFor();
+          assert.equal(await sliders.nth(1).getAttribute('aria-valuetext'), '3.5%');
+          assert.equal(await curve.getAttribute('data-selected'), 'Fixed cost price growth');
+          assert.equal(Number(await curvePoint.getAttribute('data-value')), actual[0]);
+          if (output) await curve.screenshot({ path: resolve(output, label + '-auto-selected-fixed-cost.png') });
+          await whenRanked();
+          assert.equal(Number(await tornado.getAttribute('data-baseline')), actual[0]);
+          await tornado.getByRole('button', { name: /Sales demand growth/ }).click();
+          assert.equal(await curve.getAttribute('data-selected'), 'Sales demand growth');
+          assert.deepEqual(await readInputs(), actualInputs);
+          if (output) {
+            await tornado.screenshot({ path: resolve(output, label + '-tornado.png') });
+            await curve.screenshot({ path: resolve(output, label + '-sensitivity-curve.png') });
+          }
+          await sliders.nth(1).fill('0.034');
+          assert.equal(await curve.getAttribute('data-selected'), 'Unit price growth');
+          if (output) await curve.screenshot({ path: resolve(output, label + '-auto-selected-price.png') });
+          await sliders.nth(1).fill('0.035');
+          assert.deepEqual(await currentOutputs(), actual);
           if (output) await page.screenshot({ path: resolve(output, label + '-dynamic-outcome.png'), fullPage: true });
+          await toggleSensitivity.click();
+          assert.equal(await toggleSensitivity.getAttribute('aria-expanded'), 'false');
+          assert.equal(await resultsPanel.getAttribute('aria-expanded'), 'true');
+          await toggleSensitivity.click();
           await inputsPanel.click();
           assert.equal(await inputsPanel.getAttribute('aria-expanded'), 'false');
           assert.equal(await resultsPanel.getAttribute('aria-expanded'), 'true');
@@ -236,13 +278,13 @@ async function check() {
           await resultsPanel.click();
           assert.deepEqual(await currentOutputs(), actual);
         }
-        if (index === 2) assert.equal(await inputs.getByText('Custom what-if', { exact: true }).count(), 0);
       }
       assert.deepEqual(await results.locator('.what-if-reference').evaluateAll((items) => items.map((node) => ({
         value: node.dataset.value, title: node.title,
       }))), fixed);
       assert.equal(await results.locator('.what-if-zero').count(), 1);
-      await inputs.getByRole('button', { name: /^Likely/ }).click();
+      await button('Reset exploration').click();
+      assert.deepEqual(await readInputs(), confirmedValues);
       await sliders.first().press('ArrowRight');
       assert.ok(Number(await sliders.first().inputValue()) > .06);
       await button('Reset exploration').click();
@@ -262,9 +304,8 @@ async function check() {
       await page.getByText(/Live Profit change: 81,600/).waitFor();
       await button('Reset decision exploration').click();
       assert.equal(await machineTrial.inputValue(), '4');
-      await page.getByRole('button', { name: 'Sensitivity', exact: true }).click();
-      await page.getByRole('img', { name: /Objective curves/ }).waitFor();
       await page.getByLabel(/Sales demand growth slider/).fill('0.08');
+      await sensitivity.getByRole('img', { name: /Sensitivity curve for Sales demand growth/ }).waitFor();
       assert.equal(Number(await sliders.first().inputValue()), .08);
       await page.getByRole('button', { name: 'Reset exploration' }).click();
       assert.equal(Number(await page.getByLabel(/Sales demand growth slider/).inputValue()), 0.06);

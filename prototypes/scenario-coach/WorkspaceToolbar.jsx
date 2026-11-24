@@ -1,7 +1,7 @@
 import React from 'react';
 import IconAction from './IconAction.jsx';
 
-const views = ['Economic Model', 'Scenario Results', 'Sensitivity', 'Decision Exploration'];
+const views = ['Economic Model', 'Scenario Results', 'Decision Exploration'];
 
 export function WorkspaceViews({ active, onSelect, analysis }) {
   return <div className="view-switch workspace-views" role="group" aria-label="Workbook views">

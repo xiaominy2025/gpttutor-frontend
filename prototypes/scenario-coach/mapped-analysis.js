@@ -135,5 +135,8 @@ export function createAnalysis(engine, sheets, mapping) {
       return { variable, low, high, points, ranges, downside, score: Math.max(0, ...(decisionComparison ? gaps : ranges)) };
     }).sort((a, b) => b.score - a.score);
   }
-  return { proposed, variables, inputs, scenarios, alternatives, measures, rows, evaluate, curves };
+  const confirmedInputs = Object.fromEntries(variables.filter(({ indicator }) => !indicator)
+    .map(({ key, input }) => [key, value(input)]));
+  return { proposed, variables, inputs, scenarios, alternatives, measures, rows, evaluate, curves, confirmedInputs,
+    formulaCount: engine.formulaKeys.length };
 }

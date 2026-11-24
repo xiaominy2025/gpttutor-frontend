@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.41
+# Scenario Analysis Coach V0.42
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -15,7 +15,9 @@ The configuration tables use a balanced desktop split and scroll internally when
 
 Map the controllable Excel inputs that together define one proposed decision, then map one cell per economic output and confirm the configuration. Benchmark calculations stay in Excel. Comparison across predefined alternative decisions remains deferred in the proposed-decision workspace.
 
-After confirmation, Configuration and Data & Model collapse and the What-If Analysis and Scenario Results panels open. Each panel can be reopened independently. Starting-scenario buttons load a full set of assumptions. The what-if sliders temporarily override uncertain variables while the confirmed decision inputs stay fixed. Each output has its own scale, and a scale expands if a live value falls beyond its current bounds. Matching scenario markers share a position. The Decision Exploration control retains its separate trial inputs.
+After confirmation, Configuration and Data & Model collapse and the What-If Analysis, Scenario Results, and Sensitivity Analysis panels open. Each panel can be reopened independently. Reset restores the confirmed workbook inputs. Sliders temporarily override uncertainties while decision inputs stay fixed. Scenario colors identify complete scenarios on the outcome bars and scenario input positions on the sensitivity curve. The latter are one-variable evaluations with the other trial assumptions held fixed.
+
+The tornado chart ranks the sampled primary-outcome spread over each variable's predefined scenario range. Its impacts are relative to the current trial outcome. Slider movement selects that variable's curve, and clicking a tornado row changes only the selected visualization. Ranking refreshes after a short pause. A sweep uses up to 65 evenly spaced samples plus distinct scenario inputs, with local workload limits. Sampled extrema and interpolated zero crossings are approximate. The Complete Analysis XLSX retains its existing saved-scenario sensitivity report.
 
 The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last correction during the session. Applied corrections mark confirmed analysis stale until it is refreshed. Save/Open continues to recalculate from the restored workbook, corrections, and configuration.
 
@@ -49,6 +51,8 @@ npm.cmd run build
 From a running Vite dev instance, `node check-compatible.cjs` compares both source workbooks against Excel-recalculated fixtures. `node check-mapped.cjs` tests the mapped desktop and mobile workflows. `node check-browser.cjs` tests legacy project behavior. Set `SCENARIO_URL` to the local dev origin and `PLAYWRIGHT_MODULE` to a local Playwright installation if needed. An optional `SCENARIO_EXPORT_TEST_DIR` captures the browser-generated Excel files and screenshots for inspection.
 
 Set `SCENARIO_WHAT_IF_FIXTURE` to a desktop Excel reference JSON to validate the browser's live outputs. The fixture contains `original` and `second` case arrays, with four slider `inputs` in row order and the three `outputs` in configured order for each case.
+
+Set `SCENARIO_SENSITIVITY_FIXTURE` to independently recalculated Excel samples for `check-compatible.cjs`. Each workbook's case array specifies the swept `variable` index, the other current `inputs` in configured order, the sampled `x`, and the primary outcome `y`.
 
 Desktop Excel independently rebuilt 20 cases per reference model, including edited price and overhead, multiple decision values, endpoints and preference reversals. The generalized evaluator matched all 1,800 formula cells, including the D35–C35 dependency in both models. The two model exports and two complete exports opened and recalculated in desktop Excel with the expected formulas, values and worksheet counts.
 
