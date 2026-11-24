@@ -4,6 +4,9 @@ import { boundAdvisorInputTokens } from '../forecasting-coach/alpha-advisor-prov
 import { openEvaluationBudget } from '../forecasting-coach/eval/local-provider.mjs';
 import { advisorMessages, outputLimit, promptVersion } from './advisor-prompt.mjs';
 import { advisorEvidence, evidenceVersion } from './advisor-evidence.mjs';
+import { directionEvidence, directionEvidenceVersion } from './advisor-direction-evidence.mjs';
+import { editorialSystem } from './advisor-v069.mjs';
+import { advisorContradictions } from './advisor-factual-checks.mjs';
 
 const ledgerDirectory = fileURLToPath(new URL('../forecasting-coach/dist/coach-ai-eval/', import.meta.url));
 const route = '/api/scenario/management-perspective';
@@ -58,18 +61,39 @@ async function readBody(request) {
 
 export function advisorLocalPlugin({
   enabled = process.env.SCENARIO_SHARED_AI === '1',
+  variant = process.env.SCENARIO_ADVISOR_REVIEW ?? 'baseline',
   credential = () => process.env.OPENAI_API_KEY,
   openBudget = () => openEvaluationBudget(process.env.COACH_EVAL_LEDGER_DIR || ledgerDirectory, {
     key: credential(), maxCalls: Number(process.env.COACH_EVAL_MAX_CALLS ?? 64),
     maxMicros: Number(process.env.COACH_EVAL_MAX_MICROS ?? 50_000),
+    async transport(url, options) {
+      const payload = JSON.parse(options.body);
+      const response = await fetch(url, options);
+      const body = response.ok ? await response.clone().json() : null;
+      if (body && body.model !== payload.model) throw Error('Unexpected local Advisor model.');
+      return response;
+    },
   }),
 } = {}) {
+  if (!['baseline', 'editorial'].includes(variant)) throw Error('Unknown local Advisor review configuration.');
+  const experimental = variant !== 'baseline';
+  const config = {
+    promptVersion: experimental ? 'scenario-management-v069-' + variant : promptVersion,
+    evidenceVersion: experimental ? directionEvidenceVersion : evidenceVersion,
+    architecture: 'single request',
+    model: 'gpt-6-luna', outputLimit, reasoning: 'none', serviceTier: 'default', store: false,
+  };
   const session = randomBytes(32).toString('hex');
   const cache = new Map();
   let inFlight = false;
   let lastDispatch = 0;
   return {
     name: 'engent-scenario-local-advisor',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html, { server }) => server && experimental
+        ? html.replace('</title>', ' · Experimental Advisor Review</title>') : html,
+    },
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const host = request.headers.host;
@@ -96,12 +120,16 @@ export function advisorLocalPlugin({
         let value;
         try { value = await readBody(request); } catch { return send(400, { error: 'The request could not be read. Shorten the business context and retry.' }); }
         if (!validAdvisorRequest(value)) return send(400, { error: 'The analytical context is incomplete or too large. Review the configuration and retry.' });
-        const messages = advisorMessages(value.facts, value.businessContext);
-        messages[1].content = JSON.stringify(advisorEvidence(value.facts, value.businessContext));
+        const evidence = (experimental ? directionEvidence : advisorEvidence)(value.facts, value.businessContext);
+        const make = (system, payload) => [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(payload) }];
+        const messages = make(experimental ? editorialSystem
+          : advisorMessages(value.facts, value.businessContext)[0].content, evidence);
         if (boundAdvisorInputTokens({ input: messages }) > 4096) {
           return send(413, { error: 'This model sends too much analytical context. Shorten the business context or use a smaller analysis setup.' });
         }
-        const key = createHash('sha256').update(promptVersion + JSON.stringify(messages)).digest('hex');
+        const configurationFingerprint = createHash('sha256')
+          .update(JSON.stringify([config, messages[0]])).digest('hex');
+        const key = createHash('sha256').update(configurationFingerprint + JSON.stringify(messages)).digest('hex');
         if (cache.has(key)) return send(200, { ...cache.get(key), cached: true });
         if (inFlight || Date.now() - lastDispatch < 1500) return send(429, { error: 'Wait for the current request to finish, then retry.' });
         inFlight = true;
@@ -113,10 +141,13 @@ export function advisorLocalPlugin({
           const start = performance.now();
           const narrative = await budget.complete(messages, outputLimit);
           if (!validNarrative(narrative)) return send(502, { error: 'AI returned an incomplete perspective. You can retry.' });
+          if (advisorContradictions(value.facts, narrative).length) {
+            return send(502, { error: 'AI advice contradicted the model results. Generate again or use Discover Insights.' });
+          }
           const after = budget.snapshot();
           const promptFingerprint = createHash('sha256')
-            .update(JSON.stringify([promptVersion, messages[0], evidenceVersion, outputLimit])).digest('hex');
-          const result = { narrative, promptVersion, promptFingerprint, usage: {
+            .update(JSON.stringify([config.promptVersion, messages[0], config.evidenceVersion, outputLimit])).digest('hex');
+          const result = { narrative, ...config, promptFingerprint, configurationFingerprint, usage: {
             milliseconds: Math.round(performance.now() - start), inputTokens: after.inputTokens - before.inputTokens,
             outputTokens: after.outputTokens - before.outputTokens, microUSD: after.spentMicros - before.spentMicros,
           } };

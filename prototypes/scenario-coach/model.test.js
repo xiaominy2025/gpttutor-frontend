@@ -59,6 +59,11 @@ test('worksheet-mapped drafts can retain blank input rows and scenario review on
   } };
   const project = { application: 'engent-labs-scenario-coach', version: 3, file: { name: 'draft.xlsx', data: 'AA==' }, workspace };
   assert.deepEqual((await openProject(JSON.stringify(project))).workspace, workspace);
+  workspace.managementActions = 'Track orders.\n=This stays text.';
+  assert.equal((await openProject(JSON.stringify(project))).workspace.managementActions, workspace.managementActions);
+  workspace.managementActions = {};
+  await assert.rejects(openProject(JSON.stringify(project)), /valid worksheet-mapped project/);
+  delete workspace.managementActions;
   workspace.confirmed = true;
   await assert.rejects(openProject(JSON.stringify(project)), /valid worksheet-mapped project/);
 });

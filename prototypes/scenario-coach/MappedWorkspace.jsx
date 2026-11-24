@@ -383,7 +383,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       if (hasPending) return;
       if (!current && project.edits.length) throw Error(validation.workbookError);
       if (includeResults && !analysis) throw Error('Confirm a valid analysis setup before exporting results.');
-      await downloadWorkbook(bytes, project.edits, validation, includeResults ? analysis : null, reference, file.name);
+      await downloadWorkbook(bytes, project.edits, validation, includeResults ? analysis : null, reference, file.name,
+        includeResults ? project.managementActions : undefined);
       setError('');
     } catch (failure) { setError(failure.message); }
   }
@@ -580,7 +581,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       <section>
         <PanelHeading title="AI Management Advisor" id="management-perspective-content" open={advisorOpen} disabled={!available.advisor}
           toggle={() => toggleGroup('advisor')}/>
-        <div id="management-perspective-content" hidden={!advisorOpen}><ManagementPerspective facts={insights?.facts}/></div>
+        <div id="management-perspective-content" hidden={!advisorOpen}><ManagementPerspective facts={insights?.facts}
+          managementActions={project.managementActions ?? ''}
+          onManagementActions={(managementActions) => update({ ...project, managementActions })}/></div>
       </section>
     </div>
   </div>;

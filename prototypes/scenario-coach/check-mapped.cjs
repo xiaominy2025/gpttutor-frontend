@@ -43,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.68\b/);
+      assert.match(await page.title(), /V0\.69\b/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -243,6 +243,7 @@ async function check() {
       await page.route('**/api/scenario/management-perspective', async (route) => {
         requests++;
         const payload = route.request().postDataJSON();
+        assert.deepEqual(Object.keys(payload).sort(), ['businessContext', 'facts']);
         assert.ok(payload.facts.outcomes.some((row) => row.original === 1224000));
         assert.equal(payload.facts.alternative, null);
         if (payload.businessContext) return route.fulfill({ status: 503, json: { error: 'AI unavailable. Retry when shared access is restored.' } });
@@ -791,6 +792,11 @@ async function check() {
         const manifest = strFromU8(parts['xl/workbook.xml']);
         assert.equal(manifest.includes('Scenario Results'), suffix === 'analysis');
         assert.equal(manifest.includes('Sensitivity Analysis'), suffix === 'analysis');
+        assert.equal(manifest.includes('Management Actions'), suffix === 'analysis');
+        const actionSheet = Object.entries(parts).find(([name, part]) =>
+          name.startsWith('xl/worksheets/scenario-report-') && strFromU8(part).includes('Your Management Actions'));
+        if (suffix === 'analysis') assert.match(strFromU8(actionSheet[1]), /Review customer commitments before changing capacity/);
+        else assert.equal(actionSheet, undefined);
         if (output) await download.saveAs(resolve(output, label + '-' + suffix + '.xlsx'));
       }
       const [project] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project (.json)' }).click()]);
@@ -800,11 +806,14 @@ async function check() {
       assert.equal(payload.workspace.confirmed, true);
       assert.deepEqual(Buffer.from(payload.file.data, 'base64'), await readFile(filename));
       assert.equal(payload.workspace.edits.length, 2);
+      assert.equal(payload.workspace.managementActions, 'Review customer commitments before changing capacity.');
       await page.getByRole('button', { name: 'New Project' }).click();
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Open Project (.json)' }).click()]);
       await chooser.setFiles({ name: 'workspace.json', mimeType: 'application/json', buffer: bytes });
       await page.getByText('Project opened').waitFor();
       await page.getByText('Configuration confirmed').waitFor({ state: 'attached' });
+      await advisorControl.click();
+      assert.equal(await actions.inputValue(), payload.workspace.managementActions);
       await workspaceViews.getByRole('button', { name: 'Scenario Results', exact: true }).click();
       assert.equal((await currentOutputs())[0], 1224200);
 

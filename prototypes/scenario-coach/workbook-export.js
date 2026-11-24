@@ -61,7 +61,7 @@ function setValue(cell, value, formula) {
   }
 }
 
-function reportSheets(analysis, reference) {
+function reportSheets(analysis, reference, managementActions) {
   if (!analysis) return [];
   const decisions = analysis.alternatives.map(({ title }) => title);
   const indicators = analysis.variables.filter(({ indicator }) => indicator);
@@ -77,10 +77,11 @@ function reportSheets(analysis, reference) {
       [variable.title, x, ...values, ...(compare && decisions.length === 2 ? [values[1] - values[0]] : [])])),
   ];
   return [['Scenario Results', scenarioRows], ['Sensitivity Analysis', curveRows(false)],
-    ...(analysis.proposed ? [] : [['Decision Comparison', curveRows(true)]])];
+    ...(analysis.proposed ? [] : [['Decision Comparison', curveRows(true)]]),
+    ...(managementActions?.trim() ? [['Management Actions', [['Your Management Actions'], [managementActions]]]] : [])];
 }
 
-export function buildWorkbookExport(bytes, edits, checked, analysis = null, reference = 0) {
+export function buildWorkbookExport(bytes, edits, checked, analysis = null, reference = 0, managementActions) {
   if (!edits.length && !analysis) return bytes;
   let expanded = 0;
   const parts = unzipSync(bytes, { filter: ({ originalSize }) => {
@@ -124,7 +125,7 @@ export function buildWorkbookExport(bytes, edits, checked, analysis = null, refe
   let next = Math.max(0, ...sheets.map((sheet) => Number(sheet.getAttribute('sheetId')))) + 1;
   const names = new Set(sheets.map((item) => item.getAttribute('name').toLowerCase()));
   const sheetList = descendants(book, 'sheets')[0];
-  for (const [name, rows] of reportSheets(analysis, reference)) {
+  for (const [name, rows] of reportSheets(analysis, reference, managementActions)) {
     let title = name;
     for (let suffix = 2; names.has(title.toLowerCase()); suffix++) title = name + ' ' + suffix;
     names.add(title.toLowerCase());
@@ -150,8 +151,8 @@ export function buildWorkbookExport(bytes, edits, checked, analysis = null, refe
   return zipSync(parts);
 }
 
-export function downloadWorkbook(bytes, edits, checked, analysis, reference, name) {
-  const data = buildWorkbookExport(bytes, edits, checked, analysis, reference);
+export function downloadWorkbook(bytes, edits, checked, analysis, reference, name, managementActions) {
+  const data = buildWorkbookExport(bytes, edits, checked, analysis, reference, managementActions);
   const url = URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   const link = document.createElement('a');
   link.href = url;

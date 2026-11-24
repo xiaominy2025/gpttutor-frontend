@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { questions } from './insights.js';
 import IconAction from './IconAction.jsx';
+import { managementActionsLimit } from './project.js';
 
 export function DiscoverInsights({ insights }) {
   return questions.map((question, index) => <div className="advisor-question" key={question}>
@@ -9,9 +10,8 @@ export function DiscoverInsights({ insights }) {
   </div>);
 }
 
-export function ManagementPerspective({ facts }) {
+export function ManagementPerspective({ facts, managementActions, onManagementActions }) {
   const [businessContext, setBusinessContext] = useState('');
-  const [managementActions, setManagementActions] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -66,7 +66,8 @@ export function ManagementPerspective({ facts }) {
       {result && <div className="perspective-narrative">{result.narrative.split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</div>}
     </div>
     <label className="management-actions">Your Management Actions
-      <textarea rows="3" value={managementActions} onChange={(event) => setManagementActions(event.target.value)}/>
+      <textarea rows="3" maxLength={managementActionsLimit} value={managementActions}
+        onChange={(event) => onManagementActions(event.target.value)}/>
     </label>
   </>;
 }
