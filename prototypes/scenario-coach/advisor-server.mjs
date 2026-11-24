@@ -7,6 +7,8 @@ import { advisorEvidence, evidenceVersion } from './advisor-evidence.mjs';
 import { directionEvidence, directionEvidenceVersion } from './advisor-direction-evidence.mjs';
 import { editorialSystem } from './advisor-v069.mjs';
 import { advisorContradictions } from './advisor-factual-checks.mjs';
+import { reasoningVersion, editorVersion, reasoningEvidenceVersion, reasoningPrompts, editorPrompts,
+  reasoningEvidence, readConsiderations, editingInput } from './advisor-v0691.mjs';
 
 const ledgerDirectory = fileURLToPath(new URL('../forecasting-coach/dist/coach-ai-eval/', import.meta.url));
 const route = '/api/scenario/management-perspective';
@@ -75,12 +77,17 @@ export function advisorLocalPlugin({
     },
   }),
 } = {}) {
-  if (!['baseline', 'editorial'].includes(variant)) throw Error('Unknown local Advisor review configuration.');
+  if (!['baseline', 'editorial', 'two-step'].includes(variant)) throw Error('Unknown local Advisor review configuration.');
   const experimental = variant !== 'baseline';
+  const twoStep = variant === 'two-step';
+  const reason = Number(process.env.SCENARIO_REVIEW_REASON ?? '1');
+  const editor = Number(process.env.SCENARIO_REVIEW_EDITOR ?? '1');
+  if (twoStep && (!reasoningPrompts[reason] || !editorPrompts[editor])) throw Error('Unknown two-step prompt selection.');
   const config = {
-    promptVersion: experimental ? 'scenario-management-v069-' + variant : promptVersion,
-    evidenceVersion: experimental ? directionEvidenceVersion : evidenceVersion,
-    architecture: 'single request',
+    promptVersion: twoStep ? reasoningVersion + '-' + reason + '+' + editorVersion + '-' + editor
+      : experimental ? 'scenario-management-v069-' + variant : promptVersion,
+    evidenceVersion: twoStep ? reasoningEvidenceVersion : experimental ? directionEvidenceVersion : evidenceVersion,
+    architecture: twoStep ? 'two requests' : 'single request',
     model: 'gpt-6-luna', outputLimit, reasoning: 'none', serviceTier: 'default', store: false,
   };
   const session = randomBytes(32).toString('hex');
@@ -120,15 +127,15 @@ export function advisorLocalPlugin({
         let value;
         try { value = await readBody(request); } catch { return send(400, { error: 'The request could not be read. Shorten the business context and retry.' }); }
         if (!validAdvisorRequest(value)) return send(400, { error: 'The analytical context is incomplete or too large. Review the configuration and retry.' });
-        const evidence = (experimental ? directionEvidence : advisorEvidence)(value.facts, value.businessContext);
+        const evidence = (twoStep ? reasoningEvidence : experimental ? directionEvidence : advisorEvidence)(value.facts, value.businessContext);
         const make = (system, payload) => [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(payload) }];
-        const messages = make(experimental ? editorialSystem
+        const messages = make(twoStep ? reasoningPrompts[reason] : experimental ? editorialSystem
           : advisorMessages(value.facts, value.businessContext)[0].content, evidence);
         if (boundAdvisorInputTokens({ input: messages }) > 4096) {
           return send(413, { error: 'This model sends too much analytical context. Shorten the business context or use a smaller analysis setup.' });
         }
         const configurationFingerprint = createHash('sha256')
-          .update(JSON.stringify([config, messages[0]])).digest('hex');
+          .update(JSON.stringify([config, messages[0], ...(twoStep ? [editorPrompts[editor]] : [])])).digest('hex');
         const key = createHash('sha256').update(configurationFingerprint + JSON.stringify(messages)).digest('hex');
         if (cache.has(key)) return send(200, { ...cache.get(key), cached: true });
         if (inFlight || Date.now() - lastDispatch < 1500) return send(429, { error: 'Wait for the current request to finish, then retry.' });
@@ -139,14 +146,26 @@ export function advisorLocalPlugin({
           budget = await openBudget();
           const before = budget.snapshot();
           const start = performance.now();
-          const narrative = await budget.complete(messages, outputLimit);
+          let narrative = await budget.complete(messages, outputLimit);
+          if (twoStep) {
+            let considerations = readConsiderations(narrative, evidence, value.facts);
+            if (!considerations) {
+              narrative = await budget.complete(messages, outputLimit);
+              considerations = readConsiderations(narrative, evidence, value.facts);
+            }
+            if (!considerations) return send(502, { error: 'AI returned considerations that could not be verified. Generate again or use Discover Insights.' });
+            const edit = make(editorPrompts[editor], editingInput(considerations, evidence));
+            if (boundAdvisorInputTokens({ input: edit }) > 4096) return send(502, { error: 'The AI draft was too large to edit. Generate again or use Discover Insights.' });
+            narrative = await budget.complete(edit, outputLimit);
+          }
           if (!validNarrative(narrative)) return send(502, { error: 'AI returned an incomplete perspective. You can retry.' });
           if (advisorContradictions(value.facts, narrative).length) {
             return send(502, { error: 'AI advice contradicted the model results. Generate again or use Discover Insights.' });
           }
           const after = budget.snapshot();
           const promptFingerprint = createHash('sha256')
-            .update(JSON.stringify([config.promptVersion, messages[0], config.evidenceVersion, outputLimit])).digest('hex');
+            .update(JSON.stringify([config.promptVersion, messages[0], config.evidenceVersion, outputLimit,
+              ...(twoStep ? [editorPrompts[editor]] : [])])).digest('hex');
           const result = { narrative, ...config, promptFingerprint, configurationFingerprint, usage: {
             milliseconds: Math.round(performance.now() - start), inputTokens: after.inputTokens - before.inputTokens,
             outputTokens: after.outputTokens - before.outputTokens, microUSD: after.spentMicros - before.spentMicros,

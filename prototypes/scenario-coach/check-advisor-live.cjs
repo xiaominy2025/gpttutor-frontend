@@ -38,13 +38,13 @@ async function check() {
   assert.equal(process.env.SCENARIO_LIVE_EVAL, '1', 'Enable only for an authorized shared evaluation.');
   const output = process.env.SCENARIO_EXPORT_TEST_DIR;
   await mkdir(output, { recursive: true });
-  const browser = await chromium.launch({ channel: 'chrome' });
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--no-proxy-server'] });
   try {
     if (process.argv[2] === 'replay') {
       const rows = (await readFile(process.env.SCENARIO_ADVISOR_REPLAY_FILE, 'utf8')).trim().split(/\r?\n/).map(JSON.parse);
       const { facts, businessContext } = rows.find(({ id }) => id === 'capital-liquidity');
       const page = await browser.newPage();
-      await page.goto(process.env.SCENARIO_URL);
+      await page.goto(process.env.SCENARIO_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
       const result = await page.evaluate(async (evidence) => {
         const response = await fetch('/api/scenario/management-perspective', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(evidence),
@@ -66,7 +66,7 @@ async function check() {
       ...(process.argv[2] === 'supplier' ? [['supplier', null, true, 'A backup supplier requires qualification.']] : []),
     ].filter(([id]) => !process.argv[2] || process.argv[2] === id)) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
-      await page.goto(process.env.SCENARIO_URL);
+      await page.goto(process.env.SCENARIO_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
       if (workbook) {
         await page.locator('input[accept=".xlsx"]').setInputFiles(workbook);
         await page.getByRole('radio', { name: 'Make Profit change primary' }).check();

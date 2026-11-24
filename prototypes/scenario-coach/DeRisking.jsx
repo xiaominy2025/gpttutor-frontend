@@ -171,7 +171,7 @@ function ScenarioComparison({ series, domain, measure, format, direction, refere
   </div>;
 }
 
-function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitle, uncertainty }) {
+function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitle, uncertainty, matching }) {
   const root = useRef(null);
   const [width, setWidth] = useState(480);
   useLayoutEffect(() => {
@@ -196,6 +196,7 @@ function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitl
     </div><p className="sensitivity-variable">{uncertainty}</p></div>
     <div className="decision-legend"><span><i className="decision-dashed"/> {originalName}</span>
       <span><i className="decision-solid"/> {alternativeName}</span></div></div>
+    {matching && <p className="note">Original and Alternative Decisions coincide.</p>}
     <svg viewBox={'0 0 ' + width + ' 174'} role="img" aria-label="Sensitivity Curve Comparison"
       data-y-min={domain[0]} data-y-max={domain[1]}>
       <text x="62" y="12">{measureTitle}</text>
@@ -206,14 +207,18 @@ function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitl
         <text key={tick} x={x(tick)} y="164" textAnchor="middle">{xFormat(tick)}</text>)}
       {[...curves].reverse().map(({ name, curve, index }) => <g key={name} data-decision={name}
         data-samples={JSON.stringify(curve.points)} strokeDasharray={index === 0 ? '6 4' : undefined}>
-        {colorRuns(curve.points, regions[index]).map(({ color, points: run }, i) =>
-          <polyline key={i} className="sensitivity-curve-line" stroke={color}
-            points={run.map((point) => x(point.x) + ',' + y(point.y)).join(' ')}/>)}
+        {colorRuns(curve.points, regions[index]).map(({ color, points: run }, i) => {
+          const line = run.map((point) => x(point.x) + ',' + y(point.y)).join(' ');
+          return <g key={i}>
+            {index === 0 && curves.length > 1 && <polyline points={line} fill="none" stroke="white" strokeWidth="4" aria-hidden="true"/>}
+            <polyline className="sensitivity-curve-line" stroke={color} points={line}/>
+          </g>;
+        })}
         {zero && zeroCrossings(curve.points).map((value) => <g key={value} tabIndex="0">
-          <title>{name} approximate zero crossing · {value}</title>
+          <title>{matching ? 'Both decisions' : name} approximate zero crossing · {value}</title>
           <circle cx={x(value)} cy={y(0)} r={index === 0 ? 4 : 3} stroke="#425a68" fill="white"/>
           <text x={Math.max(66, Math.min(width - 72, x(value)))} y={y(0) + (index === 0 ? -9 : 17)}
-            textAnchor="middle">{index === 0 ? 'Original ' : 'Alt. '}{xFormat(value)}</text>
+            textAnchor="middle">{matching ? '' : index === 0 ? 'Original ' : 'Alt. '}{xFormat(value)}</text>
         </g>)}
       </g>)}
       {curves[0].curve.references.map(({ i, title, x: value }) => <path key={i} tabIndex="0"
@@ -265,7 +270,7 @@ export function DeRiskingResults({ analysis, critical, decisions, inspect, open 
   const series = [toSeries(originalName, originalOutcomes),
     ...(alternateOutcomes ? [toSeries(alternativeName, alternateOutcomes)] : [])];
   const curves = [{ name: originalName, curve: critical, index: 0 },
-    ...(alternative ? [{ name: alternativeName, curve: alternative, index: 1 }] : [])];
+    ...(alternative && signature !== '{}' ? [{ name: alternativeName, curve: alternative, index: 1 }] : [])];
   const regions = curves.map(({ curve }) => scenarioCurveRegions(analysis, curve, direction, reference));
   const measureFormat = inspect(measure.cells[0])?.format;
   return <>
@@ -275,6 +280,6 @@ export function DeRiskingResults({ analysis, critical, decisions, inspect, open 
       format={measureFormat} scenarios={analysis.scenarios}/>
     <Comparison curves={curves} regions={regions} xFormat={formatter(inspect(critical.variable.input)?.format)}
       format={formatter(measureFormat)} exact={(value) => exactValue(value, measureFormat)} zero={zero}
-      measureTitle={measure.title} uncertainty={critical.variable.title}/>
+      measureTitle={measure.title} uncertainty={critical.variable.title} matching={signature === '{}'}/>
   </>;
 }

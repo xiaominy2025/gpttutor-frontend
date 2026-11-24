@@ -42,8 +42,8 @@ async function check() {
       const page = await browser.newPage({ acceptDownloads: true, viewport: { width, height: 900 } });
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.69\b/);
+      await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      assert.match(await page.title(), /V0\.691\b/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -596,6 +596,10 @@ async function check() {
       assert.equal(await scenarioComparison.getByText('Trial', { exact: true }).count(), 0);
       assert.equal(await scenarioComparison.locator('.what-if-current').count(), 0);
       const originalSamples = await originalDecision.getAttribute('data-samples');
+      assert.equal(await alternativeDecision.count(), 0);
+      assert.equal(await scenarioComparison.locator('.comparison-scenario-row').count(), 2);
+      assert.ok(await decisionResults.getByText('Original and Alternative Decisions coincide.').isVisible());
+      if (output) await decisionResults.screenshot({ path: resolve(output, label + '-matching-decisions.png') });
       await machineTrial.press('ArrowLeft');
       await machineTrial.press('ArrowLeft');
       assert.equal(await machineTrial.getAttribute('aria-valuenow'), '2');
@@ -1075,7 +1079,7 @@ async function check() {
       assert.ok(await analysisExport.isDisabled());
       assert.equal(await results.locator('output').count(), 0);
       page.once('dialog', (dialog) => dialog.accept());
-      await page.reload();
+      await page.reload({ waitUntil: 'domcontentloaded' });
       if (label === 'original') {
         const original = payload.workspace.mapping;
         const { sheet } = original.inputs[0].input;

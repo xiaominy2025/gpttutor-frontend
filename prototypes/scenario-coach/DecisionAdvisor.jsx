@@ -3,10 +3,17 @@ import { questions } from './insights.js';
 import IconAction from './IconAction.jsx';
 import { managementActionsLimit } from './project.js';
 
+const emphasis = /\b(?:downside(?: in [^,.]+?)? is [^,.]+|about [\d.]+ times the additional upside|[^.]+ is the most influential uncertainty|Break-even [^,]+|improves the least favorable outcome by [^,.]+?)(?= and | across |,|\.|$)/i;
+
 export function DiscoverInsights({ insights }) {
   return questions.map((question, index) => <div className="advisor-question" key={question}>
     <h3>{question}</h3>
-    {insights.findings[index].map(({ text, exact }) => <p key={text} title={exact}>{text}</p>)}
+    {insights.findings[index].map(({ text, exact }) => {
+      const match = emphasis.exec(text);
+      return <p key={text} title={exact}>{match ? <>
+        {text.slice(0, match.index)}<strong>{match[0]}</strong>{text.slice(match.index + match[0].length)}
+      </> : text}</p>;
+    })}
   </div>);
 }
 
@@ -32,7 +39,7 @@ export function ManagementPerspective({ facts, managementActions, onManagementAc
     setPending(true);
     try {
       const response = await fetch('/api/scenario/management-perspective', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(22000),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(48000),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || typeof data?.narrative !== 'string' || !data.narrative.trim()) {
@@ -53,9 +60,9 @@ export function ManagementPerspective({ facts, managementActions, onManagementAc
 
   return <>
     <form className="perspective-form" onSubmit={generate}>
-      <textarea aria-label="Strategic objectives or business context (optional)"
-        placeholder="Strategic objectives or business context (optional)" rows="2" maxLength={600}
-        value={businessContext} onChange={(event) => setBusinessContext(event.target.value)}/>
+      <label className="perspective-context">Strategic objectives or business context (optional)
+        <textarea rows="2" maxLength={600} value={businessContext} onChange={(event) => setBusinessContext(event.target.value)}/>
+      </label>
       <IconAction type="submit" icon={pending ? 'loading' : 'sparkle'} label="Generate AI Advice"
         aria-busy={pending} disabled={!facts || pending}/>
     </form>
@@ -67,6 +74,7 @@ export function ManagementPerspective({ facts, managementActions, onManagementAc
     </div>
     <label className="management-actions">Your Management Actions
       <textarea rows="3" maxLength={managementActionsLimit} value={managementActions}
+        placeholder="What will you do, monitor, and adjust as conditions evolve?"
         onChange={(event) => onManagementActions(event.target.value)}/>
     </label>
   </>;

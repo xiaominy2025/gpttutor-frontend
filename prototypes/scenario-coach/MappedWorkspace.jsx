@@ -529,9 +529,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
               <tbody>{Array.from({ length: rowCount }, (_, row) => <tr key={row}><th scope="row">{row + 1}</th>
                 {Array.from({ length: colCount }, (_, col) => {
                   const cell = columnName(col + 1) + (row + 1), ref = { sheet: sheetName, cell };
-                  const value = fmt(resolve(ref));
+                  const resolvedValue = resolve(ref);
+                  const value = fmt(resolvedValue);
                   const range = inRectangle(...selectedPoints, sheetName, row + 1, col + 1);
                   return <td key={col} aria-label={cell + (value ? ' ' + value : '')} data-cell={cell}
+                    data-text={typeof resolvedValue === 'string' ? '' : undefined}
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
                     aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => choose(row + 1, col + 1, event)}
@@ -544,7 +546,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                       event.preventDefault();
                       choose(r, c, event);
                       event.currentTarget.closest('table').querySelector('[data-cell="' + columnName(c) + r + '"]')?.focus();
-                    }}>{resolve(ref) === null ? value : formatExcelValue(resolve(ref), sheet.cells[cell]?.format)}</td>;
+                    }}>{resolvedValue === null ? value : formatExcelValue(resolvedValue, sheet.cells[cell]?.format)}</td>;
                 })}</tr>)}</tbody>
             </table>
           </div>

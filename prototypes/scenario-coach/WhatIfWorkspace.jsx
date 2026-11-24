@@ -37,6 +37,8 @@ export function OutcomeScale({ points, scale, value, format, label, onChange, re
   const movable = Boolean(onChange);
   const renderValue = (number) => compactValue(number, format);
   const markers = referenceMarkers(points, scale);
+  const sharesTrial = (other) => movable && value != null &&
+    Math.abs(other - value) <= 8 * Number.EPSILON * Math.max(1, Math.abs(other), Math.abs(value));
   const x = value == null ? null : position(scale, value);
   const laneCount = 1 + Math.max(...markers.map(({ lane }) => lane));
   const boundary = position(scale, reference);
@@ -62,13 +64,14 @@ export function OutcomeScale({ points, scale, value, format, label, onChange, re
       {markers.map(({ value, x, lane, scenarios }) => {
         const detail = scenarios.map(({ title }) => title).join(', ') + ' · ' + exactValue(value, format);
         return <React.Fragment key={value}>
-          <span tabIndex={0} className="what-if-reference" data-value={value} style={{ left: percent(x) }}
+          <span tabIndex={0} className="what-if-reference" data-value={value} data-coincides={sharesTrial(value) || undefined}
+            style={{ left: percent(x) }}
             aria-label={detail} title={detail}><span aria-hidden="true" className="what-if-triangles">
               {scenarios.map(({ i }) => <i key={i} data-scenario={i} style={{ '--scenario-color': scenarioColor(i) }}/>)}
             </span><span className="what-if-tooltip" aria-hidden="true">{detail}</span></span>
-          <span aria-hidden="true" className="what-if-reference-label"
+          <span aria-hidden="true" className="what-if-reference-label" hidden={sharesTrial(value)}
             style={{ left: percent(x), '--marker-lane': lane, '--label-shift': x < 12 ? '0%' : x > 88 ? '-100%' : '-50%' }}>{renderValue(value)}</span>
-          {lane > 0 && <span aria-hidden="true" className="what-if-marker-lead"
+          {lane > 0 && !sharesTrial(value) && <span aria-hidden="true" className="what-if-marker-lead"
             style={{ left: percent(x), '--marker-lane': lane }}/>}
         </React.Fragment>;
       })}

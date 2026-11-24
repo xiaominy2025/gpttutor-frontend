@@ -81,7 +81,7 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const leftGutter = 63, rightEdge = width - 24;
+  const leftGutter = 63, rightEdge = width - 30;
   const { variable, points, references, min, max, referenceOutcome } = curve;
   const left = Math.min(points[0].x, confirmed), right = Math.max(points.at(-1).x, confirmed);
   const metrics = [min, max, referenceOutcome, ...(zero ? [0] : [])].filter(Number.isFinite);
@@ -93,11 +93,15 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
   const xTicks = [...new Set([left, left + (right - left) / 2, right])];
   const yTicks = [...new Set([lower, upper, ...(!zero ? [lower + (upper - lower) / 2] : [])])];
   const crossings = zero ? zeroCrossings(points) : [];
+  const crossingLabel = (value, index) => ({
+    x: Math.max(leftGutter + 16, Math.min(rightEdge - 14, x(value))),
+    y: Math.max(28, Math.min(150, y(0) + (index % 2 === 0 ? 16 : -9))),
+  });
   const cx = x(input), cy = y(current);
   const label = inputFormat(input) + ', ' + format(current);
   const labelPosition = placeTrialLabel(cx, cy, width, label, [
     ...points.map((point) => ({ x: x(point.x), y: y(point.y) })),
-    ...crossings.map((value, i) => ({ x: x(value), y: y(0) + (i % 2 === 0 ? 12 : -12) })),
+    ...crossings.map(crossingLabel),
   ]);
   return <div ref={container} className="sensitivity-detail" data-selected={variable.title} data-reference={referenceOutcome}>
     <ChartHeading title="Sensitivity Curve" caption="Other inputs at trial values"/>
@@ -130,9 +134,7 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
         aria-label={'Approximate zero crossing ' + inputExact(value)}>
         <title>Approximate zero crossing · {inputExact(value)}</title>
         <circle cx={x(value)} cy={y(0)} r="3"/>
-        <text x={x(value) + (x(value) < width - 72 && (i % 2 === 0 || x(value) < 105) ? 5 : -5)}
-          y={y(0) + (i % 2 === 0 ? 16 : -9)}
-          textAnchor={x(value) < width - 72 && (i % 2 === 0 || x(value) < 105) ? 'start' : 'end'}>{inputFormat(value)}</text>
+        <text {...crossingLabel(value, i)} textAnchor="middle">{inputFormat(value)}</text>
       </g>)}
       <g className="sensitivity-trial" tabIndex="0" aria-label={'Current trial · ' + inputExact(input) + ' · ' + exact(current)}>
         <title>Current trial · {inputExact(input)} · {exact(current)}</title>
