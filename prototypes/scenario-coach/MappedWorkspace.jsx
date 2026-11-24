@@ -41,10 +41,8 @@ function useValidation(sheets, project) {
 }
 
 export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload }) {
-  const [showInsights, setShowInsights] = useState(false);
-  const [panels, setPanels] = useState(() => ({ configuration: !project.confirmed, model: !project.confirmed, results: true, sensitivity: true }));
-  const togglePanel = (key) => setPanels((prior) => ({ ...prior, [key]: !prior[key] }));
-  const showModel = () => setPanels((prior) => ({ ...prior, model: true }));
+  const [groups, setGroups] = useState(() => project.confirmed ? { results: true } : { model: true });
+  const showModel = () => setGroups((prior) => ({ ...prior, model: true }));
   const [sheetName, setSheetName] = useState(() => {
     const mappedSheet = project.mapping.variables.find(({ input }) => input)?.input.sheet;
     return sheets.some(({ name }) => name === mappedSheet) ? mappedSheet : sheets[0].name;
@@ -79,7 +77,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const [decisionReset, setDecisionReset] = useState(0);
 
   const [curveKey, setCurveKey] = useState('');
-  const [narrative, setNarrative] = useState(false);
   const confirmedValidation = useValidation(sheets, project);
   const draftValidation = useValidation(sheets, pendingEdits ? { ...project, edits: pendingEdits, confirmed: false } : null);
   const validation = draftValidation ?? confirmedValidation;
@@ -87,17 +84,25 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const configured = confirmedValidation.analysis;
   const analysis = hasPending ? null : configured;
   const canDecide = Boolean(configured?.inputs.length);
-  const inputsOpen = Boolean(configured && panels.inputs);
-  const decisionsOpen = canDecide && Boolean(panels.decisionInputs);
-  useEffect(() => {
-    if (configured && canDecide) return;
-    setPanels((prior) => ({ ...prior, inputs: Boolean(configured && prior.inputs), decisionInputs: false, decisionResults: false }));
-  }, [configured, canDecide]);
+  const available = { model: true, results: Boolean(analysis), decision: canDecide && !hasPending, advisor: false };
+  const modelLocked = Boolean(groups.model && (targets.length || preview || hasPending));
+  const inputsOpen = available.results && Boolean(groups.results);
+  const decisionsOpen = available.decision && Boolean(groups.decision);
+  const advisorOpen = available.advisor && Boolean(groups.advisor);
+  function toggleGroup(key) {
+    if (!available[key] || (key === 'model' && modelLocked)) return;
+    setGroups((prior) => {
+      if ((key === 'decision' || key === 'advisor') && !prior[key]) {
+        return { model: modelLocked, [key]: true };
+      }
+      return { ...prior, [key]: !prior[key] };
+    });
+  }
   const staticResult = useMemo(() => analysis ? staticSensitivity(analysis) : null, [analysis]);
   const sensitivityVariable = staticResult?.variables.find(({ key }) => key === curveKey) ?? staticResult?.curves?.[0]?.variable;
   const critical = staticResult?.curves?.[0];
   const canDerisk = Boolean(analysis?.inputs.length && critical && critical.spread > Math.max(1e-8, Math.abs(critical.max) * 1e-12));
-  const decisionVisible = Boolean(canDerisk && panels.decisionResults);
+  const decisionResultsOpen = canDerisk && decisionsOpen;
   const originals = configured?.alternatives[0].values;
   const defaults = useMemo(() => Object.fromEntries((configured?.inputs ?? []).map(({ key, title, input }) =>
     [key, suggestedDecision(originals[key], title, confirmedValidation.sheets.find(({ name }) => name === input.sheet)?.cells[input.cell]?.format)])),
@@ -118,7 +123,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       { sheet: sheetName, row: Number(first.dataset.sheetRow), col: Number(first.dataset.sheetCol) });
   });
   const setMapping = (mapping, confirmed = false, nextReview = []) => {
-    if (!confirmed) setNarrative(false);
     setError('');
     update({ ...project, mapping, confirmed, reference: confirmed ? project.reference : 0, review: nextReview });
   };
@@ -279,7 +283,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     const snapshot = history.at(-1);
     if (!snapshot) return;
     update({ ...project, mapping: snapshot.mapping, confirmed: snapshot.confirmed, reference: snapshot.reference, review: snapshot.review });
-    setNarrative(false); setTrial({}); setDecisionEdits({});
+    setTrial({}); setDecisionEdits({});
     setHistory((prior) => prior.slice(0, -1));
     clearSelection();
   }
@@ -330,10 +334,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         catch (failure) { if (!(failure instanceof AnalysisEvaluationError)) mappingError = failure.message; }
       }
       update({ ...project, edits, confirmed: project.confirmed && !mappingError });
-      setNarrative(false); setTrial({}); setDecisionEdits({}); setCurveKey('');
+      setTrial({}); setDecisionEdits({}); setCurveKey('');
       finishCorrection();
       if (mappingError) {
-        setPanels((prior) => ({ ...prior, configuration: true }));
+        showModel();
         setError('Review configuration: ' + mappingError);
       }
     } catch (failure) { setError(failure.message); }
@@ -366,8 +370,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       setCurveKey((key) => variables.some((variable) => variable.key === key) ? key : '');
       setMapping({ ...mapping, primaryChosen: true }, true);
       setActivePanel(null); clearSelection();
-      setPanels({ configuration: false, model: false, inputs: true, results: true, sensitivity: true,
-        decisionInputs: false, decisionResults: false });
+      setGroups({ results: true });
     } catch (failure) { setError(failure.message); }
   }
   async function exportModel(includeResults) {
@@ -427,7 +430,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       onAnalysis={analysis ? () => exportModel(true) : undefined}/>, exportToolbar)}
     {upload}
     <div className="configuration-stack">
-      <Configuration open={panels.configuration} togglePanel={() => togglePanel('configuration')} project={project} resolve={resolve} inspect={inspect} editing={editing}
+      <Configuration open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
         toggleSuggestion={toggleSuggestion} retainAssumption={() => {
@@ -441,7 +444,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
       <section className="what-if-panel">
-        <PanelHeading title="What-If Analysis" id="what-if-content" disabled={!configured} open={inputsOpen} toggle={() => togglePanel('inputs')}/>
+        <PanelHeading title="What-If Analysis" id="what-if-content" disabled={!available.results} open={inputsOpen} toggle={() => toggleGroup('results')}/>
         <div id="what-if-content" hidden={!inputsOpen}>
           {configured && <WhatIfInputs analysis={configured} trial={trial} baseline={baseline} inspect={inspect} selected={sensitivityVariable?.key}
             change={(key, value) => { setTrial((prior) => ({ ...prior, [key]: value })); setCurveKey(key); }}
@@ -449,8 +452,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         </div>
       </section>
       <section className="decision-panel">
-        <PanelHeading title="Decision Alternatives" id="decision-input-content" disabled={!canDecide} open={decisionsOpen}
-          toggle={() => togglePanel('decisionInputs')}>
+        <PanelHeading title="De-risking Analysis — Decision Alternatives" id="decision-input-content" disabled={!available.decision} open={decisionsOpen}
+          toggle={() => toggleGroup('decision')}>
           {decisionsOpen && <IconAction icon="reset" label="Reset alternative decision" onClick={() => {
             setDecisionEdits(Object.fromEntries(Object.entries(decisions).map(([key, decision]) =>
               [key, resetDecision(decision, originals[key])])));
@@ -461,6 +464,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           {canDecide && <DecisionAlternatives analysis={configured} decisions={decisions} inspect={inspect}
             resetToken={decisionReset} change={(key, value) => setDecisionEdits((prior) => ({ ...prior, [key]: value }))}/>}
         </div>
+      </section>
+      <section>
+        <PanelHeading title="Discover Insights" id="discover-insights-content" open={advisorOpen} disabled={!available.advisor}
+          toggle={() => toggleGroup('advisor')}/>
+        <div id="discover-insights-content" hidden={!advisorOpen}/>
       </section>
     </div>
     <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
@@ -474,22 +482,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
       }}/>
-    <WorkspaceViews visibility={{ model: panels.model, results: Boolean(analysis && panels.results), decision: decisionVisible }}
-      analysis={analysis} canDerisk={canDerisk} onSelect={(key) => {
-        if (key === 'decision') {
-          setPanels((prior) => decisionVisible ? { ...prior, decisionInputs: false, decisionResults: false } : {
-            ...prior, configuration: editing && prior.configuration, model: (editing || correcting) && prior.model,
-            inputs: false, results: false, sensitivity: false, decisionInputs: true, decisionResults: true,
-          });
-          return;
-        }
-        if (key === 'results') setShowInsights(true);
-        togglePanel(key);
-      }}/>
+    <WorkspaceViews visibility={{ model: groups.model, results: inputsOpen, decision: decisionsOpen, advisor: advisorOpen }}
+      available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>
     <div className="output-panel">
       <section data-workspace-panel="model">
-        <PanelHeading title="Data & Model" id="economic-model-content" open={panels.model} toggle={() => togglePanel('model')}/>
-        <div id="economic-model-content" hidden={!panels.model}>
+        <PanelHeading title="Data & Model" id="economic-model-content" open={groups.model} disabled={modelLocked} toggle={() => toggleGroup('model')}/>
+        <div id="economic-model-content" hidden={!groups.model}>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
 
           <select aria-label="Worksheet" title={sheetName} value={sheetName} onChange={(event) => {
@@ -552,75 +550,33 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         </div>
         {!hasPending && confirmedValidation.analysisError && <p role="alert">Analysis unavailable. Review the model for {confirmedValidation.analysisError}</p>}
       </section>
-      {analysis && <section className="what-if-panel">
-        <PanelHeading title="Scenario Results" id="scenario-results-content" open={panels.results} toggle={() => togglePanel('results')}/>
-        <div id="scenario-results-content" hidden={!panels.results}>
+      <section className="what-if-panel">
+        <PanelHeading title="Scenario Results" id="scenario-results-content" open={inputsOpen} disabled={!available.results} toggle={() => toggleGroup('results')}/>
+        <div id="scenario-results-content" hidden={!inputsOpen}>
           {viewError && !live && <p role="alert">{viewError}</p>}
-          <WhatIfResults analysis={analysis} live={live} inspect={inspect}/>
+          {analysis && <WhatIfResults analysis={analysis} live={live} inspect={inspect}/>}
         </div>
-      </section>}
-      {analysis && <section className="sensitivity-panel">
-        <PanelHeading title="Sensitivity Analysis" id="sensitivity-content" open={panels.sensitivity}
-          toggle={() => togglePanel('sensitivity')}/>
-        <div id="sensitivity-content" hidden={!panels.sensitivity}>
-          <SensitivityPanel analysis={analysis} baseline={baseline} live={live} variable={sensitivityVariable} staticResult={staticResult}
-            choose={setCurveKey} inspect={inspect} open={panels.sensitivity}/>
+      </section>
+      <section className="sensitivity-panel">
+        <PanelHeading title="Sensitivity Analysis" id="sensitivity-content" open={inputsOpen} disabled={!available.results}
+          toggle={() => toggleGroup('results')}/>
+        <div id="sensitivity-content" hidden={!inputsOpen}>
+          {analysis && <SensitivityPanel analysis={analysis} baseline={baseline} live={live} variable={sensitivityVariable} staticResult={staticResult}
+            choose={setCurveKey} inspect={inspect} open={inputsOpen}/>}
         </div>
-      </section>}
-      {canDerisk && <section className="decision-panel" hidden={!decisionVisible}>
-        <PanelHeading title="De-risking Analysis" id="decision-results-content" open={panels.decisionResults}
-          toggle={() => togglePanel('decisionResults')}/>
-        <div id="decision-results-content" hidden={!panels.decisionResults}>
-          <DeRiskingResults analysis={analysis} critical={critical} decisions={decisions} inspect={inspect} open={panels.decisionResults}/>
+      </section>
+      <section className="decision-panel">
+        <PanelHeading title="De-risking Analysis" id="decision-results-content" open={decisionResultsOpen} disabled={!canDerisk}
+          toggle={() => toggleGroup('decision')}/>
+        <div id="decision-results-content" hidden={!decisionResultsOpen}>
+          {canDerisk && <DeRiskingResults analysis={analysis} critical={critical} decisions={decisions} inspect={inspect} open={decisionResultsOpen}/>}
         </div>
-      </section>}
-      {analysis && showInsights && panels.results && <section><h2>Discover Insights</h2>
-        <h3>How does my decision perform under different scenarios?</h3>
-        {analysis.alternatives.map((alternative, i) => {
-          const values = analysis.rows.map((row) => row.entries[i].values[0]);
-          return <p key={i}>{alternative.title}: {fmt(Math.min(...values))} to {fmt(Math.max(...values))}.</p>;
-        })}
-        <h3>Which variables matter most, and where are the economic boundaries?</h3>
-        <BoundarySummary analysis={analysis} reference={reference}/>
-        <h2>Management Actions</h2>
-        <button onClick={() => setNarrative(true)}>Generate mock management narrative</button>
-        {narrative && <Narrative analysis={analysis} reference={reference}/>}
-      </section>}
+      </section>
+      <section>
+        <PanelHeading title="Management Actions" id="management-actions-content" open={advisorOpen} disabled={!available.advisor}
+          toggle={() => toggleGroup('advisor')}/>
+        <div id="management-actions-content" hidden={!advisorOpen}/>
+      </section>
     </div>
-  </div>;
-}
-
-function crossingIntervals(curve) {
-  const found = [];
-  if (curve.points[0].values.length !== 2) return found;
-  let previous;
-  for (const point of curve.points) {
-    const diff = point.values[0] - point.values[1];
-    if (Math.abs(diff) < 1e-8) continue;
-    if (previous && Math.sign(previous.diff) !== Math.sign(diff)) found.push(fmt(previous.x) + '–' + fmt(point.x));
-    previous = { x: point.x, diff };
-  }
-  return found;
-}
-
-function BoundarySummary({ analysis, reference }) {
-  try {
-    if (analysis.proposed) {
-      const strongest = analysis.curves(reference, false)[0];
-      return <p>{strongest ? strongest.variable.title + ' produced the largest sampled change in the objective.' : 'No controllable uncertainty variable is mapped.'}</p>;
-    }
-    const strongest = analysis.curves(reference, true)[0];
-    return <p>{strongest ? strongest.variable.title + ' produced the largest sampled change in the decision gap. ' +
-      (crossingIntervals(strongest).length ? 'Preference reversal brackets: ' + crossingIntervals(strongest).join(', ') + '.'
-        : 'No preference reversal was detected in its sampled range.') : 'No controllable uncertainty variable is mapped.'}</p>;
-  } catch (error) { return <p>{error.message}</p>; }
-}
-
-function Narrative({ analysis, reference }) {
-  const row = analysis.rows[reference];
-  return <div aria-live="polite">
-    <h3>Objectives</h3><p>Evaluate the proposed decision using {analysis.measures[0].title}.</p>
-    <h3>Analysis</h3><p>Under {row.scenario.title}, the objective is {fmt(row.entries[0].values[0])}. Review the range across scenarios before accepting the downside.</p>
-    <h3>Human Judgment</h3><p>Revisit the proposal as assumptions change. A staged commitment is a possibility that requires further model analysis.</p>
   </div>;
 }

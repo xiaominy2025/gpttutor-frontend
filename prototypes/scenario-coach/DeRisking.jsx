@@ -3,7 +3,7 @@ import { compactValue, exactValue, matchReferenceScenario, performanceDirection,
   scenarioCurveColor, scenarioCurveRegions, zeroCrossings } from './analytical-display.js';
 import { incrementalProfit, sensitivitySampler } from './current-sensitivity.js';
 import { OutcomeScale, ScenarioLegend, scenarioColor } from './WhatIfWorkspace.jsx';
-import { comparisonAxis, decisionIncrement, decisionValue, dialFraction, evaluateAlternativeScenarios, updateDecisionRange } from './de-risking.js';
+import { comparisonAxis, decisionIncrement, decisionTicks, decisionValue, dialFraction, evaluateAlternativeScenarios, updateDecisionRange } from './de-risking.js';
 
 const originalName = 'Original Decision';
 const alternativeName = 'Alternative Decision';
@@ -11,14 +11,13 @@ const position = ([low, high], value) => high === low ? .5 : (value - low) / (hi
 
 const formatter = (format) => (value) => compactValue(value, format);
 const dialWidth = 280;
-const dialHeight = 151;
+const dialHeight = 162;
 const dialCenter = 128;
 const dialRadius = 72;
 const dialPoint = (fraction, radius) => {
   const angle = Math.PI * (1 - fraction);
   return [dialWidth / 2 + radius * Math.cos(angle), dialCenter - radius * Math.sin(angle)];
 };
-const dialTicks = Array.from({ length: 11 }, (_, i) => [dialPoint(i / 10, dialRadius), dialPoint(i / 10, dialRadius + 5)]);
 
 function colorRuns(points, region) {
   const runs = [];
@@ -41,14 +40,15 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
   const pointer = useRef(null);
   const originalDescription = useId();
   const originalPoint = ready ? dialPoint(Math.max(0, Math.min(1, position(range, original))), dialRadius) : null;
-  const squareY = originalPoint && Math.min(originalPoint[1], 107);
+  const squareY = originalPoint?.[1];
   const fraction = ready ? position(range, decision.value) : null;
   const nominalTail = ready && dialPoint(fraction, dialRadius + 8);
   const nearEndpoint = ready && nominalTail[1] > 109;
   const nearOriginalLabel = originalPoint && Math.abs(nominalTail[0] - originalPoint[0]) < 29 &&
     Math.abs(nominalTail[1] - (squareY - 13)) < 15;
-  const pointerRadius = nearEndpoint ? 105 : nearOriginalLabel ? 101 : dialRadius + 8;
-  const marker = ready && dialPoint(fraction, pointerRadius);
+  const marker = ready && dialPoint(fraction, dialRadius - 8);
+  const different = decision.value !== original;
+  const ticks = decisionTicks(decision, original);
   let labelRadius = nearEndpoint ? 126 : nearOriginalLabel ? 120 : 95;
   let labelPoint = ready && dialPoint(fraction, labelRadius);
   const originalText = display(original);
@@ -109,23 +109,25 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
         <desc id={originalDescription}>Original value {exactValue(original, format)}{ready && !included ? ', outside the dial range' : ''}</desc>
         <path d="M68 128a72 72 0 0 1 144 0" className="decision-dial-arc"/>
         <g className="decision-dial-ticks" aria-hidden="true">
-          {dialTicks.map(([[x1, y1], [x2, y2]], i) => <line key={i} x1={x1} y1={y1} x2={x2} y2={y2}/>)}
+          {ticks.map((value) => {
+            const at = position(range, value);
+            const [x1, y1] = dialPoint(at, dialRadius), [x2, y2] = dialPoint(at, dialRadius + 5);
+            return <line key={value} data-value={value} x1={x1} y1={y1} x2={x2} y2={y2}/>;
+          })}
         </g>
         <g className="decision-dial-pointer" aria-hidden="true">
           {marker && <line x1={dialWidth / 2} y1={dialCenter} x2={marker[0]} y2={marker[1]}/>}
           <circle className="decision-dial-pivot" cx={dialWidth / 2} cy={dialCenter} r="3"/>
         </g>
         {originalPoint && <>
-          {squareY !== originalPoint[1] && <line className="decision-original-leader" x1={originalPoint[0]}
-            x2={originalPoint[0]} y1={squareY} y2={originalPoint[1]}/>}
           <rect className="decision-original-marker" x={originalPoint[0] - 4} y={squareY - 4} width="8" height="8">
             <title>Original · {exactValue(original, format)}{included ? '' : ' (outside range)'}</title>
           </rect>
           <text className="decision-dial-original-value" x={originalPoint[0]} y={squareY - 13}
             fontSize={Math.min(13, 70 / originalText.length)}>{originalText}</text>
         </>}
-        {marker && <circle className="decision-dial-pointer decision-dial-marker" aria-hidden="true" cx={marker[0]} cy={marker[1]} r="3"/>}
-        {labelPoint && <text className="decision-dial-alternative-value" x={labelPoint[0]} y={labelPoint[1]}
+        {marker && different && <circle className="decision-dial-pointer decision-dial-marker" aria-hidden="true" cx={marker[0]} cy={marker[1]} r="3"/>}
+        {labelPoint && different && <text className="decision-dial-alternative-value" x={labelPoint[0]} y={labelPoint[1]}
           fontSize={Math.min(16, 56 / alternativeText.length)} data-value={decision.value}>
           {alternativeText}
         </text>}

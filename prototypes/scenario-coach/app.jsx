@@ -248,7 +248,15 @@ function App() {
             <PanelHeading title="Analysis Configuration" id="configuration-content" open disabled/>
             <div id="configuration-content">Upload an Excel economic model or open an existing analysis project.</div>
           </section>
-          {[['What-If Analysis', 'what-if-content'], ['Decision Alternatives', 'decision-input-content']].map(([title, id]) =>
+          {[['What-If Analysis', 'what-if-content'], ['De-risking Analysis — Decision Alternatives', 'decision-input-content'],
+            ['Discover Insights', 'discover-insights-content']].map(([title, id]) =>
+            <section key={id}><PanelHeading title={title} id={id} disabled/><div id={id} hidden/></section>
+          )}
+        </div>}
+        {!file && <div className="output-panel">
+          {[['Data & Model', 'economic-model-content'], ['Scenario Results', 'scenario-results-content'],
+            ['Sensitivity Analysis', 'sensitivity-content'], ['De-risking Analysis', 'decision-results-content'],
+            ['Management Actions', 'management-actions-content']].map(([title, id]) =>
             <section key={id}><PanelHeading title={title} id={id} disabled/><div id={id} hidden/></section>
           )}
         </div>}

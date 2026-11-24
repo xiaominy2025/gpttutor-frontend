@@ -40,6 +40,11 @@ main { max-width: 1440px; }
 .workspace-panel-header h2 { margin: 0; }
 .workspace-panel-header .configuration-header { flex: 1 1 13rem; }
 .workspace-panel-header + :not([hidden]) { margin-top: .65rem; }
+.mapped-workspace section:has(> .workspace-panel-header .panel-toggle[aria-expanded="false"]) {
+  padding-block: 0;
+  margin-bottom: 8px;
+}
+.mapped-workspace .panel-toggle[aria-expanded="false"] { min-height: 44px; }
 .panel-toggle { display: inline-flex; align-items: center; gap: .38rem; min-height: 36px; padding: 0; border: 0;
   color: #182839; background: transparent; text-align: left; font-size: 1.15rem; }
 .panel-toggle svg { width: 19px; height: 19px; fill: none; stroke: #087B70; stroke-width: 2; }
@@ -136,19 +141,18 @@ main { max-width: 1440px; }
 .alternative-circle { border-radius: 50%; background: #087B70; }
 .decision-dial-row { border-top: 1px solid #d5e0e6; padding-top: .45rem; font-size: .88rem; }
 .decision-dial-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: .65rem; }
-.decision-dial { position: relative; width: min(100%, 420px); aspect-ratio: 280 / 151; margin: 0 auto; }
+.decision-dial { position: relative; width: min(100%, 420px); aspect-ratio: 280 / 162; margin: 0 auto; }
 .decision-dial svg { display: block; width: 100%; height: 100%; overflow: visible; touch-action: none; cursor: grab; }
 .decision-dial svg:active { cursor: grabbing; }
 .decision-dial svg[aria-disabled="true"] { cursor: default; }
 .decision-dial-arc { fill: none; stroke: #AAB8B7; stroke-width: 4; stroke-linecap: round; }
 .decision-dial-ticks { stroke: #879c9a; stroke-width: 1; }
 .decision-original-marker { fill: #537D90; stroke: white; stroke-width: 1; }
-.decision-original-leader { stroke: #537D90; }
 .decision-dial-pointer { fill: #087B70; stroke: #087B70; stroke-width: 3; stroke-linecap: round; }
 .decision-dial-original-value, .decision-dial-alternative-value { text-anchor: middle; dominant-baseline: central; font-weight: 700; }
 .decision-dial-original-value { fill: #3f6578; stroke: white; stroke-width: 4; paint-order: stroke; }
 .decision-dial-alternative-value { fill: #075c55; }
-.decision-dial > input { position: absolute; top: 84.7682%; width: min(21%, 65px); min-height: 28px; margin: 0; padding: .15rem .25rem;
+.decision-dial > input { position: absolute; top: 94.4444%; width: min(21%, 65px); min-height: 28px; margin: 0; padding: .15rem .25rem;
   transform: translate(-50%,-50%); text-align: center; font-size: .78rem; }
 .dial-min { left: 24.2857%; }
 .dial-max { left: 75.7143%; }

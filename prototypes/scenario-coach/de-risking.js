@@ -19,6 +19,19 @@ export function decisionIncrement(decision) {
   return magnitude ? magnitude * interval : target;
 }
 
+export function decisionTicks(decision, original) {
+  const { min, max, step } = decision;
+  if (min === null || max === null) return [];
+  const stride = step ?? decisionIncrement(decision) * 5;
+  if (!(stride > 0)) return [];
+  const origin = step ? original : 0;
+  const first = Math.ceil((min - origin) / stride);
+  const last = Math.floor((max - origin) / stride);
+  const skip = Math.max(1, Math.ceil((last - first) / 10));
+  return Array.from({ length: Math.max(0, 1 + Math.floor((last - first) / skip)) },
+    (_, i) => origin + (first + i * skip) * stride);
+}
+
 export function decisionValue(decision, value, original) {
   if (!decision.step) return Math.max(decision.min, Math.min(decision.max, value));
   const first = Math.ceil((decision.min - original) / decision.step);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comparisonAxis, decisionIncrement, decisionValue, dialFraction, evaluateAlternativeScenarios, resetDecision, suggestedDecision, updateDecisionRange } from './de-risking.js';
+import { comparisonAxis, decisionIncrement, decisionTicks, decisionValue, dialFraction, evaluateAlternativeScenarios, resetDecision, suggestedDecision, updateDecisionRange } from './de-risking.js';
 
 test('dial maps the left, top and right to the full range', () => {
   assert.equal(dialFraction(-86, 0), 0);
@@ -14,6 +14,15 @@ test('dial increments use model count formats and adapt to the selected continuo
   const price = suggestedDecision(10.5, 'Unit cost');
   assert.equal(decisionIncrement(price), .2);
   assert.equal(decisionIncrement(updateDecisionRange(price, 5.25, 55.75)), 1);
+});
+
+test('dial ticks follow integer positions or automatically spaced continuous values', () => {
+  assert.deepEqual(decisionTicks({ min: 2, max: 6, step: 1 }, 4), [2, 3, 4, 5, 6]);
+  assert.deepEqual(decisionTicks({ min: 2.5, max: 6.5, step: 1 }, 4), [3, 4, 5, 6]);
+  const wide = decisionTicks({ min: 2, max: 5000, step: 1 }, 4);
+  assert.ok(wide.length <= 11 && wide.every(Number.isInteger));
+  assert.deepEqual(decisionTicks({ min: 5.25, max: 15.75, step: null }, 10.5),
+    [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
 });
 
 test('comparison axis includes zero and samples with modest, asymmetric padding', () => {

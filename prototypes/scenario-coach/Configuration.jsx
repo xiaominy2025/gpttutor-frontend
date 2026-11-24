@@ -28,7 +28,7 @@ const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, 
 
 export default function Configuration({ project, resolve, inspect, editing, focus, choose, chooseColumn, preview,
   applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
-  open, togglePanel }) {
+  open, collapseDisabled, togglePanel }) {
   const mapping = project.mapping;
   const registry = new Map();
   const section = useRef(null);
@@ -106,7 +106,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
   const canRetain = focus.length === 1 && focus[0].scenario && review.includes(focus[0].id) && Number.isFinite(resolve(focus[0].ref));
   return <section ref={section} className="configuration-panel" data-workspace-panel="configuration"
     data-dragging={Boolean(drag.extension)} data-extending={focus.length > 1} {...drag.handlers}>
-    <PanelHeading title="Analysis Configuration" id="configuration-content" open={open} toggle={togglePanel}>
+    <PanelHeading title="Analysis Configuration" id="configuration-content" open={open} disabled={collapseDisabled} toggle={togglePanel}>
       {open && <div className="configuration-header">
       <p className={error ? 'configuration-error' : 'note'} role={error ? 'alert' : 'status'}>{error || (editing ?
         focus.length === 1 ? 'Select ' + (focus[0].type === 'label' ? 'an Excel text cell.' : 'a numeric Excel cell.') :
