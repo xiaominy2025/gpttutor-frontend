@@ -1,4 +1,4 @@
-# Scenario Analysis Coach V0.45
+# Scenario Analysis Coach V0.46
 
 Local prototype for [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25). Use Node.js 20.19+ or 22.12+.
 
@@ -13,13 +13,15 @@ The model panel edits workbook source data independently from trial scenarios. S
 
 The configuration tables use a balanced desktop split and scroll internally when the mapped columns exceed it. Use **Edit Mappings** to select a mapping or a scenario header, then select its Excel cell or contiguous range. Use Shift-click or drag in either grid. A valid single mapping applies immediately. A batch shows one preview and applies together. Press Escape to clear the selection. **Undo mapping change** restores the last configuration change during the session. Label/input pairing looks for a nearby text/numeric pair supported by formula dependencies. Existing counterparts stay in place unless the user accepts a suggested replacement. Row and column removal affects configuration only.
 
-Map the controllable Excel inputs that together define one proposed decision, then map one cell per economic output and confirm the configuration. Benchmark calculations stay in Excel. Comparison across predefined alternative decisions remains deferred in the proposed-decision workspace.
+Map the controllable Excel inputs that together define the original decision, then map one cell per economic output and confirm the configuration. The optional **De-risking Analysis** toolbar opens both decision panels when hidden and closes both when either is visible.
 
 After confirmation, Configuration and Data & Model collapse and the What-If Analysis, Scenario Results, and Sensitivity Analysis panels open. Each panel can be reopened independently. Reset restores the confirmed workbook inputs. Sliders temporarily override uncertainties while decision inputs stay fixed. Scenario colors identify complete scenarios on the outcome bars and scenario input positions on the sensitivity curve. The latter are one-variable evaluations with the other trial assumptions held fixed.
 
 The static tornado chart ranks each variable's sampled primary-outcome spread with the other inputs held at confirmed workbook values. The dynamic curve holds those other variables at their current trial values. Slider movement selects the adjusted variable. Clicking a tornado row selects its curve and leaves the assumptions intact. A sweep uses up to 65 evenly spaced samples plus distinct scenario and in-range confirmed values. Workload limits apply, and sampled extrema and interpolated zero crossings are approximate. Complete Analysis XLSX retains its saved-scenario sensitivity report.
 
-Analytical labels use compact formatting. Chart tooltips expose underlying values. Scenario Results uses a colored performance boundary only when one scenario matches the confirmed assumptions and objective direction is established for a recognized measure. Its scale can expand to include an out-of-range trial while preserving the scenario values. The Decision Exploration toolbar opens or closes both decision panels together, including when one of the two is open.
+Analytical labels use compact formatting. Chart tooltips expose underlying values. Scenario Results uses a colored performance boundary only when one scenario matches the confirmed assumptions and objective direction is established for a recognized measure. Its scale can expand to include an out-of-range trial while preserving the scenario values.
+
+De-risking Analysis compares one session-local alternative against the original decision across the highest-ranked uncertainty from the static tornado. Both decisions use identical sample inputs and hold other uncertainties at confirmed model values. The sampled exposure measures this conditional comparison. Editable ranges and increments support exploration. A zero original value requires explicit endpoints. Alternative values and ranges live in the session, separate from project saves and workbook exports.
 
 The Economic Model opens in **Read / Select**. Enable **Correct Model** to make supported edits. Mapping and correction modes are mutually exclusive. Undo restores the last draft correction during the session. Confirmed corrections refresh the analysis automatically when mappings remain valid. A broken mapping reopens configuration review. A calculation failure suppresses the affected analysis and identifies the failing scenario. Save/Open recalculates from the restored workbook, corrections, and configuration.
 
@@ -55,6 +57,8 @@ From a running Vite dev instance, `node check-compatible.cjs` compares both sour
 Set `SCENARIO_WHAT_IF_FIXTURE` to a desktop Excel reference JSON to validate the browser's live outputs. The fixture contains `original` and `second` case arrays, with four slider `inputs` in row order and the three `outputs` in configured order for each case.
 
 Set `SCENARIO_SENSITIVITY_FIXTURE` to independently recalculated Excel samples for `check-compatible.cjs`. Each workbook's case array specifies the swept `variable` index, the other current `inputs` in configured order, the sampled `x`, and the primary outcome `y`.
+
+Set `SCENARIO_DECISION_FIXTURE` to the desktop Excel comparison JSON for the mapped browser checks. Its `original` and `second` arrays contain the machine count and sampled demand/outcome pairs for both decisions.
 
 Dynamic curve colors mark reliably ordered worst-to-reference and reference-to-best scenario input intervals. A plateau can stay green through the best scenario's input. Inconsistent or ambiguous ordering uses the neutral curve. Set `SCENARIO_CORRECTED_FIXTURE` to a JSON object with the revised scenario's Excel result under `original` and `second` to verify live correction against Excel during the mapped browser check.
 

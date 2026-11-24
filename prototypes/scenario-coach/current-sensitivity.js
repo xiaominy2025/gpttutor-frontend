@@ -5,11 +5,11 @@ export function scenarioRange(scenarios, key) {
   return [Math.min(...values), Math.max(...values)];
 }
 
-export function sensitivitySampler(analysis) {
+export function sensitivitySampler(analysis, decisionOverrides) {
   const variables = analysis.variables.filter(({ indicator }) => !indicator);
   const cache = new Map();
   const sampleLimit = 1_500_000;
-  const evaluate = (assumptions) => analysis.evaluate(assumptions, analysis.alternatives[0]).values[0];
+  const evaluate = (assumptions) => analysis.evaluate(assumptions, analysis.alternatives[0], decisionOverrides).values[0];
   const sample = (variable, baseline) => {
     const { key } = variable;
     const signature = JSON.stringify(variables.filter((item) => item.key !== key).map((item) => baseline[item.key]));

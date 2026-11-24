@@ -3,11 +3,11 @@ import IconAction from './IconAction.jsx';
 
 const views = [['Economic Model', 'model', 'economic-model-content'],
   ['Scenario Results', 'results', 'scenario-results-content'],
-  ['Decision Exploration', 'decision', 'decision-input-content decision-results-content']];
+  ['De-risking Analysis', 'decision', 'decision-input-content decision-results-content']];
 
-export function WorkspaceViews({ visibility, onSelect, analysis }) {
+export function WorkspaceViews({ visibility, onSelect, analysis, canDerisk }) {
   return <div className="view-switch workspace-views" role="group" aria-label="Workbook views">
-    {views.map(([title, key, controls]) => <button key={key} disabled={!onSelect || (key !== 'model' && !analysis)}
+    {views.map(([title, key, controls]) => <button key={key} disabled={!onSelect || (key === 'decision' ? !canDerisk : key !== 'model' && !analysis)}
       aria-controls={controls} aria-pressed={Boolean(visibility?.[key])} onClick={() => onSelect(key)}>{title}</button>)}
   </div>;
 }

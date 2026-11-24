@@ -33,6 +33,8 @@ async function check() {
     const excelCases = process.env.SCENARIO_WHAT_IF_FIXTURE ? JSON.parse((await readFile(process.env.SCENARIO_WHAT_IF_FIXTURE, 'utf8')).replace(/^\uFEFF/, '')) : null;
     const correctedCases = process.env.SCENARIO_CORRECTED_FIXTURE
       ? JSON.parse((await readFile(process.env.SCENARIO_CORRECTED_FIXTURE, 'utf8')).replace(/^\uFEFF/, '')) : {};
+    const decisionCases = process.env.SCENARIO_DECISION_FIXTURE
+      ? JSON.parse((await readFile(process.env.SCENARIO_DECISION_FIXTURE, 'utf8')).replace(/^\uFEFF/, '')) : {};
     for (const [label, filename, width] of [
       ['original', process.env.SCENARIO_REFERENCE_WORKBOOK, 1440],
       ['second', process.env.SCENARIO_SECOND_WORKBOOK, 390],
@@ -41,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/');
-      assert.match(await page.title(), /V0\.45/);
+      assert.match(await page.title(), /V0\.46/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -367,25 +369,82 @@ async function check() {
       await page.mouse.up();
       assert.ok(Number(await sliders.first().inputValue()) > .06);
       await button('Reset exploration').click();
-      const decisionControl = workspaceViews.getByRole('button', { name: 'Decision Exploration', exact: true });
+      const decisionControl = workspaceViews.getByRole('button', { name: 'De-risking Analysis', exact: true });
+      assert.equal(await decisionControl.getAttribute('aria-pressed'), 'false');
+      const decisionInputs = page.locator('#decision-input-content');
+      const decisionResults = page.locator('#decision-results-content');
       await decisionControl.click();
-      await panel('Decision inputs').click();
+      await panel('Decision Alternatives').click();
       assert.equal(await decisionControl.getAttribute('aria-pressed'), 'true');
-      assert.equal(await panel('Decision Exploration').getAttribute('aria-expanded'), 'true');
+      assert.equal(await panel('De-risking Analysis').getAttribute('aria-expanded'), 'true');
       await decisionControl.click();
       assert.equal(await decisionControl.getAttribute('aria-pressed'), 'false');
       await decisionControl.click();
-      assert.equal(await panel('Decision inputs').getAttribute('aria-expanded'), 'true');
-      await page.getByText(/Comparison across predefined alternatives is unavailable/).waitFor();
-      const machineTrial = page.locator('.uncertainty').filter({ hasText: 'Additional machine' }).getByLabel('Trial value');
-      await machineTrial.fill('0');
-      await machineTrial.press('Enter');
-      await page.getByText(/Live Profit change: 81,600/).waitFor();
-      await button('Reset decision exploration').click();
+      assert.equal(await panel('Decision Alternatives').getAttribute('aria-expanded'), 'true');
+      assert.match(await decisionInputs.locator('.critical-uncertainty').textContent(), /Sales demand growth/);
+      assert.equal(await decisionInputs.getByRole('combobox').count(), 0);
+      const machineTrial = decisionInputs.getByRole('slider');
+      const minDecision = decisionInputs.getByRole('spinbutton', { name: /Minimum/ });
+      const maxDecision = decisionInputs.getByRole('spinbutton', { name: /Maximum/ });
+      assert.equal(await minDecision.inputValue(), '2');
+      assert.equal(await maxDecision.inputValue(), '6');
       assert.equal(await machineTrial.inputValue(), '4');
+      assert.equal(await decisionInputs.getByRole('spinbutton', { name: /increment/ }).inputValue(), '1');
+      await minDecision.fill('8');
+      await minDecision.press('Enter');
+      assert.equal(await minDecision.getAttribute('aria-invalid'), 'true');
+      assert.equal(await machineTrial.getAttribute('min'), '2');
+      await minDecision.fill('5');
+      await minDecision.press('Enter');
+      assert.equal(await machineTrial.inputValue(), '5');
+      assert.equal(await decisionInputs.locator('.decision-original').count(), 0);
+      await button('Reset alternative decision').click();
+      assert.equal(await machineTrial.inputValue(), '4');
+      assert.equal(await machineTrial.getAttribute('min'), '4');
+      await minDecision.fill('2');
+      await minDecision.press('Enter');
+      const savedOutcomes = await currentOutputs();
+      const savedCurve = await curvePoint.getAttribute('data-value');
+      const savedAssumptions = await readInputs();
+      const originalDecision = decisionResults.locator('[data-decision="Original Decision"]');
+      const alternativeDecision = decisionResults.locator('[data-decision="Alternative Decision"]');
+      const originalSamples = await originalDecision.getAttribute('data-samples');
+      await machineTrial.press('ArrowLeft');
+      assert.equal(await machineTrial.inputValue(), '3');
+      await alternativeDecision.waitFor();
+      assert.equal(await originalDecision.getAttribute('data-samples'), originalSamples);
+      assert.equal(await originalDecision.getAttribute('stroke-dasharray'), '6 4');
+      assert.equal(await alternativeDecision.getAttribute('stroke-dasharray'), null);
+      const alternativeSamples = JSON.parse(await alternativeDecision.getAttribute('data-samples'));
+      assert.deepEqual(JSON.parse(originalSamples).map(({ x }) => x), alternativeSamples.map(({ x }) => x));
+      for (const sample of decisionCases[label] ?? []) {
+        const series = sample.machines === 4 ? JSON.parse(originalSamples) : alternativeSamples;
+        for (const { x, y } of sample.points) {
+          const actual = series.find((point) => Math.abs(point.x - x) < 1e-12)?.y;
+          assert.ok(Math.abs(actual - y) < 1e-5, label + ' Excel decision sample ' + x + ': ' + actual + ' vs ' + y);
+        }
+      }
+      assert.deepEqual(await currentOutputs(), savedOutcomes);
+      assert.equal(await curvePoint.getAttribute('data-value'), savedCurve);
+      assert.deepEqual(await readInputs(), savedAssumptions);
+      assert.deepEqual(await readTornado(), staticRanges);
+      assert.equal(await decisionResults.getByRole('slider').count(), 0);
+      assert.match(await decisionResults.locator('dt').filter({ hasText: 'Economic exposure change' })
+        .locator('..').innerText(), /−38\.5%/);
+      if (output) {
+        await page.evaluate(() => document.activeElement?.blur());
+        await page.mouse.move(0, 0);
+        await decisionInputs.locator('..').screenshot({ path: resolve(output, label + '-decision-alternatives.png') });
+        await decisionInputs.locator('.decision-unified').screenshot({ path: resolve(output, label + '-editable-range.png') });
+        await decisionResults.getByRole('region', { name: 'Economic Exposure' }).screenshot({ path: resolve(output, label + '-economic-exposure.png') });
+        await decisionResults.locator('.decision-comparison').screenshot({ path: resolve(output, label + '-curve-comparison.png') });
+        await page.screenshot({ path: resolve(output, label + '-de-risking-workspace.png'), fullPage: true });
+      }
       await page.getByLabel(/Sales demand growth slider/).fill('0.08');
       await sensitivity.getByRole('img', { name: /Sensitivity curve for Sales demand growth/ }).waitFor();
       assert.equal(Number(await sliders.first().inputValue()), .08);
+      assert.match(await decisionResults.locator('.critical-uncertainty').textContent(), /Sales demand growth/);
+      assert.equal(await alternativeDecision.getAttribute('data-samples'), JSON.stringify(alternativeSamples));
       await page.getByRole('button', { name: 'Reset exploration' }).click();
       assert.equal(Number(await page.getByLabel(/Sales demand growth slider/).inputValue()), 0.06);
       await page.getByRole('button', { name: 'Economic Model', exact: true }).click();
@@ -482,6 +541,7 @@ async function check() {
       await page.getByRole('button', { name: 'Confirm Model Corrections' }).click();
       await results.locator('output[data-value="1224200"]').waitFor({ state: 'attached' });
       assert.ok(await analysisExport.isEnabled());
+      assert.equal(await machineTrial.inputValue(), '4');
       assert.ok(await modelExport.isEnabled());
       await page.getByText('Configuration confirmed').waitFor({ state: 'attached' });
       if (width === 1440) assert.equal(await divider.getAttribute('aria-valuenow'), priorSplit);
@@ -748,6 +808,16 @@ async function check() {
       assert.ok(await analysisExport.isEnabled());
       assert.equal(Number(await sliders.first().inputValue()), .05);
       assert.equal((await currentOutputs())[0], 714000);
+      if (label === 'original') {
+        await correct(originalMapping.objective.cells[0],
+          '=' + originalMapping.variables[0].input.cell + '/(' + originalMapping.inputs[0].input.cell + '-3)');
+        await decisionControl.click();
+        const validOriginal = await originalDecision.getAttribute('data-samples');
+        await machineTrial.press('ArrowLeft');
+        await decisionResults.getByRole('alert').filter({ hasText: 'Adjust the alternative' }).waitFor();
+        assert.equal(await alternativeDecision.count(), 0);
+        assert.equal(await originalDecision.getAttribute('data-samples'), validOriginal);
+      }
       await correct(originalMapping.objective.label, '123');
       await page.getByRole('alert').filter({ hasText: 'Review configuration' }).waitFor();
       assert.ok(await analysisExport.isDisabled());

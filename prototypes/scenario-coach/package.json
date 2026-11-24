@@ -1,1 +1,1 @@
-{"name":"engent-scenario-coach","version":"0.45.0","private":true,"type":"module","scripts":{"dev":"vite --host 127.0.0.1","build":"vite build","test":"node --test"},"dependencies":{"fflate":"0.8.2","react":"19.1.1","react-dom":"19.1.1"},"devDependencies":{"vite":"7.3.1"}}
+{"name":"engent-scenario-coach","version":"0.46.0","private":true,"type":"module","scripts":{"dev":"vite --host 127.0.0.1","build":"vite build","test":"node --test"},"dependencies":{"fflate":"0.8.2","react":"19.1.1","react-dom":"19.1.1"},"devDependencies":{"vite":"7.3.1"}}
