@@ -183,6 +183,12 @@ export function buildInsights(analysis, staticResult, decisions, inspect) {
 
   return {
     findings: [scenarioFindings, sensitivityFindings, alternativeFindings],
+    selection: {
+      sensitivity: sensitivity ? 'ranked' : critical ? 'no_material_sampled_movement' : 'unavailable',
+      nextUncertainty: sensitivity && runnerUp?.spread > 0 ? runnerUp.variable.title : null,
+      alternative: alternative ? 'user_selected' : exploration ? 'automatic_screen'
+        : Object.keys(overrides).length ? 'evaluation_unavailable' : 'none',
+    },
     facts: {
       objective, format, direction, zeroIsMeaningful: usesZero, reference: scenarioReference === null ? null : outcomes[scenarioReference].scenario,
       outcomes, decision: decision.map((item) => alternative ? item : { variable: item.variable, original: item.original, format: item.format }),
