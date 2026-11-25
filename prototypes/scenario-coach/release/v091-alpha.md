@@ -60,3 +60,9 @@ Once Homepage provides verified hosted evidence for the shared adapter, complete
 The hosted Alpha build at source commit 50dcb4d displays **V0.91**. The production build and historical V0.9 checkpoint keep their existing label. The new static version is in its own prefix and only the title changed relative to the accepted V0.91 live smoke build. The JavaScript, CSS, and image SHA-256 checksums are identical. The hosted index returned 200 and contained the corrected title. The runtime source and live version 4 are unchanged, with OFF version 1 retained. See the [Alpha artifact manifest](v091-alpha-manifest.json). For a label-only static rollback, use the prior 45f5403 URL; no API or accounting change is needed.
 
 The original Phase A second workbook and revised V0.33 second workbook remain distinct. The revised workbook's retained Excel parity evidence does not certify the original bytes. Do not substitute it when closing the original-workbook gate.
+
+## Revised second workbook compatibility
+
+Hosted V0.91 Alpha at 390 px opened the retained project containing the validated V0.33 revised second workbook (SHA-256 `c47a6d41d0c3c3589880ffbe891ba96b32baeb43d670e20d98054da6750a5176`), rendered all three Discover Insights questions, saved and reopened the project, and preserved the workbook bytes at the same hash. This was a functional compatibility test without a provider request or fresh desktop Excel parity run.
+
+The exact Phase A second workbook (SHA-256 `227837ebb1140fddb7e7e0d8308d5e249bb7ba53702f407982ff11f59d84ca37`) is unavailable for this release. Its exact-file parity check remains unavailable and is a documented evidence gap for the Production handoff. The owner stopped further searches and is performing real signed-in hosted acceptance. The final handoff awaits their successful result. Alpha still targets version 4, with version 1 retained for OFF rollback.
