@@ -89,3 +89,24 @@ test('ambiguous dispatch gate never invokes provider or retries the gate', async
   assert.equal(requests(), 0);
   assert.deepEqual(settlements, []);
 });
+
+test('failed settlement returns 503 without releasing a narrative', async () => {
+  const { handler, requests } = fixture({ admission: { settle: async () => false } });
+  const response = await handler(request());
+  assert.equal(requests(), 1);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).narrative, undefined);
+});
+
+test('a metered empty draft settles and returns the explicit validation 502', async () => {
+  const { handler, settlements } = fixture({ provider: {
+    plan: async () => plan,
+    prepare: async () => async () => ({ draft: '', inputTokens: 400, outputTokens: 90 }),
+  } });
+  const response = await handler(request());
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), {
+    error: 'The Advisor reply could not be validated. Use Discover Insights or regenerate.',
+  });
+  assert.deepEqual(settlements.map(({ usage }) => usage), [{ input_tokens: 400, output_tokens: 90 }]);
+});
