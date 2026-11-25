@@ -1,4 +1,4 @@
-import { createAdmissionTransport } from './alpha-admission-transport.mjs';
+import { createAdmissionTransport } from './signed-admission-transport.mjs';
 import { createQuotaProbe } from './quota-probe.mjs';
 
 const endpoint = new URL('https://eoszayfkqd.execute-api.us-east-1.amazonaws.com/internal/coaches/scenario/ai');
