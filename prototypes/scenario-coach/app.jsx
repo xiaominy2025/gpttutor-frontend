@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import EngentHeader from './EngentHeader.jsx';
+import HostedHeader from './HostedHeader.jsx';
 import logo from './engent-logo.png';
 import { analyze, calculate, initialSettings, outputs, validateWorkbook, variables, workbookSizeLimit } from './model.js';
 import { encodeWorkbook, openProject, serializeProject } from './project.js';
@@ -224,10 +225,10 @@ function App() {
       <p role="status">{busy ? 'Reading local file…' : file ? status : 'Excel workbook (.xlsx)'}</p></div>
   </div>;
   return <>
-    <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
+    {import.meta.env.MODE === 'scenario-alpha' ? <HostedHeader/> : <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Decision Tools</a>}>
       <p>Account services are unavailable in the local preview.</p>
-    </EngentHeader>
+    </EngentHeader>}
     <main>
       <div className="workbench-top">
         <h1>Scenario Analysis Coach</h1>
