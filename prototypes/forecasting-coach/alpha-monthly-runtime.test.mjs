@@ -39,10 +39,14 @@ test("Alpha monthly live mode honors its existing origin, guest cookie and maste
 
 test("pilot spending transfer is revision-bound, atomic and refuses an existing marker or outstanding hold", () => {
   const pilot = { revision: { N: "45" }, state: { S: JSON.stringify({ spent: 2585, reserved: 0, leases: {} }) } };
-  const budget = { version: { N: "34" }, spent: { N: "4402" }, reserved: { N: "0" }, paused: { BOOL: false } };
+  const budget = { version: { N: "34" }, spent: { N: "4402" }, reserved: { N: "0" }, paused: { BOOL: false }, leases: { M: {} } };
   const [check, write] = alphaPilotReconciliation(pilot, budget).TransactItems;
   assert.equal(check.ConditionCheck.ExpressionAttributeValues[":pilotRevision"].N, "45");
-  assert.equal(write.Update.ExpressionAttributeValues[":charge"].N, "2585");
+  assert.equal(write.Update.ExpressionAttributeValues[":amount"].N, "2585");
+  assert.equal(write.Update.ExpressionAttributeNames["#balance"], "reserved");
+  assert.match(write.Update.UpdateExpression, /#leases\.#receipt = :amount/);
+  assert.equal(write.Update.ExpressionAttributeValues[":receipt"].M.disposition.S, "hold");
+  assert.equal(alphaPilotReconciliation(pilot, budget, "charge").TransactItems[1].Update.ExpressionAttributeNames["#balance"], "spent");
   assert.equal(write.Update.ExpressionAttributeValues[":version"].N, "34");
   assert.match(write.Update.ConditionExpression, /attribute_not_exists/);
   assert.throws(() => alphaPilotReconciliation(pilot, { ...budget, forecastingPilot20261122: {} }), /unsafe/);

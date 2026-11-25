@@ -1,0 +1,40 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadForecastingAndCanonicalMonthlyState",
+      "Effect": "Allow",
+      "Action": "dynamodb:GetItem",
+      "Resource": "arn:aws:dynamodb:us-east-1:771049112957:table/decisiontree-alpha-staging-Data-JH4B4OFXWER5",
+      "Condition": {
+        "ForAllValues:StringLike": {
+          "dynamodb:LeadingKeys": ["FORECASTING#ALPHA", "FORECASTING#ALPHA#VERIFY", "NAVIGATOR#BUDGET#????-??"]
+        },
+        "Null": { "dynamodb:LeadingKeys": "false" }
+      }
+    },
+    {
+      "Sid": "WriteForecastingState",
+      "Effect": "Allow",
+      "Action": "dynamodb:PutItem",
+      "Resource": "arn:aws:dynamodb:us-east-1:771049112957:table/decisiontree-alpha-staging-Data-JH4B4OFXWER5",
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "dynamodb:LeadingKeys": ["FORECASTING#ALPHA", "FORECASTING#ALPHA#VERIFY"]
+        },
+        "Null": { "dynamodb:LeadingKeys": "false" }
+      }
+    },
+    {
+      "Sid": "WriteCanonicalMonthOnlyInTransaction",
+      "Effect": "Allow",
+      "Action": "dynamodb:PutItem",
+      "Resource": "arn:aws:dynamodb:us-east-1:771049112957:table/decisiontree-alpha-staging-Data-JH4B4OFXWER5",
+      "Condition": {
+        "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["NAVIGATOR#BUDGET#????-??"] },
+        "StringEquals": { "dynamodb:EnclosingOperation": "TransactWriteItems" },
+        "Null": { "dynamodb:LeadingKeys": "false" }
+      }
+    }
+  ]
+}
