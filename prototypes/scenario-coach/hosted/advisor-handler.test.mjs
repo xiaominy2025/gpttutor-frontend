@@ -110,3 +110,23 @@ test('a metered empty draft settles and returns the explicit validation 502', as
   });
   assert.deepEqual(settlements.map(({ usage }) => usage), [{ input_tokens: 400, output_tokens: 90 }]);
 });
+
+test('reply rejection diagnostics expose only request ID, category and counts', async () => {
+  for (const [text, reason, words] of [['', 'empty_draft', 0], ['Do not log this draft', 'invalid_shape', 5]]) {
+    const diagnostics = [];
+    const { handler, settlements, admissions } = fixture({
+      reportRejected: entry => diagnostics.push(entry),
+      provider: {
+        plan: async () => plan,
+        prepare: async () => async () => ({ draft: text, inputTokens: 400, outputTokens: 6 }),
+      },
+    });
+    const response = await handler(request({ ...payload, businessContext: 'Private context' }), '192.0.2.4');
+    assert.equal(response.status, 502);
+    assert.equal(settlements.length, 1);
+    assert.deepEqual(diagnostics, [{
+      event: 'scenario_advisor_reply_rejected', requestId: admissions[0].requestId, reason,
+      characters: text.length, words, inputTokens: 400, outputTokens: 6,
+    }]);
+  }
+});

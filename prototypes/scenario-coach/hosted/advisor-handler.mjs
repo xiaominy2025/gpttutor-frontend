@@ -11,7 +11,9 @@ const model = 'gpt-6-luna';
 const send = (status, payload) => Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } });
 const unavailable = () => send(503, { error: 'AI advice is temporarily unavailable. Discover Insights remains available.' });
 
-export function hostedScenarioAdvisor({ origin, admission, provider }) {
+const reportRejection = (record) => console.warn(JSON.stringify(record));
+
+export function hostedScenarioAdvisor({ origin, admission, provider, reportRejected = reportRejection }) {
   return async (request, trustedViewerIp) => {
     if (new URL(request.url).pathname !== scenarioAdvisorRoute) return send(404, { error: 'Route unavailable.' });
     if (request.method !== 'POST') return send(405, { error: 'POST required.' });
@@ -76,7 +78,15 @@ export function hostedScenarioAdvisor({ origin, admission, provider }) {
       const usage = { input_tokens: inputTokens, output_tokens: outputTokens };
       if (await admission.settle({ leaseId, usage }) !== true ||
           inputTokens > plan.inputBound || outputTokens > outputLimit) return unavailable();
-      if (!validNarrative(draft) || advisorContradictions(facts, draft, businessContext).length) {
+      const text = typeof draft === 'string' ? draft.trim() : '';
+      const reason = !text ? 'empty_draft' : !validNarrative(draft) ? 'invalid_shape'
+        : advisorContradictions(facts, draft, businessContext).length ? 'factual_contradiction' : null;
+      if (reason) {
+        reportRejected({
+          event: 'scenario_advisor_reply_rejected', requestId: id, reason,
+          characters: typeof draft === 'string' ? draft.length : 0,
+          words: text ? text.split(/\s+/).length : 0, inputTokens, outputTokens,
+        });
         return send(502, { error: 'The Advisor reply could not be validated. Use Discover Insights or regenerate.' });
       }
       return send(200, { narrative: draft, requestId: id });
