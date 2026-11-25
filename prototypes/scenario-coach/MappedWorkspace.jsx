@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { columnName } from './workbook.js';
 import { addressOf, AnalysisEvaluationError, createAnalysis, keyOf } from './mapped-analysis.js';
 import { checkWorkbook, editedSheets, prepareEdit } from './workbook-state.js';
+import { analyticalWorksheets } from './excel-analysis-report.js';
 import { downloadWorkbook } from './workbook-export.js';
 import IconAction from './IconAction.jsx';
 import { ExportActions, WorkspaceViews } from './WorkspaceToolbar.jsx';
@@ -393,7 +394,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     try {
       if (hasPending) return;
       if (!current && project.edits.length) throw Error(validation.workbookError);
-      await downloadWorkbook(bytes, project.edits, validation, null, reference, file.name);
+      const reports = analyticalWorksheets({ analysis, baseline, live, staticResult, variable: sensitivityVariable,
+        decisions, critical: canDerisk ? critical : null });
+      await downloadWorkbook(bytes, project.edits, validation, reports, file.name);
       setError('');
     } catch (failure) { setError(failure.message); }
   }

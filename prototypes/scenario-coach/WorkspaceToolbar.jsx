@@ -15,7 +15,7 @@ export function WorkspaceViews({ visibility, onSelect, available, modelLocked })
 
 export function ExportActions({ onModel, onReport }) {
   return <div className="export-actions" role="group" aria-label="Project exports">
-    <IconAction icon="spreadsheet" label="Export Economic Model (.xlsx)" disabled={!onModel} onClick={onModel}/>
+    <IconAction icon="spreadsheet" label="Export Excel" disabled={!onModel} onClick={onModel}/>
     <IconAction icon="document" label="Export Decision Report (.pdf)" disabled={!onReport} onClick={onReport}/>
   </div>;
 }

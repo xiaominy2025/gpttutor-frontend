@@ -43,9 +43,9 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-      assert.match(await page.title(), /V0\.9(?:2)?\b/);
+      assert.match(await page.title(), /V0\.9(?:[23])?\b/);
       const button = (name) => page.getByRole('button', { name, exact: true });
-      const modelExport = button('Export Economic Model (.xlsx)');
+      const modelExport = button('Export Excel');
       const analysisExport = button('Export Decision Report (.pdf)');
       const uploads = button('Upload Economic Model');
       const workspaceViews = page.getByRole('group', { name: 'Workbook views' });
@@ -796,9 +796,9 @@ async function check() {
       const [modelDownload] = await Promise.all([page.waitForEvent('download'), modelExport.click()]);
       const modelParts = unzipSync(await readFile(await modelDownload.path()));
       const modelManifest = strFromU8(modelParts['xl/workbook.xml']);
-      for (const reportSheet of ['Scenario Results', 'Sensitivity Analysis', 'Management Actions']) {
-        assert.ok(!modelManifest.includes(reportSheet));
-      }
+      assert.ok(modelManifest.includes('Scenario Results'));
+      assert.ok(modelManifest.includes('Sensitivity Analysis'));
+      assert.ok(!modelManifest.includes('Management Actions'));
       if (output) await modelDownload.saveAs(resolve(output, label + '-model.xlsx'));
       const [project] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project (.json)' }).click()]);
       const bytes = await readFile(await project.path());

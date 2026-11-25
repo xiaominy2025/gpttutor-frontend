@@ -14,7 +14,7 @@ const hash = async (path) => createHash('sha256').update(await readFile(path)).d
 async function open(browser, width) {
   const page = await browser.newPage({ acceptDownloads: true, viewport: { width, height: 900 } });
   await page.goto(process.env.SCENARIO_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  assert.match(await page.title(), /V0\.9(?:2)?\b/);
+  assert.match(await page.title(), /V0\.9(?:[23])?\b/);
   return page;
 }
 
@@ -87,7 +87,7 @@ async function check() {
         await page.unroute(endpoint, interrupted);
       }
       for (const [control, slug] of [['Save Project (.json)', 'project.json'],
-        ['Export Economic Model (.xlsx)', 'accepted-model.xlsx']]) {
+        ['Export Excel', 'accepted-model.xlsx']]) {
         const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: control, exact: true }).click()]);
         await download.saveAs(resolve(output, name + '-' + slug));
       }

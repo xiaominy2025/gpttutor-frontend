@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => ({
     name: 'scenario-alpha-release-title',
     transformIndexHtml(html) {
       if (mode !== 'scenario-alpha-live') return html;
-      return html.replace('Scenario Analysis Coach V0.9 |', 'Scenario Analysis Coach V0.92 |');
+      return html.replace('Scenario Analysis Coach V0.9 |', 'Scenario Analysis Coach V0.93 |');
     },
   }],
   server: { host: '127.0.0.1' },

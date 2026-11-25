@@ -1,5 +1,7 @@
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
 
+import { columnName } from './workbook.js';
+
 const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const pkg = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -42,10 +44,10 @@ function locateCell(xml, address) {
   return cell;
 }
 
-function setValue(cell, value, formula) {
-  for (const node of [...cell.children]) if (['f', 'v', 'is'].includes(node.localName)) node.remove();
+function setValue(cell, value, formula, preserveFormula = false) {
+  for (const node of [...cell.children]) if (['v', 'is'].includes(node.localName) || node.localName === 'f' && !preserveFormula) node.remove();
   cell.removeAttribute('t');
-  if (formula !== undefined) element(cell, main, 'f', {}, formula.replace(/^=/, ''));
+  if (formula !== undefined && !preserveFormula) element(cell, main, 'f', {}, formula.replace(/^=/, ''));
   if (value === undefined) return;
   if (typeof value === 'number') element(cell, main, 'v', {}, value);
   else if (value === null) {
@@ -61,28 +63,8 @@ function setValue(cell, value, formula) {
   }
 }
 
-function reportSheets(analysis, reference, managementActions) {
-  if (!analysis) return [];
-  const decisions = analysis.alternatives.map(({ title }) => title);
-  const indicators = analysis.variables.filter(({ indicator }) => indicator);
-  const scenarioRows = [['Scenario', ...(analysis.proposed ? [] : ['Decision']), ...analysis.measures.map(({ title }) => title),
-    ...indicators.map(({ title }) => title), ...(analysis.proposed ? [] : ['Preference'])]];
-  for (const { scenario, entries, preferred } of analysis.rows) entries.forEach(({ values, indicators: result }, i) =>
-    scenarioRows.push([scenario.title, ...(analysis.proposed ? [] : [decisions[i]]), ...values, ...indicators.map(({ key }) => result[key]),
-      ...(analysis.proposed ? [] : [preferred.includes(i) ? preferred.length > 1 ? 'Tie' : 'Preferred' : ''])]));
-  const curveRows = (compare) => [
-    ['Reference scenario', analysis.scenarios[reference].title],
-    ['Variable', 'Trial value', ...decisions, ...(compare && decisions.length === 2 ? ['Decision 2 minus Decision 1'] : [])],
-    ...analysis.curves(reference, compare).flatMap(({ variable, points }) => points.map(({ x, values }) =>
-      [variable.title, x, ...values, ...(compare && decisions.length === 2 ? [values[1] - values[0]] : [])])),
-  ];
-  return [['Scenario Results', scenarioRows], ['Sensitivity Analysis', curveRows(false)],
-    ...(analysis.proposed ? [] : [['Decision Comparison', curveRows(true)]]),
-    ...(managementActions?.trim() ? [['Management Actions', [['Your Management Actions'], [managementActions]]]] : [])];
-}
-
-export function buildWorkbookExport(bytes, edits, checked, analysis = null, reference = 0, managementActions) {
-  if (!edits.length && !analysis) return bytes;
+export function buildWorkbookExport(bytes, edits, checked, reports = []) {
+  if (!edits.length && !reports.length) return bytes;
   let expanded = 0;
   const parts = unzipSync(bytes, { filter: ({ originalSize }) => {
     expanded += originalSize;
@@ -101,13 +83,14 @@ export function buildWorkbookExport(bytes, edits, checked, analysis = null, refe
     const model = checked.sheets.find((item) => item.name === name);
     const path = targetPath(rels.get(sheet.getAttributeNS(office, 'id')).getAttribute('Target'));
     const xml = parse(path);
-    for (const { cell } of edits.filter((entry) => entry.sheet === name)) {
+    const changed = new Set(edits.filter(entry => entry.sheet === name).map(({ cell }) => cell));
+    for (const cell of changed) {
       const item = model.cells[cell];
       setValue(locateCell(xml, cell), checked.current.get({ sheet: name, cell }), item.formula);
     }
     for (const [cell, item] of Object.entries(model.cells)) {
-      if (item.formula === undefined) continue;
-      setValue(locateCell(xml, cell), checked.current.get({ sheet: name, cell }), item.formula);
+      if (item.formula === undefined || changed.has(cell)) continue;
+      setValue(locateCell(xml, cell), checked.current.get({ sheet: name, cell }), item.formula, true);
     }
     const dim = descendants(xml, 'dimension')[0];
     if (dim) dim.remove();
@@ -122,16 +105,40 @@ export function buildWorkbookExport(bytes, edits, checked, analysis = null, refe
     }
     descendants(book, 'calcPr')[0]?.setAttribute('fullCalcOnLoad', '1');
   }
+  // Reuse each source number format without copying its fills, borders or alignment.
+  const stylePath = 'xl/styles.xml';
+  const styles = reports.length && parts[stylePath] ? parse(stylePath) : null;
+  const xfs = styles && descendants(styles, 'cellXfs')[0];
+  const sourceStyles = new Map();
+  const numericStyles = new Map();
+  const reportStyle = (ref) => {
+    if (!xfs || !ref) return {};
+    if (!sourceStyles.has(ref.sheet)) {
+      const sheet = sheets.find(item => item.getAttribute('name') === ref.sheet);
+      const relationship = sheet && rels.get(sheet.getAttributeNS(office, 'id'));
+      const source = relationship && parse(targetPath(relationship.getAttribute('Target')));
+      sourceStyles.set(ref.sheet, new Map(source ? descendants(source, 'c')
+        .map(cell => [cell.getAttribute('r'), Number(cell.getAttribute('s'))]) : []));
+    }
+    const index = sourceStyles.get(ref.sheet).get(ref.cell) ?? 0;
+    const format = Number(xfs.children[index]?.getAttribute('numFmtId'));
+    if (!format) return {};
+    if (!numericStyles.has(format)) {
+      numericStyles.set(format, xfs.children.length);
+      element(xfs, main, 'xf', { numFmtId: format, fontId: 0, fillId: 0, borderId: 0, xfId: 0, applyNumberFormat: 1 });
+    }
+    return { s: numericStyles.get(format) };
+  };
   let next = Math.max(0, ...sheets.map((sheet) => Number(sheet.getAttribute('sheetId')))) + 1;
   const names = new Set(sheets.map((item) => item.getAttribute('name').toLowerCase()));
   const sheetList = descendants(book, 'sheets')[0];
-  for (const [name, rows] of reportSheets(analysis, reference, managementActions)) {
+  for (const [name, rows] of reports) {
     let title = name;
     for (let suffix = 2; names.has(title.toLowerCase()); suffix++) title = name + ' ' + suffix;
     names.add(title.toLowerCase());
+    while (parts['xl/worksheets/scenario-report-' + next + '.xml'] || rels.has('rIdScenarioReport' + next)) next++;
     const target = 'worksheets/scenario-report-' + next + '.xml';
     const id = 'rIdScenarioReport' + next;
-    if (parts['xl/' + target] || rels.has(id)) throw Error('Workbook report names conflict with an existing package part.');
     const sheet = element(sheetList, main, 'sheet', { name: title, sheetId: next++ });
     sheet.setAttributeNS(office, 'r:id', id);
     element(rel.documentElement, pkg, 'Relationship', { Id: id, Type: office + '/worksheet', Target: target });
@@ -141,22 +148,28 @@ export function buildWorkbookExport(bytes, edits, checked, analysis = null, refe
     rows.forEach((values, row) => {
       const owner = element(data, main, 'row', { r: row + 1 });
       values.forEach((value, index) => {
-        const col = index < 26 ? String.fromCharCode(65 + index) : 'A' + String.fromCharCode(65 + index - 26);
-        setValue(element(owner, main, 'c', { r: col + (row + 1) }), value);
+        if (value === undefined) return;
+        const formatted = value !== null && typeof value === 'object';
+        const attributes = { r: columnName(index + 1) + (row + 1), ...(formatted ? reportStyle(value.ref) : {}) };
+        setValue(element(owner, main, 'c', attributes), formatted ? value.value : value);
       });
     });
     serialize('xl/' + target, xml);
+  }
+  if (numericStyles.size) {
+    xfs.setAttribute('count', xfs.children.length);
+    serialize(stylePath, styles);
   }
   serialize(bookPath, book); serialize(relPath, rel); serialize(typePath, types);
   return zipSync(parts);
 }
 
-export function downloadWorkbook(bytes, edits, checked, analysis, reference, name, managementActions) {
-  const data = buildWorkbookExport(bytes, edits, checked, analysis, reference, managementActions);
+export function downloadWorkbook(bytes, edits, checked, reports, name) {
+  const data = buildWorkbookExport(bytes, edits, checked, reports);
   const url = URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = name.replace(/\.xlsx$/i, '') + (analysis ? '.analysis' : '.edited') + '.xlsx';
+  link.download = name.replace(/\.xlsx$/i, '') + (reports.length ? '.analysis' : '.edited') + '.xlsx';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
