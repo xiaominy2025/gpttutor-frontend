@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { alphaAdmissionTransport } from './alpha-admission-transport.mjs';
 
-const origin = 'https://d6owpirihdsus.cloudfront.net';
+const alphaOrigin = 'https://d6owpirihdsus.cloudfront.net';
 const accepted = (result, field) => result.status === 200 && result.body?.[field] === true;
 const denied = result => [400, 401, 403, 409, 429].includes(result.status);
 
-export function createAdmissionProbe(send = alphaAdmissionTransport()) {
+export function createAdmissionProbe(send = alphaAdmissionTransport(), origin = alphaOrigin) {
   return async event => {
     const sourceIp = event?.requestContext?.http?.sourceIp;
     const cookie = event?.cookies?.find(value => typeof value === 'string' &&
