@@ -1,0 +1,31 @@
+# V0.91 production integration handoff
+
+Status: blocked pending targeted infrastructure and IAM approval, and platform-owner confirmation of the shared session binding. Live AI is approved for the release. V0.9 `7fa9fbe41603feea469f8565be8dc6d2bdb7f016` and V0.732 `d94a503` remain recoverable. The V0.9 package and local tag are unchanged.
+
+## Read-only production observations
+
+- Forecasting serves its distinct application at `/forecasting/` on the shared HTTPS distribution. The proposed `/scenario-analysis/` returns 200 with the Homepage title and no Scenario application. It is a fallback response.
+- Distribution `E1V533CXZPR3FL` already serves `www.engentlabs.com` with an ACM certificate, a viewer-request function, and shared routing for `/api/platform/*`. The existing `engentlabs-frontend` S3 bucket has versioning enabled.
+- Production API Gateway currently lists Forecasting and Navigator routes under `/api/platform/`. No Scenario route or Scenario Lambda is present. Forecasting's production alias is version 4 on Node.js 22. Its production role and 14-day Lambda log group are Coach-specific. The route-level NONE authorization setting delegates access checking to its handler. It is not permission to bypass proof validation.
+- Forecasting production permits anonymous access through validated guest proof and applies shared admission controls. The universal header contract provides authoritative root-backed account context, participating logout, expiry and fixed allowlisted returns for signed-in users. Forecasting's Coach-specific cookie and signing policy cannot be assumed to grant Scenario access. The authorized common proof issuer or binding must be confirmed by platform owners.
+
+Coordination posted to [Homepage/platform Issue #11](https://github.com/xiaominy2025/gpttutor-frontend/issues/11#issuecomment-7150274558) and [Forecasting Issue #16](https://github.com/xiaominy2025/gpttutor-frontend/issues/16#issuecomment-7150275762). Scenario remains tracked in [Issue #25](https://github.com/xiaominy2025/gpttutor-frontend/issues/25).
+
+## Approval scope
+
+Proposed existing-resource reuse: an isolated versioned Scenario prefix in the existing static bucket and a scoped viewer mapping for `/scenario-analysis/`, including refresh, trailing slash and hashed assets. Reuse the existing HTTPS origin and `/api/platform/*` behavior. No new DNS, distribution, bucket, identity store, API key or monthly allowance is proposed. The Explore link remains inactive until hosted acceptance.
+
+1. Approve a Scenario-only Node.js 22 Lambda, independently reversible live/OFF versions, and a 14-day redacted log group. Add the exact same-origin POST route `/api/platform/scenario/management-perspective` to the existing production HTTP API, with a route-scoped Lambda invoke permission. If owners identify an approved shared runtime with equivalent isolation, confirm that binding instead.
+2. Approve a least-privilege Scenario execution role. Restrict logs to its own streams. Allow access to the existing Navigator production model parameter only, plus a decrypt permission scoped to its key and context only if that existing parameter requires it. Grant read-only master pause access and conditional read/write on the existing canonical monthly shared monetary row. Use only the approved attributed Scenario lease/settlement state if the shared mechanism requires a separate key. Deny writes to the shared master and all other Coach state. No extra quota, separate budget, or copy of the model credential.
+3. Confirm and approve the exact shared session/BFF integration, fixed Scenario sign-in return and hosted sign-out/expiry. Scenario must accept the same platform access policy as Forecasting, with verified guest proof or authoritative signed-in session. The owner must identify whether existing proof/session endpoints support Scenario or require a narrow allowlist change. Do not reuse Forecasting signing material or assume a Scenario entitlement.
+4. Approve the scoped CloudFront viewer publication and Homepage work by the owning workstream. Publish the Explore card only after hosted direct navigation, session and Advisor checks pass.
+
+Reused hosting implies no additional fixed monthly commitment. The proposed Lambda, API route and logs add usage charges. V0.9's illustrative per-call provider estimate of $0.00025 implies about $0.04–$1.50 for 150–6,000 explicit requests, within the existing shared $10 allowance. Actual billing and capacity remain subject to the shared controls.
+
+## Binding and acceptance
+
+Recommend the V0.61 single-request fallback. Retained comparisons do not establish a preferable replacement. Keep `scenario-management-v2.1`, `scenario-evidence-v067`, `gpt-6-luna`, 640 output tokens, reasoning none, default tier and disabled storage. This is a proposed hosted selection based on the approved local baseline. Preserve typed validation, bounded input, exact Origin, verified guest/session admission, fresh explicit generation, shared leases and factual checks. Known semantic errors and recap limitations remain documented. Preserve Insights and Management Actions on AI failure. The provider receives scoped facts and optional strategy, with workbook bytes, formulas and Management Actions excluded.
+
+After targeted approval, implement and test the authenticated binding and matching header using the platform owners' contract. Build versioned frontend and backend packages, verify checksums, and stage the isolated release with an OFF route. Verify wrong-origin and expired/invalid proof denial before a bounded hosted live test. Use both reference workbooks, confirm fresh metered generation and full project/export workflows, test desktop/mobile, and independently check existing Coaches. Activate the Explore link after the direct URL and protection checks pass. Rollback sequence is remove the Explore link, switch only Scenario dispatch OFF, restore or remove the Scenario viewer mapping and static entry, and verify other Coaches and shared budget remain unaffected.
+
+No production configuration, IAM, AWS resource, app, or routing was modified. No V0.91 deployable package or hosted acceptance is claimed. V1.0 designation remains pending verified publication.
