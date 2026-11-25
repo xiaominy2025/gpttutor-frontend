@@ -1,0 +1,13 @@
+{
+  "release": "V0.93 Production candidate",
+  "sourceCommit": "70292461332f1bcfe4d242ad41e13cb94c6c2760",
+  "acceptedAlphaSource": "a474965ac094d9e58424aec1262879f59bb8c322",
+  "frontendSha256": {
+    "index.html": "42b14eb677945723dac82864ed725802ea374b22074bb4f911af3d5bc5eead48",
+    "assets/engent-logo-13TNTF-a.png": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+    "assets/index-nWDR5hD6.css": "6f89c7519755535b48d06d8f4230b8e165350fbcaaa86292f4bd3583e0155226",
+    "assets/index-sEDB2enT.js": "e90d7a9e9fe9b1bb37e7e536de0703144d40c9b46b3652ce0097d61a532ba372"
+  },
+  "runtimeZipSha256": "921d96155fe237a4445e02bdfd6a74c091f4cc55aa3b00f420ebc87f3afb9318",
+  "deployment": "local only; Production adapter and hosted acceptance pending"
+}
