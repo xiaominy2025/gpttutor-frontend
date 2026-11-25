@@ -29,7 +29,7 @@
   @page {
     size: A4;
     margin: 15mm 13mm 16mm;
-    @bottom-left { content: 'Engent Labs · Scenario Analysis Coach'; color: #4c635e; font: 9pt system-ui; }
+    @bottom-left { content: 'Engent Labs Â· Scenario Analysis Coach'; color: #4c635e; font: 9pt system-ui; }
     @bottom-right { content: counter(page); color: #4c635e; font: 9pt system-ui; }
   }
 }
