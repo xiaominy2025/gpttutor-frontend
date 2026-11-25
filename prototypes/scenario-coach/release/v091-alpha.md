@@ -30,3 +30,16 @@ Keep Guest proof issuance and verification, actor/IP/global admission, and atomi
 - Before enabling live Alpha, confirm the public Guest proof bootstrap route and cookie scope, private invocation target, authenticated and Guest proof contract, atomic admission and settlement interface, and OFF rollback. Hosted acceptance must verify Guest and signed-in paths, admission denials, the master switch, and charged AI usage attributed to Scenario.
 
 The named owner comments confirm credential and accounting reuse, but do not confirm an interface or authorize Scenario to extend another Coach's runtime directly. The adapter is a proposal for the platform owners in Homepage #11 and Forecasting #16. Deploying a Scenario-only runtime without an approved binding would leave Guest AI unavailable.
+
+## Advisor freeze and remaining acceptance
+
+The owner accepted the single-request Scenario baseline for Alpha. The action-first experiment, runner, and actual paired responses are archived in local commit 6f4dc041e3969e41e18ca59bd4c450eeec458013. They remain outside the release runtime. Keep narrative validation and contradiction checks. No additional optimization is planned before deployment.
+
+Known limitations for acceptance: the baseline can overstate feasibility or recap results. Deterministic checks cover some direction, unit and scope errors but cannot establish that every plausible sentence is grounded. A rejected draft leaves deterministic Insights available. Preserve the distinction between an extrema-only screen and a manually evaluated alternative, and between one-input baseline sensitivity and a scenario outcome. Review paid smoke outputs against those distinctions and the stated economic units.
+
+Once Homepage provides verified hosted evidence for the shared adapter, complete the Scenario release in this order:
+
+1. Record the platform adapter version, allowlisted Alpha origin and path, trusted viewer-IP source, exact private role/route permissions, and hosted proof and master-control checks. Keep the live alias on immutable OFF version 1 while wiring and testing provider-free paths.
+2. Verify the Scenario-specific route, Fresh Guest and signed-in browser behavior, tab reload, local Save/Open, and analysis on both reference workbooks. Verify wrong-origin and invalid or absent proof rejection without provider dispatch.
+3. With the platform controls verified, publish the Scenario immutable candidate and move the Alpha alias conditionally. Use a bounded live acceptance run for Guest and signed-in requests. Compare the narratives to workbook evidence and confirm Scenario attribution and settlement on the same Alpha monthly row, with no residual unexplained hold. Restore alias version 1 on a material acceptance failure.
+4. After acceptance, assemble the exact accepted source commit, SHA-256 manifest of frontend and Lambda artifacts, hosted results and limitations, Production-only credential and ledger references, minimal routing and infrastructure delta, and rollback steps. Homepage owns Production installation and Explore publication. This checklist is preparation, not a Production authorization or an acceptance receipt.
