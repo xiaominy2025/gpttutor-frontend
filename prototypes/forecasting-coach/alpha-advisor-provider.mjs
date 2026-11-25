@@ -1,12 +1,20 @@
 // Rates are integer micro-USD per million billed tokens. Charge all input
 // at the approved conservative uncached/cache-write ceiling.
 export function openAIAdvisorProvider({
-  model, inputRate, outputRate, boundInputTokens, readCredential, fetcher = fetch
+  model, inputRate, outputRate, ...options
 }) {
   if (!model || ![inputRate, outputRate].every(value => Number.isSafeInteger(value) && value > 0)) {
     throw new Error("Invalid Forecasting provider configuration.");
   }
   const price = (input, output) => Math.ceil((input * inputRate + output * outputRate) / 1_000_000);
+  return advisorProvider({ ...options, model, price });
+}
+
+export function openAIQuotaProvider(options) {
+  return advisorProvider(options);
+}
+
+function advisorProvider({ model, boundInputTokens, readCredential, fetcher = fetch, price }) {
   return {
     async plan(input, outputLimit) {
       const body = {
@@ -14,7 +22,7 @@ export function openAIAdvisorProvider({
         service_tier: "default", reasoning: { effort: "none" }
       };
       const inputBound = await boundInputTokens(body);
-      return { body, inputBound, reservation: price(inputBound, outputLimit) };
+      return { body, inputBound, ...(price && { reservation: price(inputBound, outputLimit) }) };
     },
     async prepare({ body }) {
       const credential = await readCredential();
@@ -40,7 +48,7 @@ export function openAIAdvisorProvider({
         .flatMap(item => item.content ?? []).filter(part => part.type === "output_text")
         .map(part => part.text).join("\n").trim()
       : "";
-    return { draft, cost: price(input, output), inputTokens: input, outputTokens: output };
+    return { draft, ...(price && { cost: price(input, output) }), inputTokens: input, outputTokens: output };
   }
 }
 // The model tokenizes message content, not the JSON escapes used to transport it.

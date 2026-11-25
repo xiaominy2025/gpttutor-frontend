@@ -101,7 +101,7 @@ export function createAlphaAdvisor({
 
 export function createForecastingAdvisor({
   enabled = false, providerBlocked = true, origin, guestSession, masterAllows, ledger, provider,
-  now = Date.now, available = () => false
+  now = Date.now, available = () => false, quota
 } = {}) {
   const configured = typeof origin === "string" && origin.startsWith("https://") && guestSession;
   const unavailable = () => error(503, "unavailable");
@@ -128,31 +128,32 @@ export function createForecastingAdvisor({
       const input = await readSummary(request);
       if (input instanceof Response) return input;
       if (providerBlocked || await masterAllows() !== true) return unavailable();
-      // A trusted, server-only provider adapter binds the pinned model, computes
-      // a conservative input token bound and reserves at the configured rate.
       const plan = await provider.plan(input, pilotLimits.outputTokens);
       if (!Number.isSafeInteger(plan.inputBound) || plan.inputBound <= 0 ||
-          !Number.isSafeInteger(plan.reservation) || plan.reservation <= 0) return unavailable();
+          (!quota && (!Number.isSafeInteger(plan.reservation) || plan.reservation <= 0))) return unavailable();
       if (plan.inputBound > pilotLimits.inputTokens) return error(413, "token_limit");
       const id = randomUUID();
       const time = now();
       const day = new Date(time).toISOString().slice(0, 10);
-      if (!await ledger.admit({ actor, ip, day, minute: Math.floor(time / 60_000),
-        reservation: plan.reservation, id })) return error(429, "limit");
+      const admitted = quota ? await quota.admit({ actor, ip, time, id }) :
+        await ledger.admit({ actor, ip, day, minute: Math.floor(time / 60_000), reservation: plan.reservation, id });
+      if (!admitted) return error(429, "limit");
       let dispatch;
       try {
         const send = await provider.prepare(plan);
         if (await masterAllows() === true && available()) dispatch = send;
       } catch { /* Nothing was dispatched. */ }
       if (!dispatch) {
-        await ledger.settle(id, 0);
+        if (quota) await quota.release(id);
+        else await ledger.settle(id, 0);
         return unavailable();
       }
-      // Never retry. An ambiguous dispatch or accounting failure leaves its
-      // reservation and concurrency slot held for the operator to reconcile.
+      // Never retry. An ambiguous dispatch retains the concurrency lease.
       const { draft, cost, inputTokens, outputTokens } = await dispatch();
       const exceeded = inputTokens > plan.inputBound || outputTokens > pilotLimits.outputTokens;
-      if (!await ledger.settle(id, cost, exceeded) || cost > plan.reservation || exceeded) return unavailable();
+      const released = quota ? await quota.release(id) :
+        await ledger.settle(id, cost, exceeded) && cost <= plan.reservation;
+      if (!released || exceeded) return unavailable();
       if (typeof draft !== "string" || !draft.trim() || draft.length > 2000) return unavailable();
       return Response.json({ version: 1, requestId: id, draft }, {
         headers: { "Cache-Control": "no-store" }
