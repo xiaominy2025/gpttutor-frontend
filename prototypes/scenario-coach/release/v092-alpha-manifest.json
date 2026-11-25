@@ -1,0 +1,17 @@
+{
+  "release": "V0.92 Alpha",
+  "sourceCommit": "bb87cbc2096dca6c6f6d5e5a2b3ffa37c59a63c5",
+  "url": "https://d6owpirihdsus.cloudfront.net/engent-alpha/scenario/bb87cbc/index.html",
+  "frontendSha256": {
+    "assets/engent-logo-13TNTF-a.png": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+    "assets/index-CvCXrf0Q.js": "808c9d0b4f1cdd98e6892f18478d2c45b4f638edb10771a5a3e8769db97dfe7e",
+    "assets/index-nWDR5hD6.css": "6f89c7519755535b48d06d8f4230b8e165350fbcaaa86292f4bd3583e0155226",
+    "index.html": "8e1e83766af2c864f4e411d7ec71a707b636c9e3027ee51ff158fdcf54244430"
+  },
+  "runtime": {
+    "liveVersion": 4,
+    "offVersion": 1,
+    "changed": false,
+    "zipSha256": "7405a757527a96de7abbae2e02c5fc6f398940bab59069417b9ef75b9fc7b470"
+  }
+}
