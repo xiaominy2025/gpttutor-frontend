@@ -37,7 +37,7 @@ export function OutcomeScale({ points, scale, value, format, label, onChange, re
   const movable = Boolean(onChange);
   const renderValue = (number) => compactValue(number, format);
   const markers = referenceMarkers(points, scale);
-  const sharesTrial = (other) => movable && value != null &&
+  const sharesTrial = (other) => Number.isFinite(value) &&
     Math.abs(other - value) <= 8 * Number.EPSILON * Math.max(1, Math.abs(other), Math.abs(value));
   const x = value == null ? null : position(scale, value);
   const laneCount = 1 + Math.max(...markers.map(({ lane }) => lane));

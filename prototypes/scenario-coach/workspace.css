@@ -12,7 +12,7 @@ main { max-width: 1440px; }
 .perspective-form textarea, .management-actions textarea { width: 100%; resize: vertical; padding: .55rem .65rem; font: inherit;
   color: inherit; border: 1px solid #aab8b7; border-radius: 6px; }
 .perspective-context { display: grid; gap: .3rem; font-size: .83rem; }
-.perspective-context textarea { font-size: 1rem; font-weight: 400; }
+.perspective-context textarea { font-size: 1rem; font-weight: 400; line-height: 1.4; resize: none; min-height: calc(2lh + 1.1rem + 2px); max-height: calc(7lh + 1.1rem + 2px); }
 .management-actions { display: grid; gap: .35rem; margin-top: .8rem; padding-top: .8rem; border-top: 1px solid #d5e0e6; font-weight: 650; }
 .management-actions textarea { font-weight: 400; }
 .perspective-form .scenario-icon-action:enabled { background: white; color: #087167; }
@@ -144,19 +144,17 @@ main { max-width: 1440px; }
   left: calc(var(--plot-gutter) + (100% - 2 * var(--plot-gutter)) * var(--baseline-x));
   border-left: 1px solid #425a68; }
 .tornado-row { display: block; width: 100%; padding: 1px var(--plot-gutter) 0;
-  text-align: left; color: #182839; border: 0; border-radius: 3px; }
+  text-align: left; color: #182839; border: 0; border-radius: 3px; overflow: clip; }
 .tornado-row[aria-pressed="true"] .tornado-label { color: #087B70; }
-.tornado-row:hover { background: #edf6f3; }
+.tornado-row:is(:hover, [aria-pressed="true"]) { background: #edf6f3; }
 .tornado-label { display: block; position: relative; z-index: 3; width: fit-content;
   font-size: .83rem; line-height: 15px; }
-.tornado-plot { position: relative; display: block; height: 42px; overflow: clip; }
+.tornado-plot { position: relative; display: block; height: 32px; }
 .tornado-low, .tornado-high { position: absolute; z-index: 3;
-  left: clamp(var(--endpoint-min, 1.7rem), var(--endpoint), var(--endpoint-max, calc(100% - 1.7rem)));
   transform: translateX(-50%); white-space: nowrap; color: #425a68; font-size: .72rem; line-height: 12px; }
-.tornado-leader { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; stroke: #657d88; }
 .tornado-low { top: 0; }
 .tornado-high { bottom: 0; }
-.tornado-track { position: absolute; inset: 18px 0 auto; height: 6px; background: #edf1f2; border-radius: 3px; }
+.tornado-track { position: absolute; inset: 13px 0 auto; height: 6px; background: #edf1f2; border-radius: 3px; }
 .tornado-track i { position: absolute; top: 0; bottom: 0; background: #AAB8B7; border-radius: 2px; }
 .tornado-track i.tornado-flat { width: 3px; }
 .tornado-baseline { position: relative; width: fit-content; margin: .2rem 0 0 auto; color: #425a68; font-size: .78rem; }

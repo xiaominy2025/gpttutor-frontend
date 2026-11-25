@@ -43,7 +43,7 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-      assert.match(await page.title(), /V0\.731\b/);
+      assert.match(await page.title(), /V0\.732\b/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
       const analysisExport = button('Export Complete Analysis (.xlsx)');
@@ -350,7 +350,7 @@ async function check() {
       const comparableWidths = async () => {
         const barWidth = (await primary.locator('.what-if-track').boundingBox()).width;
         const tornadoWidth = (await tornado.locator('.tornado-track').first().boundingBox()).width;
-        assert.ok(Math.abs(barWidth - tornadoWidth) < 2);
+        assert.ok(tornadoWidth <= barWidth + 2 && tornadoWidth > barWidth * .67);
         assert.ok(Number(await curve.locator('svg').getAttribute('data-plot-width')) > barWidth * .74);
         const row = tornado.locator('.tornado-row').first();
         assert.ok((await row.locator('.tornado-label').boundingBox()).y < (await row.locator('.tornado-track').boundingBox()).y);

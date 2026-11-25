@@ -4,6 +4,7 @@ const validRef = (ref) => ref !== null && typeof ref === 'object' && typeof ref.
   /^[A-Z]{1,3}[1-9]\d{0,6}$/.test(ref.cell);
 const optional = (ref) => ref == null || validRef(ref);
 export const managementActionsLimit = 16000;
+export const businessContextLimit = 600;
 function validMapping(mapping, version, confirmed) {
   if (!mapping || !['min', 'max'].includes(mapping.direction)) return false;
   const item = (entry) => entry && (validRef(entry.input) || (version === 3 && !confirmed && entry.input === null)) && optional(entry.label);
@@ -40,6 +41,8 @@ export async function openProject(text) {
     if (!workspace || typeof workspace.confirmed !== 'boolean' || !Array.isArray(workspace.edits) ||
       (workspace.managementActions !== undefined && (typeof workspace.managementActions !== 'string' ||
         workspace.managementActions.length > managementActionsLimit)) ||
+      (workspace.businessContext !== undefined && (typeof workspace.businessContext !== 'string' ||
+        workspace.businessContext.length > businessContextLimit)) ||
       !validMapping(mapping, project.version, workspace.confirmed) ||
       (workspace.review !== undefined && (!Array.isArray(workspace.review) || workspace.review.length > 300 ||
         workspace.review.some((id) => typeof id !== 'string' ||

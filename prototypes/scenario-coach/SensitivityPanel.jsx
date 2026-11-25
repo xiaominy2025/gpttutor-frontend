@@ -4,7 +4,7 @@ import { compactValue, exactValue, matchReferenceScenario, performanceColor, per
   scenarioCurveColor, scenarioCurveRegions, zeroCrossings } from './analytical-display.js';
 import { scenarioColor } from './WhatIfWorkspace.jsx';
 
-import { tornadoEndpoint } from './tornado-layout.js';
+import { tornadoGutter } from './tornado-layout.js';
 
 const fraction = (value, low, high) => high === low ? .5 : (value - low) / (high - low);
 const pct = (ratio) => ratio * 100 + '%';
@@ -15,42 +15,30 @@ function ChartHeading({ title, caption }) {
   </div>;
 }
 
-function TornadoEndpoint({ side, fraction, baseline, label, exact }) {
-  const text = useRef(null);
-  const [layout, setLayout] = useState(null);
-  useLayoutEffect(() => {
-    const node = text.current;
-    const plot = node.parentElement;
-    const update = () => {
-      if (plot.clientWidth) setLayout(tornadoEndpoint(fraction, plot.clientWidth, node.getBoundingClientRect().width, baseline));
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(plot);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [fraction, baseline, label]);
-  const above = side === 'low';
-  const guide = layout && Math.abs(layout.anchor - layout.center) > .5;
-  return <>
-    {guide && <svg className="tornado-leader" aria-hidden="true">
-      <line x1={layout.anchor} y1={above ? 18 : 24} x2={layout.center} y2={above ? 12 : 30}/>
-    </svg>}
-    <span ref={text} className={'tornado-' + side} title={exact}
-      style={{ left: layout ? layout.center : pct(fraction) }}>{label}</span>
-  </>;
-}
-
 export function Tornado({ curves, current, active, choose, format, exact, direction }) {
   const minimum = Math.min(current, ...curves.map(({ min }) => min));
   const maximum = Math.max(current, ...curves.map(({ max }) => max));
   const position = (value) => fraction(value, minimum, maximum);
   const baselinePosition = position(current);
+  const rows = useRef(null);
+  const [gutter, setGutter] = useState(8);
+  useLayoutEffect(() => {
+    const root = rows.current;
+    const labels = [...root.querySelectorAll('.tornado-low, .tornado-high')];
+    const measure = () => {
+      if (root.clientWidth) setGutter(tornadoGutter(root.clientWidth, labels.map((label) => label.getBoundingClientRect().width)));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    labels.forEach((label) => observer.observe(label));
+    measure();
+    return () => observer.disconnect();
+  }, [curves, format]);
   const shade = (value) => performanceColor(value, current, direction, '#E9B5B5', '#9ACBBD', '#AAB8B7');
   return <div className="tornado" role="region" aria-label="Tornado chart" data-baseline={current}
     style={{ '--baseline-x': baselinePosition }}>
     <ChartHeading title="Tornado Chart" caption="Other inputs at baseline values"/>
-    <div className="tornado-rows">
+    <div ref={rows} className="tornado-rows" style={{ '--plot-gutter': gutter + 'px' }}>
       {curves.map(({ variable, min, max, spread }) => {
         const split = Math.min(max, Math.max(min, current));
         return <button type="button" className="tornado-row" key={variable.key} aria-pressed={active === variable.key}
@@ -63,8 +51,8 @@ export function Tornado({ curves, current, active, choose, format, exact, direct
                 <i key={a} style={{ background: shade((a + b) / 2), left: pct(position(a)), width: pct(position(b) - position(a)) }}/>)}
               {min === max && <i className="tornado-flat" style={{ left: pct(position(min)) }}/>}
             </span>
-            <TornadoEndpoint side="low" fraction={position(min)} baseline={baselinePosition} label={format(min)} exact={exact(min)}/>
-            {min !== max && <TornadoEndpoint side="high" fraction={position(max)} baseline={baselinePosition} label={format(max)} exact={exact(max)}/>}
+            <span className="tornado-low" style={{ left: pct(position(min)) }} title={exact(min)}>{format(min)}</span>
+            {min !== max && <span className="tornado-high" style={{ left: pct(position(max)) }} title={exact(max)}>{format(max)}</span>}
           </span>
         </button>;
       })}
@@ -110,7 +98,7 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
   const x = (value) => leftGutter + (rightEdge - leftGutter) * fraction(value, left, right);
   const y = (value) => 143 - 109 * fraction(value, bottom, top);
   const xTicks = [...new Set([left, left + (right - left) / 2, right])];
-  const yTicks = [...new Set([lower, upper, ...(!zero ? [lower + (upper - lower) / 2] : [])])];
+  const yTicks = [...new Set([lower, upper, zero ? 0 : lower + (upper - lower) / 2])];
   const crossings = zero ? zeroCrossings(points) : [];
   const crossingLabel = (value, index) => ({
     x: Math.max(leftGutter + 16, Math.min(rightEdge - 14, x(value))),
@@ -129,9 +117,10 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
       data-plot-width={rightEdge - leftGutter}>
       <title>One-variable evaluations at current trial assumptions</title>
       <text x={leftGutter} y="15">{measureTitle}</text>
-      {yTicks.map((tick) => <g key={tick}><line className="chart-gridline" x1={leftGutter} x2={rightEdge} y1={y(tick)} y2={y(tick)}/>
-        <text x={leftGutter - 6} textAnchor="end" y={y(tick) + 4}>{format(tick)}<title>{exact(tick)}</title></text></g>)}
-      {zero && <line className="chart-zero" x1={leftGutter} x2={rightEdge} y1={y(0)} y2={y(0)}><title>Zero incremental profit</title></line>}
+      {yTicks.map((tick) => <g key={tick}>
+        <line className={zero && tick === 0 ? 'chart-zero' : 'chart-gridline'} x1={leftGutter} x2={rightEdge} y1={y(tick)} y2={y(tick)}/>
+        <text x={leftGutter - 6} textAnchor="end" y={y(tick) + 4}>{tick === 0 ? exact(0).split(' (Excel value')[0] : format(tick)}<title>{exact(tick)}</title></text>
+      </g>)}
       {xTicks.map((tick) => <text key={tick} x={x(tick)} y="164" textAnchor="middle">{inputFormat(tick)}<title>{inputExact(tick)}</title></text>)}
       {points.length === 1 && <circle cx={x(points[0].x)} cy={y(points[0].y)} r="3" fill="#537D90"/>}
       {points.slice(1).map((b, i) => {

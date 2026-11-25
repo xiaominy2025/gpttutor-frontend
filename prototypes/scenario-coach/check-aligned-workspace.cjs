@@ -42,7 +42,7 @@ async function verifyEndpoints(chart) {
     const hi=Math.max(current,...rows.map(row=>Number(row.dataset.max)));
     return rows.flatMap(row=>{
       const {x,width,y,bottom}=row.querySelector('.tornado-track').getBoundingClientRect();
-      const plot=row.querySelector('.tornado-plot').getBoundingClientRect();
+      const plot=row.getBoundingClientRect();
       const guides=[...row.querySelectorAll('.tornado-leader line')];
       return ['low','high'].flatMap((side,index)=>{
         const node=row.querySelector('.tornado-'+side);
@@ -60,6 +60,7 @@ async function verifyEndpoints(chart) {
     });
   });
   assert.deepEqual(mismatches,[]);
+  assert.equal(await chart.locator('.tornado-leader').count(),0);
 }
 
 async function check() {
@@ -166,7 +167,7 @@ async function check() {
         direction:'min',format:(value)=>String(Math.round(value)),exact:(value)=>String(value)}));
     });
     const chart=page.locator('.tornado');
-    await chart.locator('.tornado-leader').first().waitFor({state:'attached'});
+    await chart.locator('.tornado-low').first().waitFor({state:'attached'});
     await verifyEndpoints(chart);
     const short=chart.getByRole('button',{name:/Rounded alike/});
     assert.equal(await short.locator('.tornado-low').textContent(),await short.locator('.tornado-high').textContent());

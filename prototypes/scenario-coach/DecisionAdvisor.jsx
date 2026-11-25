@@ -1,7 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { questions } from './insights.js';
 import IconAction from './IconAction.jsx';
-import { managementActionsLimit } from './project.js';
+import { businessContextLimit, managementActionsLimit } from './project.js';
 
 const emphasis = /\b(?:downside(?: in [^,.]+?)? is [^,.]+|about [\d.]+ times the additional upside|[^.]+ is the most influential uncertainty|Break-even [^,]+|improves the least favorable outcome by [^,.]+?)(?= and | across |,|\.|$)/i;
 
@@ -17,8 +17,27 @@ export function DiscoverInsights({ insights }) {
   </div>);
 }
 
-export function ManagementPerspective({ insights, managementActions, onManagementActions }) {
-  const [businessContext, setBusinessContext] = useState('');
+export function ManagementPerspective({ insights, businessContext, onBusinessContext, managementActions, onManagementActions }) {
+  const contextField = useRef(null);
+  useLayoutEffect(() => {
+    const field = contextField.current;
+    const fit = () => {
+      if (!field.clientWidth) return;
+      field.style.height = 'auto';
+      const border = field.offsetHeight - field.clientHeight;
+      field.style.height = field.scrollHeight + border + 'px';
+    };
+    fit();
+    let width;
+    const observer = new ResizeObserver(([entry]) => {
+      const next = entry.contentRect.width;
+      if (next === width) return;
+      width = next;
+      fit();
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, [businessContext]);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -56,7 +75,8 @@ export function ManagementPerspective({ insights, managementActions, onManagemen
   return <>
     <form className="perspective-form" onSubmit={generate}>
       <label className="perspective-context">Strategic objectives or business context (optional)
-        <textarea rows="2" maxLength={600} value={businessContext} onChange={(event) => setBusinessContext(event.target.value)}/>
+        <textarea ref={contextField} rows="2" maxLength={businessContextLimit} value={businessContext}
+          onChange={(event) => onBusinessContext(event.target.value)}/>
       </label>
       <IconAction type="submit" icon={pending ? 'loading' : 'sparkle'} label="Generate AI Advice"
         aria-busy={pending} disabled={!body || pending}/>

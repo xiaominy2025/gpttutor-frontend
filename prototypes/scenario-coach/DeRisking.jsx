@@ -203,7 +203,7 @@ function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitl
       <text x="62" y="12">{measureTitle}</text>
       {ticks.map((tick) => <g key={tick}><line x1="62" x2={width - 24} y1={y(tick)} y2={y(tick)}
         className={zero && tick === 0 ? 'chart-zero' : 'chart-gridline'}/>
-        <text x="56" y={y(tick) + 4} textAnchor="end">{format(tick)}<title>{exact(tick)}</title></text></g>)}
+        <text x="56" y={y(tick) + 4} textAnchor="end">{tick === 0 ? exact(0).split(' (Excel value')[0] : format(tick)}<title>{exact(tick)}</title></text></g>)}
       {[...new Set([xRange[0], (xRange[0] + xRange[1]) / 2, xRange[1]])].map((tick) =>
         <text key={tick} x={x(tick)} y="164" textAnchor="middle">{xFormat(tick)}</text>)}
       {[...curves].reverse().map(({ name, curve, index }) => <g key={name} data-decision={name}
