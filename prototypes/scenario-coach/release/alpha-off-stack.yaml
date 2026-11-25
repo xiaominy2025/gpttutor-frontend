@@ -1,0 +1,61 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Isolated Scenario Alpha OFF runtime. No model or platform access.
+Resources:
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/scenario-alpha-api
+      RetentionInDays: 14
+  RuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: scenario-alpha-runtime
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: scenario-alpha-logs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/scenario-alpha-api:log-stream:*'
+  Runtime:
+    Type: AWS::Lambda::Function
+    DependsOn: Logs
+    Properties:
+      FunctionName: scenario-alpha-api
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Role: !GetAtt RuntimeRole.Arn
+      Timeout: 25
+      MemorySize: 256
+      ReservedConcurrentExecutions: 2
+      Code:
+        ZipFile: |
+          exports.handler = async () => ({
+            statusCode: 503,
+            headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+            body: JSON.stringify({ error: 'AI advice is temporarily unavailable. Discover Insights remains available.' })
+          });
+  OffVersion:
+    Type: AWS::Lambda::Version
+    Properties:
+      FunctionName: !Ref Runtime
+  Live:
+    Type: AWS::Lambda::Alias
+    Properties:
+      FunctionName: !Ref Runtime
+      FunctionVersion: !GetAtt OffVersion.Version
+      Name: live
+Outputs:
+  RuntimeRoleArn:
+    Value: !GetAtt RuntimeRole.Arn
+  LiveTarget:
+    Value: !Ref Live
+  OffVersion:
+    Value: !GetAtt OffVersion.Version
