@@ -43,3 +43,22 @@ test('private quota probe completes two leases without provider access and only 
   assert.equal(leases.size, 2);
   assert.ok([...leases.values()].every(state => state === 'finished'));
 });
+
+test('Production probe rejects Alpha context and any Alpha lease before dispatch', async () => {
+  const { createProductionQuotaProbe } = await import('./quota-production-probe.mjs');
+  const calls = [];
+  const probe = createProductionQuotaProbe(async (op, fields) => {
+    calls.push(op);
+    if (op === 'master') return ok({ enabled: true });
+    if (op === 'verify') return fields.origin === 'https://www.engentlabs.com' && fields.cookie.endsWith('=fixture')
+      ? ok({ verified: true }) : { status: 403 };
+    assert.equal(op, 'acquire');
+    return ok({ admitted: true, leaseId: fields.requestId, coach: 'scenario', environment: 'alpha', noRetry: true });
+  });
+  assert.deepEqual(await probe(event), { ok: false, checks: { context: false }, syntheticIngress: true });
+  assert.equal(calls.length, 0);
+  const result = await probe({ ...event, headers: { origin: 'https://www.engentlabs.com' } });
+  assert.equal(result.ok, false);
+  assert.equal(result.checks.not_dispatched_acquired, false);
+  assert.deepEqual(calls, ['master', 'verify', 'verify', 'verify', 'acquire']);
+});
