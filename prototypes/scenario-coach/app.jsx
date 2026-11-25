@@ -243,23 +243,23 @@ function App() {
       {!mappedWorkspace && <div className="workbench mapped-workspace">
         {upload}
         <WorkspaceViews/>
-        {!file && <div className="configuration-stack">
-          <section className="configuration-panel">
-            <PanelHeading title="Analysis Configuration" id="configuration-content" open disabled/>
-            <div id="configuration-content">Upload an Excel economic model or open an existing analysis project.</div>
-          </section>
-          {[['What-If Analysis', 'what-if-content'], ['De-risking Analysis — Decision Alternatives', 'decision-input-content'],
-            ['Discover Insights', 'discover-insights-content']].map(([title, id]) =>
-            <section key={id}><PanelHeading title={title} id={id} disabled/><div id={id} hidden/></section>
-          )}
-        </div>}
-        {!file && <div className="output-panel">
-          {[['Data & Model', 'economic-model-content'], ['Scenario Results', 'scenario-results-content'],
-            ['Sensitivity Analysis', 'sensitivity-content'], ['De-risking Analysis', 'decision-results-content'],
-            ['AI Management Advisor', 'management-perspective-content']].map(([title, id]) =>
-            <section key={id}><PanelHeading title={title} id={id} disabled/><div id={id} hidden/></section>
-          )}
-        </div>}
+        {!file && [
+          ['model', ['Analysis Configuration', 'configuration-content'], [['Data & Model', 'economic-model-content']]],
+          ['results', ['What-If Analysis', 'what-if-content'], [['Scenario Results', 'scenario-results-content'], ['Sensitivity Analysis', 'sensitivity-content']]],
+          ['decision', ['De-risking Analysis — Decision Alternatives', 'decision-input-content'], [['De-risking Analysis', 'decision-results-content']]],
+          ['advisor', ['Discover Insights', 'discover-insights-content'], [['AI Management Advisor', 'management-perspective-content']]],
+        ].map(([group, [title, id], outputs]) => <div className="workspace-group" data-group={group} key={group}>
+          <div className="workspace-controls">
+            <section>
+              <PanelHeading title={title} id={id} open={group === 'model'} disabled/>
+              <div id={id} hidden={group !== 'model'}>{group === 'model' &&
+                'Upload an Excel economic model or open an existing analysis project.'}</div>
+            </section>
+          </div>
+          <div className="workspace-output">{outputs.map(([heading, content]) => <section key={content}>
+            <PanelHeading title={heading} id={content} disabled/><div id={content} hidden/>
+          </section>)}</div>
+        </div>)}
       </div>}
       {(error || analysis.error) && <p className="error" role="alert">{error || analysis.error}</p>}
       {file && mapped?.migration && <section>

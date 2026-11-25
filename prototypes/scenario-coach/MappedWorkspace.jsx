@@ -89,16 +89,24 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const available = { model: true, results: Boolean(analysis), decision: canDecide && !hasPending, advisor: Boolean(analysis) };
   const modelLocked = Boolean(groups.model && (targets.length || preview || hasPending));
   const inputsOpen = available.results && Boolean(groups.results);
+  const sensitivityOpen = available.results && Boolean(groups.sensitivity ?? groups.results);
   const decisionsOpen = available.decision && Boolean(groups.decision);
   const advisorOpen = available.advisor && Boolean(groups.advisor);
   function toggleGroup(key) {
     if (!available[key] || (key === 'model' && modelLocked)) return;
     setGroups((prior) => {
-      if ((key === 'decision' || key === 'advisor') && !prior[key]) {
-        return { model: modelLocked, [key]: true };
+      if (key === 'results') {
+        const open = !prior.results && !(prior.sensitivity ?? prior.results);
+        return { ...prior, results: open, sensitivity: open };
       }
       return { ...prior, [key]: !prior[key] };
     });
+  }
+  function toggleResultsPanel(key) {
+    setGroups((prior) => ({
+      ...prior, sensitivity: Boolean(prior.sensitivity ?? prior.results),
+      [key]: !Boolean(key === 'sensitivity' ? prior.sensitivity ?? prior.results : prior.results),
+    }));
   }
   const staticResult = useMemo(() => analysis ? staticSensitivity(analysis) : null, [analysis]);
   const sensitivityVariable = staticResult?.variables.find(({ key }) => key === curveKey) ?? staticResult?.curves?.[0]?.variable;
@@ -435,7 +443,21 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     {exportToolbar && createPortal(<ExportActions onModel={!hasPending && (current || !project.edits.length) ? () => exportModel(false) : undefined}
       onAnalysis={analysis ? () => exportModel(true) : undefined}/>, exportToolbar)}
     {upload}
-    <div className="configuration-stack">
+    <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
+      aria-valuemin={20} aria-valuemax={70} aria-valuenow={proportion} tabIndex={0}
+      onPointerDown={(event) => { if (event.button === 0) { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); } }}
+      onPointerMove={(event) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const box = event.currentTarget.parentElement.getBoundingClientRect();
+        resize((event.clientX - box.left) / box.width * 100);
+      }} onKeyDown={(event) => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
+      }}/>
+    <WorkspaceViews visibility={{ model: groups.model, results: inputsOpen || sensitivityOpen, decision: decisionsOpen, advisor: advisorOpen }}
+      available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>
+    <div className="workspace-group" data-group="model">
+      <div className="workspace-controls">
       <Configuration open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
@@ -449,48 +471,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         }}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
-      <section className="what-if-panel">
-        <PanelHeading title="What-If Analysis" id="what-if-content" disabled={!available.results} open={inputsOpen} toggle={() => toggleGroup('results')}/>
-        <div id="what-if-content" hidden={!inputsOpen}>
-          {configured && <WhatIfInputs analysis={configured} trial={trial} baseline={baseline} inspect={inspect} selected={sensitivityVariable?.key}
-            change={(key, value) => { setTrial((prior) => ({ ...prior, [key]: value })); setCurveKey(key); }}
-            reset={() => setTrial({})}/>}
-        </div>
-      </section>
-      <section className="decision-panel">
-        <PanelHeading title="De-risking Analysis — Decision Alternatives" id="decision-input-content" disabled={!available.decision} open={decisionsOpen}
-          toggle={() => toggleGroup('decision')}>
-          {decisionsOpen && <IconAction icon="reset" label="Reset alternative decision" onClick={() => {
-            setDecisionEdits(Object.fromEntries(Object.entries(decisions).map(([key, decision]) =>
-              [key, resetDecision(decision, originals[key])])));
-            setDecisionReset((prior) => prior + 1);
-          }}/>}
-        </PanelHeading>
-        <div id="decision-input-content" hidden={!decisionsOpen}>
-          {canDecide && <DecisionAlternatives analysis={configured} decisions={decisions} inspect={inspect}
-            resetToken={decisionReset} change={(key, value) => setDecisionEdits((prior) => ({ ...prior, [key]: value }))}/>}
-        </div>
-      </section>
-      <section>
-        <PanelHeading title="Discover Insights" id="discover-insights-content" open={advisorOpen} disabled={!available.advisor}
-          toggle={() => toggleGroup('advisor')}/>
-        <div id="discover-insights-content" hidden={!advisorOpen}>{insights && <DiscoverInsights insights={insights}/>}</div>
-      </section>
-    </div>
-    <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
-      aria-valuemin={20} aria-valuemax={70} aria-valuenow={proportion} tabIndex={0}
-      onPointerDown={(event) => { if (event.button === 0) { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); } }}
-      onPointerMove={(event) => {
-        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        const box = event.currentTarget.parentElement.getBoundingClientRect();
-        resize((event.clientX - box.left) / box.width * 100);
-      }} onKeyDown={(event) => {
-        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-        event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
-      }}/>
-    <WorkspaceViews visibility={{ model: groups.model, results: inputsOpen, decision: decisionsOpen, advisor: advisorOpen }}
-      available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>
-    <div className="output-panel">
+      </div>
+      <div className="workspace-output">
       <section data-workspace-panel="model">
         <PanelHeading title="Data & Model" id="economic-model-content" open={groups.model} disabled={modelLocked} toggle={() => toggleGroup('model')}/>
         <div id="economic-model-content" hidden={!groups.model}>
@@ -558,21 +540,55 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         </div>
         {!hasPending && confirmedValidation.analysisError && <p role="alert">Analysis unavailable. Review the model for {confirmedValidation.analysisError}</p>}
       </section>
+      </div>
+    </div>
+    <div className="workspace-group" data-group="results">
+      <div className="workspace-controls">
       <section className="what-if-panel">
-        <PanelHeading title="Scenario Results" id="scenario-results-content" open={inputsOpen} disabled={!available.results} toggle={() => toggleGroup('results')}/>
+        <PanelHeading title="What-If Analysis" id="what-if-content" disabled={!available.results} open={inputsOpen} toggle={() => toggleResultsPanel('results')}/>
+        <div id="what-if-content" hidden={!inputsOpen}>
+          {configured && <WhatIfInputs analysis={configured} trial={trial} baseline={baseline} inspect={inspect} selected={sensitivityVariable?.key}
+            change={(key, value) => { setTrial((prior) => ({ ...prior, [key]: value })); setCurveKey(key); }}
+            reset={() => setTrial({})}/>}
+        </div>
+      </section>
+      </div>
+      <div className="workspace-output">
+      <section className="what-if-panel">
+        <PanelHeading title="Scenario Results" id="scenario-results-content" open={inputsOpen} disabled={!available.results} toggle={() => toggleResultsPanel('results')}/>
         <div id="scenario-results-content" hidden={!inputsOpen}>
           {viewError && !live && <p role="alert">{viewError}</p>}
           {analysis && <WhatIfResults analysis={analysis} live={live} inspect={inspect}/>}
         </div>
       </section>
       <section className="sensitivity-panel">
-        <PanelHeading title="Sensitivity Analysis" id="sensitivity-content" open={inputsOpen} disabled={!available.results}
-          toggle={() => toggleGroup('results')}/>
-        <div id="sensitivity-content" hidden={!inputsOpen}>
+        <PanelHeading title="Sensitivity Analysis" id="sensitivity-content" open={sensitivityOpen} disabled={!available.results}
+          toggle={() => toggleResultsPanel('sensitivity')}/>
+        <div id="sensitivity-content" hidden={!sensitivityOpen}>
           {analysis && <SensitivityPanel analysis={analysis} baseline={baseline} live={live} variable={sensitivityVariable} staticResult={staticResult}
-            choose={setCurveKey} inspect={inspect} open={inputsOpen}/>}
+            choose={setCurveKey} inspect={inspect} open={sensitivityOpen}/>}
         </div>
       </section>
+      </div>
+    </div>
+    <div className="workspace-group" data-group="decision">
+      <div className="workspace-controls">
+      <section className="decision-panel">
+        <PanelHeading title="De-risking Analysis — Decision Alternatives" id="decision-input-content" disabled={!available.decision} open={decisionsOpen}
+          toggle={() => toggleGroup('decision')}>
+          {decisionsOpen && <IconAction icon="reset" label="Reset alternative decision" onClick={() => {
+            setDecisionEdits(Object.fromEntries(Object.entries(decisions).map(([key, decision]) =>
+              [key, resetDecision(decision, originals[key])])));
+            setDecisionReset((prior) => prior + 1);
+          }}/>}
+        </PanelHeading>
+        <div id="decision-input-content" hidden={!decisionsOpen}>
+          {canDecide && <DecisionAlternatives analysis={configured} decisions={decisions} inspect={inspect}
+            resetToken={decisionReset} change={(key, value) => setDecisionEdits((prior) => ({ ...prior, [key]: value }))}/>}
+        </div>
+      </section>
+      </div>
+      <div className="workspace-output">
       <section className="decision-panel">
         <PanelHeading title="De-risking Analysis" id="decision-results-content" open={decisionResultsOpen} disabled={!canDerisk}
           toggle={() => toggleGroup('decision')}/>
@@ -580,6 +596,17 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           {canDerisk && <DeRiskingResults analysis={analysis} critical={critical} decisions={decisions} inspect={inspect} open={decisionResultsOpen}/>}
         </div>
       </section>
+      </div>
+    </div>
+    <div className="workspace-group" data-group="advisor">
+      <div className="workspace-controls">
+      <section>
+        <PanelHeading title="Discover Insights" id="discover-insights-content" open={advisorOpen} disabled={!available.advisor}
+          toggle={() => toggleGroup('advisor')}/>
+        <div id="discover-insights-content" hidden={!advisorOpen}>{insights && <DiscoverInsights insights={insights}/>}</div>
+      </section>
+      </div>
+      <div className="workspace-output">
       <section>
         <PanelHeading title="AI Management Advisor" id="management-perspective-content" open={advisorOpen} disabled={!available.advisor}
           toggle={() => toggleGroup('advisor')}/>
@@ -587,6 +614,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           managementActions={project.managementActions ?? ''}
           onManagementActions={(managementActions) => update({ ...project, managementActions })}/></div>
       </section>
+      </div>
     </div>
+
   </div>;
 }

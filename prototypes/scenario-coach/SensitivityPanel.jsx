@@ -4,6 +4,8 @@ import { compactValue, exactValue, matchReferenceScenario, performanceColor, per
   scenarioCurveColor, scenarioCurveRegions, zeroCrossings } from './analytical-display.js';
 import { scenarioColor } from './WhatIfWorkspace.jsx';
 
+import { tornadoEndpoint } from './tornado-layout.js';
+
 const fraction = (value, low, high) => high === low ? .5 : (value - low) / (high - low);
 const pct = (ratio) => ratio * 100 + '%';
 
@@ -13,20 +15,37 @@ function ChartHeading({ title, caption }) {
   </div>;
 }
 
-function Tornado({ curves, current, active, choose, format, exact, direction }) {
+function TornadoEndpoint({ side, fraction, baseline, label, exact }) {
+  const text = useRef(null);
+  const [layout, setLayout] = useState(null);
+  useLayoutEffect(() => {
+    const node = text.current;
+    const plot = node.parentElement;
+    const update = () => {
+      if (plot.clientWidth) setLayout(tornadoEndpoint(fraction, plot.clientWidth, node.getBoundingClientRect().width, baseline));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(plot);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [fraction, baseline, label]);
+  const above = side === 'low';
+  const guide = layout && Math.abs(layout.anchor - layout.center) > .5;
+  return <>
+    {guide && <svg className="tornado-leader" aria-hidden="true">
+      <line x1={layout.anchor} y1={above ? 18 : 24} x2={layout.center} y2={above ? 12 : 30}/>
+    </svg>}
+    <span ref={text} className={'tornado-' + side} title={exact}
+      style={{ left: layout ? layout.center : pct(fraction) }}>{label}</span>
+  </>;
+}
+
+export function Tornado({ curves, current, active, choose, format, exact, direction }) {
   const minimum = Math.min(current, ...curves.map(({ min }) => min));
   const maximum = Math.max(current, ...curves.map(({ max }) => max));
   const position = (value) => fraction(value, minimum, maximum);
   const baselinePosition = position(current);
-  const endpointStyle = (value) => {
-    const endpoint = position(value);
-    if (Math.abs(endpoint - baselinePosition) > .15) return { '--endpoint': pct(endpoint) };
-    const beforeLine = baselinePosition > .5;
-    const edge = beforeLine ? Math.min(baselinePosition, endpoint) : Math.max(baselinePosition, endpoint);
-    return { '--endpoint': 'calc(' + pct(edge) + (beforeLine ? ' - 4px)' : ' + 4px)'),
-      '--endpoint-shift': beforeLine ? '-100%' : '0%',
-      '--endpoint-min': beforeLine ? '3rem' : '0px', '--endpoint-max': beforeLine ? '100%' : 'calc(100% - 3rem)' };
-  };
   const shade = (value) => performanceColor(value, current, direction, '#E9B5B5', '#9ACBBD', '#AAB8B7');
   return <div className="tornado" role="region" aria-label="Tornado chart" data-baseline={current}
     style={{ '--baseline-x': baselinePosition }}>
@@ -44,8 +63,8 @@ function Tornado({ curves, current, active, choose, format, exact, direction }) 
                 <i key={a} style={{ background: shade((a + b) / 2), left: pct(position(a)), width: pct(position(b) - position(a)) }}/>)}
               {min === max && <i className="tornado-flat" style={{ left: pct(position(min)) }}/>}
             </span>
-            <span className="tornado-low" style={endpointStyle(min)} title={exact(min)}>{format(min)}</span>
-            {min !== max && <span className="tornado-high" style={endpointStyle(max)} title={exact(max)}>{format(max)}</span>}
+            <TornadoEndpoint side="low" fraction={position(min)} baseline={baselinePosition} label={format(min)} exact={exact(min)}/>
+            {min !== max && <TornadoEndpoint side="high" fraction={position(max)} baseline={baselinePosition} label={format(max)} exact={exact(max)}/>}
           </span>
         </button>;
       })}

@@ -11,7 +11,8 @@ const position = ([low, high], value) => high === low ? .5 : (value - low) / (hi
 
 const formatter = (format) => (value) => compactValue(value, format);
 const dialWidth = 280;
-const dialHeight = 162;
+const dialTop = 6;
+const dialHeight = 156;
 const dialCenter = 128;
 const dialRadius = 72;
 const dialPoint = (fraction, radius) => {
@@ -63,7 +64,7 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
   function adjustPointer(event) {
     const box = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - box.left) * dialWidth / box.width - dialWidth / 2;
-    const y = (event.clientY - box.top) * dialHeight / box.height - dialCenter;
+    const y = (event.clientY - box.top) * dialHeight / box.height + dialTop - dialCenter;
     if (Math.hypot(x, y) < 10) return;
     update(range[0] + dialFraction(x, y) * (range[1] - range[0]));
   }
@@ -93,7 +94,7 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
         <span><i className="alternative-circle"/> Alternative</span></div>}
     </div>
     <div className="decision-dial">
-      <svg viewBox={`0 0 ${dialWidth} ${dialHeight}`} role="slider" tabIndex={ready ? 0 : -1}
+      <svg viewBox={`0 ${dialTop} ${dialWidth} ${dialHeight}`} role="slider" tabIndex={ready ? 0 : -1}
         aria-label={input.title + ' alternative dial'} aria-disabled={!ready} aria-describedby={originalDescription}
         aria-valuemin={decision.min ?? undefined} aria-valuemax={decision.max ?? undefined}
         aria-valuenow={ready ? decision.value : undefined} aria-valuetext={exactValue(decision.value, format)}
