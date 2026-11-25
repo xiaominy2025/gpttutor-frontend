@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { SignatureV4 } from '@smithy/signature-v4';
 
 const alphaEndpoint = new URL('https://8qmgd1ghdi.execute-api.us-east-1.amazonaws.com/internal/coaches/scenario/ai');
-const operations = new Set(['verify', 'admit', 'dispatch', 'settle', 'master']);
+const operations = new Set(['verify', 'admit', 'dispatch', 'settle', 'master', 'acquire', 'finish']);
 
 class Sha256 {
   constructor(secret) { this.hash = secret ? createHmac('sha256', secret) : createHash('sha256'); }
