@@ -1,24 +1,23 @@
 import { createForecastingAdvisor } from "../alpha-advisor.mjs";
 import { alphaAdvisorGateway } from "../alpha-advisor-gateway.mjs";
 import { forecastingGuestSession } from "../alpha-advisor-guest.mjs";
-import { boundAdvisorInputTokens, openAIAdvisorProvider, openAIQuotaProvider } from "../alpha-advisor-provider.mjs";
+import { boundAdvisorInputTokens, openAIAdvisorProvider } from "../alpha-advisor-provider.mjs";
 import { advisorRoute, advisorSessionRoute } from "../management-advisor.js";
 import { monthlyLedger, productionLedgerKey, verificationLedgerKey } from "./monthly-ledger.mjs";
 import { productionDynamoStore } from "./dynamo-store.mjs";
-import { forecastingQuota } from "./quota-state.mjs";
 
 export const productionOrigin = "https://www.engentlabs.com";
 export const productionApi = "eoszayfkqd";
 export const productionTable = "decisiontree-prod-data";
 export const productionSigningParameter = "/forecasting-prod/hmac-secret";
 export const productionModelParameter = "/decisionnavigator-prod/openai-api-key";
-export const productionBindings = Object.freeze({ origin: productionOrigin, api: productionApi, table: productionTable,
+const productionBindings = { origin: productionOrigin, api: productionApi, table: productionTable,
   signing: productionSigningParameter, modelKey: productionModelParameter, cookie: "__Host-forecasting-prod",
-  ledger: productionLedgerKey, verificationLedger: verificationLedgerKey });
+  ledger: productionLedgerKey, verificationLedger: verificationLedgerKey };
 
 export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, getItem, putItem, transactWrite, getParameter,
   fetcher, now = Date.now, bindings = productionBindings } = {}) {
-  const { origin, api, table, signing, modelKey, cookie, requireMonthAdvance, quotaOnly } = bindings;
+  const { origin, api, table, signing, modelKey, cookie, requireMonthAdvance } = bindings;
   const unavailable = alphaAdvisorGateway(createForecastingAdvisor(), { origin });
   const sharedProbe = mode === "verify-shared" && bindings.allowSharedProbe === true;
   if (!sharedProbe && !["verify", "canary", "live"].includes(mode)) return unavailable;
@@ -28,11 +27,9 @@ export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, ge
       endsAt <= startsAt || endsAt - startsAt > 300_000)) return unavailable;
   const available = () => !restricted || (now() >= startsAt && now() < endsAt);
   const partition = verification ? bindings.verificationLedger : bindings.ledger;
-  const store = productionDynamoStore({ tableName: table,
+  const ledger = monthlyLedger(productionDynamoStore({ tableName: table,
     partition, getItem, putItem, transactWrite, requireMonthAdvance,
-    sharedBudget: !verification && !quotaOnly });
-  const quota = quotaOnly ? forecastingQuota(store, partition) : undefined;
-  const ledger = quotaOnly ? undefined : monthlyLedger(store, { key: partition, verification, canary, sharedBudget: !verification });
+    sharedBudget: !verification }), { key: partition, verification, canary, sharedBudget: !verification });
   let session;
   async function secureParameter(Name) {
     const { Parameter } = await getParameter({ Name, WithDecryption: true });
@@ -41,15 +38,14 @@ export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, ge
     return Parameter.Value;
   }
   const provider = verification || sharedProbe ? {
-    async plan() { return { inputBound: 1, ...(!quotaOnly && { reservation: 512 }) }; },
+    async plan() { return { inputBound: 1, reservation: 512 }; },
     async prepare() {
       return async () => ({ draft: sharedProbe ? "Alpha shared verification fixture. No model request was made." :
         "Production verification fixture. No model request was made.",
-        ...(!quotaOnly && { cost: 0 }), inputTokens: 0, outputTokens: 0 });
+        cost: 0, inputTokens: 0, outputTokens: 0 });
     }
-  } : (quotaOnly ? openAIQuotaProvider : openAIAdvisorProvider)({
-    model: "gpt-6-luna", ...(!quotaOnly && { inputRate: 125_000, outputRate: 500_000 }),
-    boundInputTokens: boundAdvisorInputTokens, fetcher,
+  } : openAIAdvisorProvider({
+    model: "gpt-6-luna", inputRate: 125_000, outputRate: 500_000, boundInputTokens: boundAdvisorInputTokens, fetcher,
     async readCredential() {
       const key = await secureParameter(modelKey);
       if (!/^sk-[A-Za-z0-9_-]{20,}$/.test(key)) throw Error("Unexpected production credential format.");
@@ -77,7 +73,7 @@ export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, ge
       });
       const guestSession = await session;
       const handler = createForecastingAdvisor({ enabled: true, providerBlocked: false, origin,
-        guestSession, masterAllows, ledger, quota, provider, now, available });
+        guestSession, masterAllows, ledger, provider, now, available });
       return await alphaAdvisorGateway(handler, { origin,
         trustedViewerIp: trusted => trusted.requestContext.http.sourceIp })(event);
     } catch {

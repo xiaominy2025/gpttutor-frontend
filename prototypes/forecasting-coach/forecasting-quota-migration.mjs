@@ -1,8 +1,8 @@
 import { alphaMonthlyBindings } from "./alpha-monthly-runtime.mjs";
-import { productionBindings } from "./production/runtime.mjs";
+import { productionTable } from "./production/runtime.mjs";
 import { carryQuotaCounters } from "./production/quota-state.mjs";
 
-const targets = Object.freeze({ alpha: alphaMonthlyBindings, production: productionBindings });
+const targets = Object.freeze({ alpha: alphaMonthlyBindings, production: { table: productionTable, ledger: "FORECASTING#PROD" } });
 const key = pk => ({ pk: { S: pk }, sk: { S: "STATE" } });
 
 // Operator only. Call after the old alias has been quiesced and drained.

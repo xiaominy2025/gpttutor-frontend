@@ -1,4 +1,4 @@
-import { pilotLimits } from "../alpha-advisor.mjs";
+import { advisorLimits } from "../advisor-request.mjs";
 
 const leaseLifetimeMs = 35_000;
 const record = value => value && typeof value === "object" && !Array.isArray(value);
@@ -54,9 +54,9 @@ export function forecastingQuota(store, key) {
         const recent = guest.minute === minute ? guest.recent : 0;
         const leases = Object.fromEntries(Object.entries(state.leases).filter(([, lease]) => lease.expires > time));
         const active = Object.values(leases);
-        if (guest.minute > minute || guest.count >= pilotLimits.daily || recent >= pilotLimits.perMinute ||
-            (requests[ipKey] ?? 0) >= pilotLimits.ipDaily || (requests.global ?? 0) >= pilotLimits.globalDaily ||
-            active.length >= pilotLimits.concurrent || active.some(lease => lease.actor === actor)) return null;
+        if (guest.minute > minute || guest.count >= advisorLimits.daily || recent >= advisorLimits.perMinute ||
+            (requests[ipKey] ?? 0) >= advisorLimits.ipDaily || (requests.global ?? 0) >= advisorLimits.globalDaily ||
+            active.length >= advisorLimits.concurrent || active.some(lease => lease.actor === actor)) return null;
         return { day,
           requests: { ...requests, [actorKey]: { count: guest.count + 1, minute, recent: recent + 1 },
             [ipKey]: (requests[ipKey] ?? 0) + 1, global: (requests.global ?? 0) + 1 },

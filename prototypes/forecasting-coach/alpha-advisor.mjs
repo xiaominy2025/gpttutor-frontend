@@ -1,9 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { advisorModelInput, advisorRoute, advisorSessionRoute, maxAdvisorBytes } from "./management-advisor.js";
+import { advisorLimits, advisorRequestHandler } from "./advisor-request.mjs";
 
 export const pilotLimits = Object.freeze({
-  durationMs: 48 * 60 * 60 * 1000, daily: 5, perMinute: 2, ipDaily: 20, globalDaily: 100, concurrent: 2,
-  budgetMicros: 1_000_000, inputTokens: 2048, outputTokens: 512
+  ...advisorLimits, durationMs: 48 * 60 * 60 * 1000, budgetMicros: 1_000_000
 });
 
 // Store reads must be strongly consistent. replace is a conditional write against
@@ -62,32 +60,6 @@ export function forecastingLedger(store, pilotId, { admissionLimit = Infinity } 
   };
 }
 
-const error = (status, code) => Response.json({ error: { code } }, {
-  status, headers: { "Cache-Control": "no-store" }
-});
-
-async function readSummary(request) {
-  const reader = request.body?.getReader();
-  if (!reader) return error(400, "invalid_summary");
-  const bytes = new Uint8Array(maxAdvisorBytes);
-  let length = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (length + value.byteLength > bytes.byteLength) {
-        await reader.cancel();
-        return error(413, "too_large");
-      }
-      bytes.set(value, length);
-      length += value.byteLength;
-    }
-    return advisorModelInput(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length))));
-  } catch {
-    return error(400, "invalid_summary");
-  }
-}
-
 // viewerIp must come from the verified deployment boundary, never a request header.
 export function createAlphaAdvisor({
   enabled = false, providerBlocked = true, origin, startsAt, endsAt,
@@ -99,67 +71,17 @@ export function createAlphaAdvisor({
     masterAllows, ledger, provider, now, available: () => now() >= startsAt && now() < endsAt });
 }
 
-export function createForecastingAdvisor({
-  enabled = false, providerBlocked = true, origin, guestSession, masterAllows, ledger, provider,
-  now = Date.now, available = () => false, quota
-} = {}) {
-  const configured = typeof origin === "string" && origin.startsWith("https://") && guestSession;
-  const unavailable = () => error(503, "unavailable");
-  return async (request, { viewerIp } = {}) => {
-    const path = new URL(request.url).pathname;
-    if (path !== advisorRoute && path !== advisorSessionRoute) return error(404, "route");
-    if (request.method !== "POST") return error(405, "method");
-    if (!enabled || !configured || !available()) return unavailable();
-    if (request.headers.get("origin") !== origin) return error(403, "origin");
-    if (request.headers.get("content-type") !== "application/json") return error(415, "media_type");
-    try {
-      const ip = guestSession.ip(viewerIp);
-      if (!ip) return unavailable();
-      if (path === advisorSessionRoute) {
-        if (await request.text() !== "{}") return error(400, "invalid_summary");
-        if (providerBlocked || await masterAllows() !== true) return unavailable();
-        const headers = new Headers({ "Cache-Control": "no-store" });
-        const cookie = guestSession.issue(request);
-        if (cookie) headers.set("Set-Cookie", cookie);
-        return Response.json({ ready: true }, { headers });
-      }
-      const actor = guestSession.actor(request);
-      if (!actor) return error(401, "session");
-      const input = await readSummary(request);
-      if (input instanceof Response) return input;
-      if (providerBlocked || await masterAllows() !== true) return unavailable();
-      const plan = await provider.plan(input, pilotLimits.outputTokens);
-      if (!Number.isSafeInteger(plan.inputBound) || plan.inputBound <= 0 ||
-          (!quota && (!Number.isSafeInteger(plan.reservation) || plan.reservation <= 0))) return unavailable();
-      if (plan.inputBound > pilotLimits.inputTokens) return error(413, "token_limit");
-      const id = randomUUID();
-      const time = now();
-      const day = new Date(time).toISOString().slice(0, 10);
-      const admitted = quota ? await quota.admit({ actor, ip, time, id }) :
-        await ledger.admit({ actor, ip, day, minute: Math.floor(time / 60_000), reservation: plan.reservation, id });
-      if (!admitted) return error(429, "limit");
-      let dispatch;
-      try {
-        const send = await provider.prepare(plan);
-        if (await masterAllows() === true && available()) dispatch = send;
-      } catch { /* Nothing was dispatched. */ }
-      if (!dispatch) {
-        if (quota) await quota.release(id);
-        else await ledger.settle(id, 0);
-        return unavailable();
-      }
-      // Never retry. An ambiguous dispatch retains the concurrency lease.
-      const { draft, cost, inputTokens, outputTokens } = await dispatch();
-      const exceeded = inputTokens > plan.inputBound || outputTokens > pilotLimits.outputTokens;
-      const released = quota ? await quota.release(id) :
-        await ledger.settle(id, cost, exceeded) && cost <= plan.reservation;
-      if (!released || exceeded) return unavailable();
-      if (typeof draft !== "string" || !draft.trim() || draft.length > 2000) return unavailable();
-      return Response.json({ version: 1, requestId: id, draft }, {
-        headers: { "Cache-Control": "no-store" }
-      });
-    } catch {
-      return unavailable();
+export function createForecastingAdvisor({ ledger, provider, ...options } = {}) {
+  const admission = {
+    async admit({ actor, ip, time, id }, plan) {
+      if (!Number.isSafeInteger(plan.reservation) || plan.reservation <= 0) throw Error("Invalid reservation.");
+      return ledger.admit({ actor, ip, id, day: new Date(time).toISOString().slice(0, 10),
+        minute: Math.floor(time / 60_000), reservation: plan.reservation });
+    },
+    cancel: id => ledger.settle(id, 0),
+    async complete(id, result, plan, exceeded) {
+      return await ledger.settle(id, result.cost, exceeded) && result.cost <= plan.reservation;
     }
   };
+  return advisorRequestHandler({ ...options, admission, provider });
 }

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { alphaMonthlyBindings } from "./alpha-monthly-runtime.mjs";
-import { productionBindings } from "./production/runtime.mjs";
+import { productionApi, productionOrigin, productionTable, productionSigningParameter, productionModelParameter } from "./production/runtime.mjs";
+const productionBindings = { api: productionApi, origin: productionOrigin, table: productionTable,
+  signing: productionSigningParameter, modelKey: productionModelParameter, cookie: "__Host-forecasting-prod", ledger: "FORECASTING#PROD" };
 import { forecastingQuotaRuntime } from "./forecasting-quota-runtime.mjs";
 import { advisorRoute, advisorSessionRoute } from "./management-advisor.js";
 
