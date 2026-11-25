@@ -1,0 +1,17 @@
+{
+  "release": "Scenario V0.93 Production diagnostics only",
+  "sourceCommit": "bad0e0b3d814576d4b1c87c6b5314b086637d058",
+  "runtimeZipSha256": "43884309ecf5c233690d19827d2c8e12c70ccf18d014d4e6efa1b04259a79400",
+  "originalCandidateSource": "70292461332f1bcfe4d242ad41e13cb94c6c2760",
+  "productionOffVersion": "1",
+  "firstCanary": {
+    "runtimeVersion": "3",
+    "httpStatus": 502,
+    "durationMillis": 8987.55,
+    "settledMicrousd": 326,
+    "outstandingMicrousd": 0,
+    "exactRule": null
+  },
+  "authorizedAdditionalCanaries": 1,
+  "reservationMicrousdPerCanary": 832
+}
