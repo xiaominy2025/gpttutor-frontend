@@ -1,5 +1,12 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Isolated Scenario Alpha OFF runtime. No model or platform access.
+Description: Isolated Scenario Alpha runtime with a fixed provider-OFF alias baseline.
+Parameters:
+  AllowAlphaModelKey:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+Conditions:
+  AlphaModelEnabled: !Equals [!Ref AllowAlphaModelKey, 'true']
 Resources:
   Logs:
     Type: AWS::Logs::LogGroup
@@ -24,6 +31,16 @@ Resources:
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/scenario-alpha-api:log-stream:*'
+        - !If
+          - AlphaModelEnabled
+          - PolicyName: scenario-alpha-model-key
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: ssm:GetParameter
+                  Resource: !Sub 'arn:${AWS::Partition}:ssm:us-east-1:${AWS::AccountId}:parameter/decisionnavigator-alpha/openai-api-key'
+          - !Ref AWS::NoValue
   Runtime:
     Type: AWS::Lambda::Function
     DependsOn: Logs
