@@ -98,6 +98,7 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
         aria-label={input.title + ' alternative dial'} aria-disabled={!ready} aria-describedby={originalDescription}
         aria-valuemin={decision.min ?? undefined} aria-valuemax={decision.max ?? undefined}
         aria-valuenow={ready ? decision.value : undefined} aria-valuetext={exactValue(decision.value, format)}
+        data-tooltip={ready ? exactValue(decision.value, format) : undefined}
         onKeyDown={adjustKey} onPointerDown={(event) => {
           if (!ready || event.button !== 0 || pointer.current !== null) return;
           pointer.current = event.pointerId;
@@ -121,9 +122,8 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
           <circle className="decision-dial-pivot" cx={dialWidth / 2} cy={dialCenter} r="3"/>
         </g>
         {originalPoint && <>
-          <rect className="decision-original-marker" x={originalPoint[0] - 4} y={squareY - 4} width="8" height="8">
-            <title>Original Â· {exactValue(original, format)}{included ? '' : ' (outside range)'}</title>
-          </rect>
+          <rect className="decision-original-marker" x={originalPoint[0] - 4} y={squareY - 4} width="8" height="8"
+            data-tooltip={'Original · ' + exactValue(original, format) + (included ? '' : ' (outside range)')}/>
           <text className="decision-dial-original-value" x={originalPoint[0]} y={squareY - 13}
             fontSize={Math.min(13, 70 / originalText.length)}>{originalText}</text>
         </>}
@@ -215,8 +215,9 @@ function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitl
             <polyline className="sensitivity-curve-line" stroke={color} points={line}/>
           </g>;
         })}
-        {zero && zeroCrossings(curve.points).map((value) => <g key={value} tabIndex="0">
-          <title>{matching ? 'Both decisions' : name} approximate zero crossing Â· {value}</title>
+        {zero && zeroCrossings(curve.points).map((value) => <g key={value} tabIndex="0"
+          aria-label={(matching ? 'Both decisions' : name) + ' approximate zero crossing · ' + value}
+          data-tooltip={(matching ? 'Both decisions' : name) + ' approximate zero crossing · ' + value}>
           <circle cx={x(value)} cy={y(0)} r={index === 0 ? 4 : 3} stroke="#425a68" fill="white"/>
           <text x={Math.max(66, Math.min(width - 72, x(value)))} y={y(0) + (index === 0 ? -9 : 17)}
             textAnchor="middle">{matching ? '' : index === 0 ? 'Original ' : 'Alt. '}{xFormat(value)}</text>

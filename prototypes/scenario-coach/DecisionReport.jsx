@@ -12,7 +12,7 @@ import { sensitivitySampler } from './current-sensitivity.js';
 import './decision-report.css';
 
 const noop = () => {};
-const show = (value, format) => Number.isFinite(value) ? compactValue(value, format, 'continuous') : 'â€”';
+const show = (value, format) => Number.isFinite(value) ? compactValue(value, format, 'continuous') : '—';
 
 function Table({ headings, rows }) {
   return <table><thead><tr>{headings.map((name, i) => <th key={i} scope="col">{name}</th>)}</tr></thead>
@@ -55,7 +55,7 @@ function DecisionReport({ file, analysis, inspect, baseline, live, staticResult,
 
   return <main className="decision-report">
     <header><p className="report-brand">Engent Labs</p><h1>Scenario Analysis Report</h1>
-      <p>{file.name} Â· {new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date())}</p></header>
+      <p>{file.name} · {new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date())}</p></header>
     <Section number={1} title="Decision and Objectives">
       {businessContext.trim() && <><h3>Strategic objectives or business context</h3><Paragraphs text={businessContext}/></>}
       <h3>{original.title}</h3>
@@ -63,15 +63,16 @@ function DecisionReport({ file, analysis, inspect, baseline, live, staticResult,
         rows={analysis.inputs.map(item => [item.title, inputValue(item, original.values[item.key])])}/>}
       <Table headings={['Economic measure', 'Role', 'Preference']}
         rows={analysis.measures.map(({ title }, index) => [title, index ? 'Secondary' : 'Primary',
-          !index && analysis.direction ? (analysis.direction === 'min' ? 'Minimize' : 'Maximize') : 'â€”'])}/>
+          !index && analysis.direction ? (analysis.direction === 'min' ? 'Minimize' : 'Maximize') : '—'])}/>
     </Section>
     <Section number={2} title="Uncertainties and Scenarios">
       {inputs.length > 0 && <Table headings={['Uncertain variable', 'Confirmed baseline', 'Current trial']}
         rows={inputs.map(item => [item.title, inputValue(item, analysis.confirmedInputs[item.key]), inputValue(item, baseline[item.key])])}/>}
-      <Table headings={['Scenario', 'Uncertain variable', 'Assumption']}
-        rows={analysis.scenarios.flatMap(scenario => inputs.length
-          ? inputs.map(item => [scenario.title, item.title, inputValue(item, scenario.values[item.key])])
-          : [[scenario.title, 'â€”', 'â€”']])}/>
+      {inputs.length ? Array.from({ length: Math.ceil(analysis.scenarios.length / 4) }, (_, index) => {
+        const scenarios = analysis.scenarios.slice(index * 4, index * 4 + 4);
+        return <Table key={index} headings={['Scenario assumptions', ...scenarios.map(item => item.title)]}
+          rows={inputs.map(item => [item.title, ...scenarios.map(scenario => inputValue(item, scenario.values[item.key]))])}/>;
+      }) : <Table headings={['Configured scenario']} rows={scenarioNames.map(name => [name])}/>}
     </Section>
     <Section number={3} title="Scenario Results">
       <Table headings={['Complete scenario', 'Economic measure', 'Calculated outcome']} rows={outcomeRows}/>
