@@ -5,7 +5,7 @@ import IconAction from './IconAction.jsx';
 import { businessContextLimit, managementActionsLimit } from './project.js';
 
 const hostedAdvisor = ['scenario-alpha-live', 'scenario-production'].includes(import.meta.env.MODE);
-const canGenerate = import.meta.env.DEV || hostedAlpha;
+const canGenerate = import.meta.env.DEV || hostedAdvisor;
 export function DiscoverInsights({ insights }) {
   return questions.map((question, index) => <div className="advisor-question" key={question}>
     <h3>{question}</h3>
@@ -54,14 +54,14 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin', cache: 'no-store', redirect: 'error', body: payload, signal,
       });
-      if (hostedAlpha) {
+      if (hostedAdvisor) {
         const session = await post('/api/platform/navigator/session', '{}');
         if (!session.ok) {
           setError('The Advisor could not verify this browser session. You can still use Discover Insights.');
           return;
         }
       }
-      const response = await post(hostedAlpha ? '/api/platform/scenario/management-perspective'
+      const response = await post(hostedAdvisor ? '/api/platform/scenario/management-perspective'
         : '/api/scenario/management-perspective', body);
       const data = await response.json().catch(() => null);
       if (!response.ok || typeof data?.narrative !== 'string' || !data.narrative.trim()) {
@@ -87,7 +87,7 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
         aria-busy={pending} disabled={!canGenerate || !body || pending}/>
     </form>
     {!canGenerate && <p className="note">AI advice is unavailable in this release candidate.</p>}
-    {pending && <span className="sr-only" role="status">Generating AI advice…</span>}
+    {pending && <span className="sr-only" role="status">Generating AI adviceâ€¦</span>}
     {error && <p role="alert" className="configuration-error">{error}</p>}
     <div aria-live="polite" aria-busy={pending}>
       {outdated && <p className="note">This perspective reflects earlier inputs. Generate again to update it.</p>}

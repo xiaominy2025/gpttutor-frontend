@@ -95,7 +95,7 @@ export default function HostedHeader() {
   }
 
   const label = { checking: "Checking account…", guest: "Guest", student: "Student", unavailable: "Account unavailable" };
-  return <EngentHeader logoUrl={logoUrl} homeUrl="/engent-alpha/" pageName="Scenario Analysis Coach"
+  return <EngentHeader logoUrl={logoUrl} homeUrl={import.meta.env.MODE === 'scenario-production' ? '/' : '/engent-alpha/'} pageName="Scenario Analysis Coach"
     status={label[state]} navigation={<a href="/explore">Explore Tools</a>}>
     <Account state={state} error={error} logout={logout} signingOut={signingOut} />
   </EngentHeader>;

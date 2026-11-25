@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import { SignatureV4 } from '@smithy/signature-v4';
 
-const endpoint = new URL('https://8qmgd1ghdi.execute-api.us-east-1.amazonaws.com/internal/coaches/scenario/ai');
+const alphaEndpoint = new URL('https://8qmgd1ghdi.execute-api.us-east-1.amazonaws.com/internal/coaches/scenario/ai');
 const operations = new Set(['verify', 'admit', 'dispatch', 'settle', 'master']);
 
 class Sha256 {
@@ -17,7 +17,7 @@ function lambdaCredentials() {
   return { accessKeyId, secretAccessKey, sessionToken };
 }
 
-export function alphaAdmissionTransport({ credentials = lambdaCredentials, fetcher = fetch } = {}) {
+export function alphaAdmissionTransport({ credentials = lambdaCredentials, fetcher = fetch, endpoint = alphaEndpoint } = {}) {
   const signer = new SignatureV4({ service: 'execute-api', region: 'us-east-1', credentials, sha256: Sha256 });
   return async (operation, fields = {}) => {
     if (!operations.has(operation)) throw new Error('Invalid admission operation.');

@@ -3,13 +3,13 @@ import { hostedScenarioAdvisor, scenarioAdvisorRoute } from './advisor-handler.m
 
 const expectedRoute = 'POST ' + scenarioAdvisorRoute;
 
-export function alphaScenarioLambda({ origin, createAdmission, provider }) {
+export function alphaScenarioLambda({ origin, apiId = '8qmgd1ghdi', createAdmission, provider }) {
   return async event => {
     const send = (statusCode, error) => ({
       statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
       body: JSON.stringify({ error }),
     });
-    if (event.version !== '2.0' || event.requestContext?.apiId !== '8qmgd1ghdi' ||
+    if (event.version !== '2.0' || event.requestContext?.apiId !== apiId ||
         event.requestContext.stage !== '$default' || event.routeKey !== expectedRoute ||
         event.rawPath !== scenarioAdvisorRoute || event.requestContext?.http?.method !== 'POST') {
       return send(404, 'Route unavailable.');

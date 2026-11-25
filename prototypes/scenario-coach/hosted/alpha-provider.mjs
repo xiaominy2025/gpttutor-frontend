@@ -1,11 +1,11 @@
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { boundAdvisorInputTokens, openAIAdvisorProvider } from '../../forecasting-coach/alpha-advisor-provider.mjs';
 
-const parameter = '/decisionnavigator-alpha/openai-api-key';
+const alphaModelParameter = '/decisionnavigator-alpha/openai-api-key';
 
 export function alphaScenarioProvider({
   ssm = new SSMClient({ region: 'us-east-1', maxAttempts: 1 }),
-  fetcher = fetch,
+  fetcher = fetch, parameter = alphaModelParameter,
 } = {}) {
   return openAIAdvisorProvider({
     model: 'gpt-6-luna',
