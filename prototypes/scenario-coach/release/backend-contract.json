@@ -1,0 +1,31 @@
+{
+  "status": "blocked-pending-platform-and-advisor-approval",
+  "frontend": { "buildBase": "./", "advisor": "off", "workbookStorage": "user browser and explicit local downloads" },
+  "proposedHostedRoute": {
+    "method": "POST",
+    "path": "/api/scenario/management-perspective",
+    "publish": false,
+    "auth": "authoritative shared session and approved entitlement, exact same-origin",
+    "admission": "shared Navigator/Forecasting budget, durable reservation and concurrency lease",
+    "responseCaching": "none",
+    "dataAllowed": ["validated analytical summary", "user-provided strategic context"],
+    "dataExcluded": ["workbook bytes", "model formulas", "project JSON", "Your Management Actions"]
+  },
+  "proposedServerOnlyConfiguration": {
+    "approvedOrigin": "TBD",
+    "platformSessionValidator": "TBD",
+    "sharedProviderSecretReference": "TBD, existing secret only",
+    "sharedUsageLedger": "TBD, existing allowance only",
+    "advisorProfile": "TBD after factual acceptance",
+    "dispatchEnabled": false
+  },
+  "localAcceptanceOnly": {
+    "env": ["SCENARIO_SHARED_AI", "SCENARIO_ADVISOR_REVIEW", "OPENAI_API_KEY", "COACH_EVAL_LEDGER_DIR"],
+    "host": "127.0.0.1",
+    "localAdvisor": "baseline",
+    "model": "gpt-6-luna",
+    "maxOutputTokens": 640,
+    "reasoning": "none",
+    "store": false
+  }
+}

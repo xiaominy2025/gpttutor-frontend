@@ -49,7 +49,7 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
 
   async function generate(event) {
     event.preventDefault();
-    if (!body || inFlight.current) return;
+    if (!import.meta.env.DEV || !body || inFlight.current) return;
     setResult(null);
     setError('');
     inFlight.current = true;
@@ -79,8 +79,9 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
           onChange={(event) => onBusinessContext(event.target.value)}/>
       </label>
       <IconAction type="submit" icon={pending ? 'loading' : 'sparkle'} label="Generate AI Advice"
-        aria-busy={pending} disabled={!body || pending}/>
+        aria-busy={pending} disabled={!import.meta.env.DEV || !body || pending}/>
     </form>
+    {!import.meta.env.DEV && <p className="note">AI advice is unavailable in this release candidate.</p>}
     {pending && <span className="sr-only" role="status">Generating AI advice…</span>}
     {error && <p role="alert" className="configuration-error">{error}</p>}
     <div aria-live="polite" aria-busy={pending}>

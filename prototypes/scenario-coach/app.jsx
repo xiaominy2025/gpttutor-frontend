@@ -23,7 +23,7 @@ import './workspace.css';
 
 const economicSheet = 'Capital planning economic model';
 const keys = Object.keys(variables);
-const legacyUpload = new URLSearchParams(window.location.search).has('legacy');
+const legacyUpload = import.meta.env.DEV && new URLSearchParams(window.location.search).has('legacy');
 const slots = ['C', 'D'];
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 const fmt = (value) => typeof value === 'number' ? number.format(value) : value ?? '#DIV/0!';

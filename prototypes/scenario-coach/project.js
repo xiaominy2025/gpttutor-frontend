@@ -25,7 +25,9 @@ export function serializeProject(file, settings) {
 
 export async function openProject(text) {
   if (text.length > 3_000_000) throw Error('Project exceeds the 3 MB local limit.');
-  const project = JSON.parse(text);
+  let project;
+  try { project = JSON.parse(text); }
+  catch { throw Error('The project file is not valid JSON.'); }
   if (project?.application !== 'engent-labs-scenario-coach' || ![1, 2, 3].includes(project.version)
     || typeof project.file?.name !== 'string' || !project.file.name || project.file.name.length > 255
     || typeof project.file.data !== 'string' || project.file.data.length > Math.ceil(workbookSizeLimit / 3) * 4) {
