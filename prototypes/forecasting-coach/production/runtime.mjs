@@ -13,11 +13,11 @@ export const productionSigningParameter = "/forecasting-prod/hmac-secret";
 export const productionModelParameter = "/decisionnavigator-prod/openai-api-key";
 const productionBindings = { origin: productionOrigin, api: productionApi, table: productionTable,
   signing: productionSigningParameter, modelKey: productionModelParameter, cookie: "__Host-forecasting-prod",
-  ledger: productionLedgerKey, verificationLedger: verificationLedgerKey, allowBudgetCreate: true };
+  ledger: productionLedgerKey, verificationLedger: verificationLedgerKey };
 
 export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, getItem, putItem, transactWrite, getParameter,
   fetcher, now = Date.now, bindings = productionBindings } = {}) {
-  const { origin, api, table, signing, modelKey, cookie, allowBudgetCreate } = bindings;
+  const { origin, api, table, signing, modelKey, cookie, requireMonthAdvance } = bindings;
   const unavailable = alphaAdvisorGateway(createForecastingAdvisor(), { origin });
   if (!["verify", "canary", "live"].includes(mode)) return unavailable;
   const verification = mode === "verify", canary = mode === "canary";
@@ -27,7 +27,7 @@ export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, ge
   const available = () => !restricted || (now() >= startsAt && now() < endsAt);
   const partition = verification ? bindings.verificationLedger : bindings.ledger;
   const ledger = monthlyLedger(productionDynamoStore({ tableName: table,
-    partition, getItem, putItem, transactWrite, allowBudgetCreate,
+    partition, getItem, putItem, transactWrite, requireMonthAdvance,
     sharedBudget: !verification }), { key: partition, verification, canary, sharedBudget: !verification });
   let session;
   async function secureParameter(Name) {

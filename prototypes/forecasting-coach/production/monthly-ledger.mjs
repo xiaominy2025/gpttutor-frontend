@@ -65,7 +65,8 @@ export function monthlyLedger(store, { verification = false, canary = false, sha
             (requests[ipKey] ?? 0) >= pilotLimits.ipDaily || (requests.global ?? 0) >= pilotLimits.globalDaily ||
             active.length >= pilotLimits.concurrent || active.some(lease => lease.actor === actor) ||
             (!sharedBudget && total.spent + total.reserved + reservation > monthlyBudgetMicros)) return null;
-        return { money: { month, id, reservation, minute, previouslyUsed: total.used === true ||
+        return { money: { month, id, reservation, minute, monthAdvanced: month > state.day.slice(0, 7) &&
+          !Object.hasOwn(state.months, month), previouslyUsed: total.used === true ||
           total.spent > 0 || total.reserved > 0 }, state: {
           ...state, day, canaryUsed: state.canaryUsed || canary,
           months: { ...state.months, [month]: { ...total, used: true, reserved: total.reserved + reservation } },

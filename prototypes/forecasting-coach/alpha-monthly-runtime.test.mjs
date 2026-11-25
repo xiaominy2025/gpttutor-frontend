@@ -53,9 +53,9 @@ test("pilot spending transfer is revision-bound, atomic and refuses an existing 
   assert.throws(() => alphaPilotReconciliation({ ...pilot, state: { S: '{"spent":2585,"reserved":512,"leases":{"hold":{}}}' } }, budget), /unsafe/);
 });
 
-test("Forecasting Alpha can never bootstrap or reset a missing shared month", async () => {
+test("Forecasting Alpha denies an absent current month without evidence of rollover", async () => {
   await assert.rejects(sharedBudgetWrite({ tableName: alpha.table,
-    allowBudgetCreate: alpha.allowBudgetCreate, month: "2026-12", id: "fixture",
+    allowBudgetCreate: !alpha.requireMonthAdvance, month: "2026-12", id: "fixture",
     minute: Date.UTC(2026, 11, 1) / 60_000, reservation: 512,
     async getItem({ Key, ConsistentRead }) {
       assert.equal(Key.pk.S, "NAVIGATOR#BUDGET#2026-12");

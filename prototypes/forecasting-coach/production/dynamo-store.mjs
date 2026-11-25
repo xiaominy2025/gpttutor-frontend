@@ -1,7 +1,7 @@
 import { sharedBudgetWrite } from "./shared-budget.mjs";
 
 export function productionDynamoStore({ tableName, partition, getItem, putItem, transactWrite,
-  sharedBudget = false, allowBudgetCreate = true }) {
+  sharedBudget = false, requireMonthAdvance = false }) {
   const key = { pk: { S: partition }, sk: { S: "STATE" } };
   const check = requested => {
     if (requested !== partition) throw Error("Unexpected production ledger partition.");
@@ -24,7 +24,8 @@ export function productionDynamoStore({ tableName, partition, getItem, putItem, 
       };
       try {
         if (sharedBudget) {
-          const budget = await sharedBudgetWrite({ tableName, getItem, allowBudgetCreate, ...money });
+          const budget = await sharedBudgetWrite({ tableName, getItem,
+            allowBudgetCreate: !requireMonthAdvance || money.monthAdvanced, ...money });
           if (!budget) return "denied";
           await transactWrite({ TransactItems: [{ Put: budget }, { Put: put }] });
         } else {

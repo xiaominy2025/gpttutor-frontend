@@ -11,7 +11,7 @@ export const alphaMonthlyBindings = Object.freeze({
   cookie: guestCookie,
   ledger: "FORECASTING#ALPHA",
   verificationLedger: "FORECASTING#ALPHA#VERIFY",
-  allowBudgetCreate: false
+  requireMonthAdvance: true
 });
 
 export function alphaMonthlyRuntime(dependencies) {
