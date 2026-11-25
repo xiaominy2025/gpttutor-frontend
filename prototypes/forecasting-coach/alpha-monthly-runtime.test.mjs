@@ -3,6 +3,7 @@ import test from "node:test";
 import { alphaMonthlyBindings as alpha, alphaMonthlyRuntime } from "./alpha-monthly-runtime.mjs";
 import { sharedBudgetWrite } from "./production/shared-budget.mjs";
 import { advisorSessionRoute } from "./management-advisor.js";
+import { alphaPilotReconciliation } from "./alpha-monthly-reconcile.mjs";
 
 test("Alpha monthly live mode honors its existing origin, guest cookie and master without pilot dates", async () => {
   let master = false, calls = 0;
@@ -34,6 +35,18 @@ test("Alpha monthly live mode honors its existing origin, guest cookie and maste
   assert.equal((await handler({ ...event, headers: { ...event.headers, origin: "https://www.engentlabs.com" } })).statusCode, 403);
   assert.equal((await handler({ ...event, requestContext: { ...event.requestContext, apiId: "eoszayfkqd" } })).statusCode, 503);
   assert.equal(calls, 2);
+});
+
+test("pilot spending transfer is revision-bound, atomic and refuses an existing marker or outstanding hold", () => {
+  const pilot = { revision: { N: "45" }, state: { S: JSON.stringify({ spent: 2585, reserved: 0, leases: {} }) } };
+  const budget = { version: { N: "34" }, spent: { N: "4402" }, reserved: { N: "0" }, paused: { BOOL: false } };
+  const [check, write] = alphaPilotReconciliation(pilot, budget).TransactItems;
+  assert.equal(check.ConditionCheck.ExpressionAttributeValues[":pilotRevision"].N, "45");
+  assert.equal(write.Update.ExpressionAttributeValues[":charge"].N, "2585");
+  assert.equal(write.Update.ExpressionAttributeValues[":version"].N, "34");
+  assert.match(write.Update.ConditionExpression, /attribute_not_exists/);
+  assert.throws(() => alphaPilotReconciliation(pilot, { ...budget, forecastingPilot20261122: {} }), /unsafe/);
+  assert.throws(() => alphaPilotReconciliation({ ...pilot, state: { S: '{"spent":2585,"reserved":512,"leases":{"hold":{}}}' } }, budget), /unsafe/);
 });
 
 test("Forecasting Alpha can never bootstrap or reset a missing shared month", async () => {
