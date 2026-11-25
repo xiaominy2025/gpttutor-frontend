@@ -112,7 +112,11 @@ test('a metered empty draft settles and returns the explicit validation 502', as
 });
 
 test('reply rejection diagnostics expose only request ID, category and counts', async () => {
-  for (const [text, reason, words] of [['', 'empty_draft', 0], ['Do not log this draft', 'invalid_shape', 5]]) {
+  for (const [text, reason, rule] of [
+    ['', 'empty_draft', 'empty_draft'],
+    ['Do not log this draft', 'invalid_shape', 'word_minimum'],
+    [draft + ' Choose Planning as a management decision.', 'factual_contradiction', 'scenario_as_decision'],
+  ]) {
     const diagnostics = [];
     const { handler, settlements, admissions } = fixture({
       reportRejected: entry => diagnostics.push(entry),
@@ -126,7 +130,8 @@ test('reply rejection diagnostics expose only request ID, category and counts', 
     assert.equal(settlements.length, 1);
     assert.deepEqual(diagnostics, [{
       event: 'scenario_advisor_reply_rejected', requestId: admissions[0].requestId, reason,
-      characters: text.length, words, inputTokens: 400, outputTokens: 6,
+      rules: [rule],
+      characters: text.length, words: text ? text.split(/\s+/).length : 0, inputTokens: 400, outputTokens: 6,
     }]);
   }
 });

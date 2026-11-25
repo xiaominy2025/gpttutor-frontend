@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { advisorMessages, outputLimit } from '../advisor-baseline.mjs';
 import { advisorEvidence } from '../advisor-evidence.mjs';
 import { advisorContradictions } from '../advisor-factual-checks.mjs';
-import { validAdvisorRequest, validNarrative } from '../advisor-contract.mjs';
+import { validAdvisorRequest, narrativeShapeViolation } from '../advisor-contract.mjs';
 
 export const scenarioAdvisorRoute = '/api/platform/scenario/management-perspective';
 const maxBytes = 7200;
@@ -67,11 +67,13 @@ export function hostedScenarioAdvisor({ origin, admission, provider, reportRejec
       let generation;
       try { generation = await dispatch(); }
       catch {
+        reportRejected({ event: 'scenario_advisor_provider_unconfirmed', requestId: id, reason: 'dispatch_error' });
         await admission.settle({ leaseId, uncertain: true });
         return unavailable();
       }
       const { draft, inputTokens, outputTokens } = generation ?? {};
       if (![inputTokens, outputTokens].every((amount) => Number.isSafeInteger(amount) && amount >= 0)) {
+        reportRejected({ event: 'scenario_advisor_provider_unconfirmed', requestId: id, reason: 'invalid_usage' });
         await admission.settle({ leaseId, uncertain: true });
         return unavailable();
       }
@@ -79,11 +81,15 @@ export function hostedScenarioAdvisor({ origin, admission, provider, reportRejec
       if (await admission.settle({ leaseId, usage }) !== true ||
           inputTokens > plan.inputBound || outputTokens > outputLimit) return unavailable();
       const text = typeof draft === 'string' ? draft.trim() : '';
-      const reason = !text ? 'empty_draft' : !validNarrative(draft) ? 'invalid_shape'
-        : advisorContradictions(facts, draft, businessContext).length ? 'factual_contradiction' : null;
+      const shapeRule = text ? narrativeShapeViolation(draft) : 'empty_draft';
+      const rules = new Set();
+      if (!shapeRule) advisorContradictions(facts, draft, businessContext, rule => rules.add(rule));
+      const reason = shapeRule ? (shapeRule === 'empty_draft' ? shapeRule : 'invalid_shape')
+        : rules.size ? 'factual_contradiction' : null;
       if (reason) {
         reportRejected({
           event: 'scenario_advisor_reply_rejected', requestId: id, reason,
+          rules: shapeRule ? [shapeRule] : [...rules],
           characters: typeof draft === 'string' ? draft.length : 0,
           words: text ? text.split(/\s+/).length : 0, inputTokens, outputTokens,
         });

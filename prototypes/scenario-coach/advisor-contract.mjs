@@ -32,8 +32,16 @@ export function validAdvisorRequest(value) {
   }) });
 }
 
-export function validNarrative(value) {
-  if (typeof value !== 'string' || value.length > 2400) return false;
+export function narrativeShapeViolation(value) {
+  if (typeof value !== 'string') return 'non_text_draft';
+  if (value.length > 2400) return 'character_limit';
   const words = value.trim().split(/\s+/).length;
-  return words >= 70 && words <= 300 && !/<\/?(?:script|iframe)\b/i.test(value);
+  if (words < 70) return 'word_minimum';
+  if (words > 300) return 'word_maximum';
+  if (/<\/?(?:script|iframe)\b/i.test(value)) return 'disallowed_markup';
+  return null;
+}
+
+export function validNarrative(value) {
+  return narrativeShapeViolation(value) === null;
 }
