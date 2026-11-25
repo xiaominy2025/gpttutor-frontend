@@ -1,5 +1,5 @@
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
-import { boundAdvisorInputTokens } from '../../forecasting-coach/alpha-advisor-provider.mjs';
+import { boundAdvisorInputTokens } from './quota-token-bound.mjs';
 
 export function scenarioQuotaProvider({ parameter, ssm = new SSMClient({ region: 'us-east-1', maxAttempts: 1 }),
   fetcher = fetch }) {
@@ -24,12 +24,14 @@ export function scenarioQuotaProvider({ parameter, ssm = new SSMClient({ region:
         });
         if (!response.ok) throw Error('Unconfirmed provider outcome.');
         const result = await response.json();
-        const { input_tokens: inputTokens, output_tokens: outputTokens } = result.usage ?? {};
+        const usage = result.usage;
         const draft = result.status === 'completed' && Array.isArray(result.output)
           ? result.output.filter(item => item.type === 'message' && item.role === 'assistant')
             .flatMap(item => item.content ?? []).filter(part => part.type === 'output_text')
             .map(part => part.text).join('\n').trim() : '';
-        return { draft, inputTokens, outputTokens };
+        return { draft, ...(usage == null ? {} : { reportedUsage: {
+          inputTokens: usage?.input_tokens, outputTokens: usage?.output_tokens,
+        } }) };
       };
     },
   };

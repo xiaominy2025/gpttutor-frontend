@@ -17,10 +17,10 @@ function lambdaCredentials() {
   return { accessKeyId, secretAccessKey, sessionToken };
 }
 
-export function alphaAdmissionTransport({ credentials = lambdaCredentials, fetcher = fetch, endpoint = alphaEndpoint } = {}) {
+export function createAdmissionTransport({ credentials = lambdaCredentials, fetcher = fetch, endpoint, allowedOperations }) {
   const signer = new SignatureV4({ service: 'execute-api', region: 'us-east-1', credentials, sha256: Sha256 });
   return async (operation, fields = {}) => {
-    if (!operations.has(operation)) throw new Error('Invalid admission operation.');
+    if (!allowedOperations.has(operation)) throw new Error('Invalid admission operation.');
     const signed = await signer.sign({
       method: 'POST', protocol: endpoint.protocol, hostname: endpoint.hostname, path: endpoint.pathname,
       headers: { host: endpoint.host, 'content-type': 'application/json' },
@@ -32,4 +32,8 @@ export function alphaAdmissionTransport({ credentials = lambdaCredentials, fetch
     });
     return { status: result.status, body: await result.json() };
   };
+}
+
+export function alphaAdmissionTransport({ endpoint = alphaEndpoint, ...options } = {}) {
+  return createAdmissionTransport({ ...options, endpoint, allowedOperations: operations });
 }
