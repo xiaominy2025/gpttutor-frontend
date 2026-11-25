@@ -136,13 +136,13 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
           data-plot-x={sx} fill={scenarioColor(i)} d={'M'+(sx-5)+' '+(sy-9)+'h10l-5 7z'} aria-label={detail} data-tooltip={detail}/>;
       })}
       {crossings.map((value, i) => <g className="sensitivity-crossing" key={value} tabIndex="0"
-        aria-label={'Approximate zero crossing ' + inputExact(value)}>
-        <title>Approximate zero crossing · {inputExact(value)}</title>
+        aria-label={'Approximate zero crossing ' + inputExact(value)} data-tooltip={'Approximate zero crossing � ' + inputExact(value)}>
+
         <circle cx={x(value)} cy={y(0)} r="3"/>
         <text {...crossingLabel(value, i)} textAnchor="middle">{inputFormat(value)}</text>
       </g>)}
-      <g className="sensitivity-trial" tabIndex="0" aria-label={'Current trial · ' + inputExact(input) + ' · ' + exact(current)}>
-        <title>Current trial · {inputExact(input)} · {exact(current)}</title>
+      <g className="sensitivity-trial" tabIndex="0" aria-label={'Current trial · ' + inputExact(input) + ' · ' + exact(current)} data-tooltip={'Current trial � ' + inputExact(input) + ' � ' + exact(current)}>
+
         <line x1={cx} y1={cy} x2={labelPosition.x - labelPosition.side * 3} y2={labelPosition.y - 4}/>
         <circle className="sensitivity-current" cx={cx} cy={cy} r="5" data-value={current}/>
         <text x={labelPosition.x} y={labelPosition.y} textAnchor={labelPosition.side === 1 ? 'start' : 'end'}>
