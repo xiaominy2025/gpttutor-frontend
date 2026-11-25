@@ -15,7 +15,7 @@ $fn = 'scenario-alpha-api'
 $origin = 'https://d6owpirihdsus.cloudfront.net'
 $role = 'arn:aws:iam::771049112957:role/scenario-alpha-runtime'
 $probeHex = 'adc47de2a55b5483e87e3a75835caf4fe8508aa8f658b08520515bc574d887b3'
-$runtimeHex = '07b2ff3c4b0e240c7167f7aaf8f85a565aaf911c3bd9dd7723b16a1f13521b02'
+$runtimeHex = 'a8b21140f736be4140c07feaaafbca06f80c5a684aefd6200633e63cb00f7ad4'
 function Invoke-ScenarioAws {
   $json = aws @args --region $region --no-cli-pager --output json
   if ($LASTEXITCODE) { throw 'Alpha AWS operation failed. Do not repeat ambiguous operations.' }
