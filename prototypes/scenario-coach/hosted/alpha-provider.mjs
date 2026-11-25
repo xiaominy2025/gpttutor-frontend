@@ -17,7 +17,8 @@ export function alphaScenarioProvider({
       const result = await ssm.send(new GetParameterCommand({ Name: parameter, WithDecryption: true }), {
         abortSignal: AbortSignal.timeout(2500),
       });
-      if (result.Parameter?.Name !== parameter || result.Parameter.Type !== 'SecureString') {
+      if (result.Parameter?.Name !== parameter || result.Parameter.Type !== 'SecureString' ||
+          !/^sk-[A-Za-z0-9_-]{20,}$/.test(result.Parameter.Value ?? '')) {
         throw new Error('Alpha provider credential unavailable.');
       }
       return result.Parameter.Value;

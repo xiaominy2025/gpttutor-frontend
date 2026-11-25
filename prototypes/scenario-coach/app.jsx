@@ -225,7 +225,7 @@ function App() {
       <p role="status">{busy ? 'Reading local file…' : file ? status : 'Excel workbook (.xlsx)'}</p></div>
   </div>;
   return <>
-    {import.meta.env.MODE === 'scenario-alpha' ? <HostedHeader/> : <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
+    {['scenario-alpha', 'scenario-alpha-live'].includes(import.meta.env.MODE) ? <HostedHeader/> : <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Decision Tools</a>}>
       <p>Account services are unavailable in the local preview.</p>
     </EngentHeader>}

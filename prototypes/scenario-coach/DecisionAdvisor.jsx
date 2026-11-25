@@ -3,6 +3,8 @@ import { questions } from './insights.js';
 import IconAction from './IconAction.jsx';
 import { businessContextLimit, managementActionsLimit } from './project.js';
 
+const hostedAlpha = import.meta.env.MODE === 'scenario-alpha-live';
+const canGenerate = import.meta.env.DEV || hostedAlpha;
 const emphasis = /\b(?:downside(?: in [^,.]+?)? is [^,.]+|about [\d.]+ times the additional upside|[^.]+ is the most influential uncertainty|Break-even [^,]+|improves the least favorable outcome by [^,.]+?)(?= and | across |,|\.|$)/i;
 
 export function DiscoverInsights({ insights }) {
@@ -49,15 +51,26 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
 
   async function generate(event) {
     event.preventDefault();
-    if (!import.meta.env.DEV || !body || inFlight.current) return;
+    if (!canGenerate || !body || inFlight.current) return;
     setResult(null);
     setError('');
     inFlight.current = true;
     setPending(true);
     try {
-      const response = await fetch('/api/scenario/management-perspective', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(48000),
+      const signal = AbortSignal.timeout(48000);
+      const post = (path, payload) => fetch(path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin', cache: 'no-store', redirect: 'error', body: payload, signal,
       });
+      if (hostedAlpha) {
+        const session = await post('/api/platform/navigator/session', '{}');
+        if (!session.ok) {
+          setError('The Advisor could not verify this browser session. You can still use Discover Insights.');
+          return;
+        }
+      }
+      const response = await post(hostedAlpha ? '/api/platform/scenario/management-perspective'
+        : '/api/scenario/management-perspective', body);
       const data = await response.json().catch(() => null);
       if (!response.ok || typeof data?.narrative !== 'string' || !data.narrative.trim()) {
         setError(data?.error || 'AI is unavailable in this preview. You can retry or continue with Discover Insights.');
@@ -65,7 +78,7 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
       }
       setResult({ key: body, narrative: data.narrative.trim() });
     } catch {
-      setError('AI did not respond. Check the local connection and retry.');
+      setError('AI did not respond. Check the connection and retry.');
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -79,9 +92,9 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
           onChange={(event) => onBusinessContext(event.target.value)}/>
       </label>
       <IconAction type="submit" icon={pending ? 'loading' : 'sparkle'} label="Generate AI Advice"
-        aria-busy={pending} disabled={!import.meta.env.DEV || !body || pending}/>
+        aria-busy={pending} disabled={!canGenerate || !body || pending}/>
     </form>
-    {!import.meta.env.DEV && <p className="note">AI advice is unavailable in this release candidate.</p>}
+    {!canGenerate && <p className="note">AI advice is unavailable in this release candidate.</p>}
     {pending && <span className="sr-only" role="status">Generating AI advice…</span>}
     {error && <p role="alert" className="configuration-error">{error}</p>}
     <div aria-live="polite" aria-busy={pending}>
