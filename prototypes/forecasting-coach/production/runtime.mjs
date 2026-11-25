@@ -19,8 +19,9 @@ export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, ge
   fetcher, now = Date.now, bindings = productionBindings } = {}) {
   const { origin, api, table, signing, modelKey, cookie, requireMonthAdvance } = bindings;
   const unavailable = alphaAdvisorGateway(createForecastingAdvisor(), { origin });
-  if (!["verify", "canary", "live"].includes(mode)) return unavailable;
-  const verification = mode === "verify", canary = mode === "canary";
+  const sharedProbe = mode === "verify-shared" && bindings.allowSharedProbe === true;
+  if (!sharedProbe && !["verify", "canary", "live"].includes(mode)) return unavailable;
+  const verification = mode === "verify", canary = mode === "canary" || sharedProbe;
   const restricted = mode !== "live";
   if (restricted && (!expectedViewerIp || !Number.isSafeInteger(startsAt) || !Number.isSafeInteger(endsAt) ||
       endsAt <= startsAt || endsAt - startsAt > 300_000)) return unavailable;
@@ -36,10 +37,11 @@ export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, ge
         typeof Parameter.Value !== "string") throw Error("Production credential unavailable.");
     return Parameter.Value;
   }
-  const provider = verification ? {
+  const provider = verification || sharedProbe ? {
     async plan() { return { inputBound: 1, reservation: 512 }; },
     async prepare() {
-      return async () => ({ draft: "Production verification fixture. No model request was made.",
+      return async () => ({ draft: sharedProbe ? "Alpha shared verification fixture. No model request was made." :
+        "Production verification fixture. No model request was made.",
         cost: 0, inputTokens: 0, outputTokens: 0 });
     }
   } : openAIAdvisorProvider({

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { alphaMonthlyBindings as alpha, alphaMonthlyRuntime } from "./alpha-monthly-runtime.mjs";
 import { sharedBudgetWrite } from "./production/shared-budget.mjs";
-import { advisorSessionRoute } from "./management-advisor.js";
+import { advisorRoute, advisorSessionRoute } from "./management-advisor.js";
 import { alphaPilotReconciliation } from "./alpha-monthly-reconcile.mjs";
 
 test("Alpha monthly live mode honors its existing origin, guest cookie and master without pilot dates", async () => {
@@ -63,4 +63,59 @@ test("Forecasting Alpha denies an absent current month without evidence of rollo
       return {};
     }
   }), /Missing previously used production budget/);
+});
+
+test("restricted Alpha shared probe exercises real ledger code without provider access", async () => {
+  const start = Date.UTC(2026, 10, 25), ip = "192.0.2.91";
+  const rows = new Map([
+    [alpha.ledger, { revision: { N: "1" }, state: { S: JSON.stringify({
+      day: "2026-11-25", months: { "2026-11": { spent: 0, reserved: 0 } },
+      requests: {}, leases: {}, paused: false, canaryUsed: false
+    }) } }],
+    ["NAVIGATOR#BUDGET#2026-11", { pk: { S: "NAVIGATOR#BUDGET#2026-11" }, sk: { S: "STATE" },
+      spent: { N: "4402" }, reserved: { N: "2585" }, version: { N: "35" },
+      expiresAt: { N: "1799088420" }, leases: { M: { forecastingPilot20261122: { N: "2585" } } } }]
+  ]);
+  let transactions = 0;
+  const handler = alphaMonthlyRuntime({
+    mode: "verify-shared", now: () => start, startsAt: start, endsAt: start + 60_000, expectedViewerIp: ip,
+    async getParameter({ Name }) {
+      assert.equal(Name, alpha.signing);
+      return { Parameter: { Name, Type: "SecureString", Value: "ab".repeat(32) } };
+    },
+    async getItem({ TableName, Key, ConsistentRead }) {
+      assert.equal(TableName, alpha.table);
+      assert.equal(ConsistentRead, true);
+      return { Item: Key.pk.S === "AI#CONFIG" ? { suspended: { BOOL: false }, revision: { N: "11" } } :
+        structuredClone(rows.get(Key.pk.S)) };
+    },
+    async transactWrite({ TransactItems }) {
+      assert.equal(TransactItems.length, 2);
+      for (const { Put } of TransactItems) rows.set(Put.Item.pk.S, structuredClone(Put.Item));
+      transactions++;
+    },
+    fetcher: () => assert.fail("Provider fixture must not dispatch")
+  });
+  const event = (path, body = "{}", cookie, sourceIp = ip) => ({
+    version: "2.0", rawPath: path, routeKey: "POST " + path,
+    requestContext: { apiId: alpha.api, stage: "$default", http: { method: "POST", sourceIp } },
+    headers: { origin: alpha.origin, "content-type": "application/json", ...(cookie && { cookie }) }, body
+  });
+  assert.equal((await handler(event(advisorSessionRoute, "{}", null, "192.0.2.92"))).statusCode, 503);
+  const ready = await handler(event(advisorSessionRoute));
+  const cookie = ready.cookies[0].split(";")[0];
+  const payload = JSON.stringify({
+    version: 1, objective: "Review staffing", variable: { name: "Orders", units: "orders" },
+    forecast: { method: "moving", frequency: "monthly", horizon: 1,
+      reference: { period: 12, value: 80, kind: "actual" }, change: { difference: 10, percent: 12.5 },
+      keyPeriods: [{ lead: 1, period: 13, base: 90, low: null, high: null }] },
+    historicalPatterns: null, seasonalEffects: null, accuracy: [], limitations: ["missing_historical_accuracy"]
+  });
+  assert.equal((await handler(event(advisorRoute, payload, cookie))).statusCode, 200);
+  assert.equal((await handler(event(advisorRoute, payload, cookie))).statusCode, 429);
+  assert.equal(transactions, 2);
+  const shared = rows.get("NAVIGATOR#BUDGET#2026-11");
+  assert.equal(shared.spent.N, "4402");
+  assert.equal(shared.reserved.N, "2585");
+  assert.deepEqual(shared.leases.M, { forecastingPilot20261122: { N: "2585" } });
 });
