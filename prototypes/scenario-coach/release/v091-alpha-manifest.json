@@ -1,0 +1,22 @@
+{
+  "release": "V0.91 Alpha",
+  "frontend": {
+    "sourceCommit": "50dcb4de257acb472dd71bef8dd6ae1fbc7205a6",
+    "url": "https://d6owpirihdsus.cloudfront.net/engent-alpha/scenario/50dcb4d/index.html",
+    "sha256": {
+      "index.html": "f2c92308456bca34609196048ce1ae2c0db289a9ad8ab063492e5384d0fb01d6",
+      "assets/index-DFN5qwOl.js": "e52f374f8ad8012c8a6ee5768ed68410172d053bcc922a5cc93dcc1e1220d911",
+      "assets/index-CtPGU3Dm.css": "896a56dc68888d94ede2335ec0626ba3f85daa74123c430437328e571ab8b4c8",
+      "assets/engent-logo-13TNTF-a.png": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+    }
+  },
+  "runtime": {
+    "sourceCommit": "45f54030dbba452cab74eb6bceaf2e3006906137",
+    "function": "scenario-alpha-api",
+    "alias": "live",
+    "liveVersion": "4",
+    "offVersion": "1",
+    "zipSha256": "7405a757527a96de7abbae2e02c5fc6f398940bab59069417b9ef75b9fc7b470"
+  },
+  "handoffStatus": "pending final Alpha acceptance"
+}
