@@ -6,10 +6,12 @@ import { validAdvisorRequest, validNarrative } from '../advisor-contract.mjs';
 
 export const scenarioAdvisorRoute = '/api/platform/scenario/management-perspective';
 const maxBytes = 7200;
+const maxProviderBytes = 24_576;
+const model = 'gpt-6-luna';
 const send = (status, payload) => Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } });
 const unavailable = () => send(503, { error: 'AI advice is temporarily unavailable. Discover Insights remains available.' });
 
-export function hostedScenarioAdvisor({ origin, verifyActor, ledger, provider, masterAllows }) {
+export function hostedScenarioAdvisor({ origin, admission, provider }) {
   return async (request, trustedViewerIp) => {
     if (new URL(request.url).pathname !== scenarioAdvisorRoute) return send(404, { error: 'Route unavailable.' });
     if (request.method !== 'POST') return send(405, { error: 'POST required.' });
@@ -20,8 +22,6 @@ export function hostedScenarioAdvisor({ origin, verifyActor, ledger, provider, m
       return send(415, { error: 'JSON required.' });
     }
     try {
-      const actor = await verifyActor(request, trustedViewerIp);
-      if (!actor) return send(401, { error: 'Refresh the page to renew the session.' });
       const chunks = [];
       let bytes = 0;
       for await (const chunk of request.body ?? []) {
@@ -33,32 +33,49 @@ export function hostedScenarioAdvisor({ origin, verifyActor, ledger, provider, m
       try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
       catch { return send(400, { error: 'Invalid analytical summary.' }); }
       if (!validAdvisorRequest(value)) return send(400, { error: 'Invalid analytical summary.' });
-      if (await masterAllows() !== true) return unavailable();
+      const proof = { origin, cookie: request.headers.get('cookie') ?? '', sourceIp: trustedViewerIp };
+      if (await admission.master() !== true) return unavailable();
+      if (await admission.verify(proof) !== true) return send(401, { error: 'Refresh the page to renew the session.' });
       const { facts, businessContext } = value;
       const [system] = advisorMessages(facts, businessContext);
       const input = [system, { role: 'user', content: JSON.stringify(advisorEvidence(facts, businessContext)) }];
       const plan = await provider.plan(input, outputLimit);
       if (!Number.isSafeInteger(plan.inputBound) || plan.inputBound <= 0 ||
-          !Number.isSafeInteger(plan.reservation) || plan.reservation <= 0) return unavailable();
+          plan.body?.model !== model || plan.body.max_output_tokens !== outputLimit) return unavailable();
       if (plan.inputBound > 4096) return send(413, { error: 'Analytical summary exceeds the token limit.' });
+      const requestBytes = Buffer.byteLength(JSON.stringify(plan.body), 'utf8');
+      if (requestBytes > maxProviderBytes) return send(413, { error: 'Provider request exceeds the size limit.' });
       const id = randomUUID();
-      if (await ledger.admit({ id, actor, trustedViewerIp, reservation: plan.reservation, coach: 'scenario' }) !== true) {
-        return send(429, { error: 'Shared AI usage limit reached. Try again later.' });
-      }
+      const leaseId = await admission.admit({
+        ...proof, requestId: id, model, requestBytes, maxOutputTokens: outputLimit,
+      });
+      if (leaseId === null) return send(429, { error: 'Shared AI usage limit reached. Try again later.' });
+      if (leaseId !== id) return unavailable();
       let dispatch;
-      try {
-        const prepared = await provider.prepare(plan);
-        if (await masterAllows() === true) dispatch = prepared;
-      } catch { /* No request has been sent. */ }
+      try { dispatch = await provider.prepare(plan); }
+      catch { /* No provider request has been sent. */ }
       if (typeof dispatch !== 'function') {
-        await ledger.settle(id, 0, false);
+        await admission.settle({ leaseId, notDispatched: true });
         return unavailable();
       }
-      const generation = await dispatch();
-      const { draft, cost, inputTokens, outputTokens } = generation;
-      if (![cost, inputTokens, outputTokens].every((amount) => Number.isSafeInteger(amount) && amount >= 0)) return unavailable();
-      const exceeded = cost > plan.reservation || inputTokens > plan.inputBound || outputTokens > outputLimit;
-      if (await ledger.settle(id, cost, exceeded) !== true || exceeded) return unavailable();
+      if (await admission.dispatch({ leaseId }) !== true) {
+        await admission.settle({ leaseId, notDispatched: true });
+        return unavailable();
+      }
+      let generation;
+      try { generation = await dispatch(); }
+      catch {
+        await admission.settle({ leaseId, uncertain: true });
+        return unavailable();
+      }
+      const { draft, inputTokens, outputTokens } = generation ?? {};
+      if (![inputTokens, outputTokens].every((amount) => Number.isSafeInteger(amount) && amount >= 0)) {
+        await admission.settle({ leaseId, uncertain: true });
+        return unavailable();
+      }
+      const usage = { input_tokens: inputTokens, output_tokens: outputTokens };
+      if (await admission.settle({ leaseId, usage }) !== true ||
+          inputTokens > plan.inputBound || outputTokens > outputLimit) return unavailable();
       if (!validNarrative(draft) || advisorContradictions(facts, draft, businessContext).length) {
         return send(502, { error: 'The Advisor reply could not be validated. Use Discover Insights or regenerate.' });
       }

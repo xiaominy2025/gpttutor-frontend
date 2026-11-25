@@ -14,21 +14,26 @@ const request = (body = payload, requester = origin) => new Request(origin + sce
   body: JSON.stringify(body),
 });
 const draft = Array(9).fill('Review the commitment after checking demand, timing and operating feasibility.').join(' ');
-function fixture(overrides = {}) {
+const plan = { inputBound: 500, body: { model: 'gpt-6-luna', max_output_tokens: 640 } };
+function fixture({ admission, ...overrides } = {}) {
   const admissions = [], settlements = [];
   let requests = 0;
   const handler = hostedScenarioAdvisor({
-    origin, verifyActor: async () => 'verified-guest', masterAllows: async () => true,
+    origin,
     provider: {
-      plan: async () => ({ inputBound: 500, reservation: 300 }),
+      plan: async () => plan,
       prepare: async () => async () => {
         requests++;
-        return { draft, cost: 170, inputTokens: 400, outputTokens: 90 };
+        return { draft, inputTokens: 400, outputTokens: 90 };
       },
     },
-    ledger: {
-      admit: async (entry) => { admissions.push(entry); return true; },
-      settle: async (...entry) => { settlements.push(entry); return true; },
+    admission: {
+      master: async () => true,
+      verify: async () => true,
+      admit: async entry => { admissions.push(entry); return entry.requestId; },
+      dispatch: async () => true,
+      settle: async entry => { settlements.push(entry); return true; },
+      ...admission,
     },
     ...overrides,
   });
@@ -42,33 +47,45 @@ test('explicit identical hosted submissions dispatch and settle independently', 
   assert.equal(second.status, 200);
   assert.notEqual((await first.json()).requestId, (await second.json()).requestId);
   assert.equal(requests(), 2);
-  assert.equal(admissions[0].coach, 'scenario');
-  assert.deepEqual(settlements.map((entry) => entry[1]), [170, 170]);
+  assert.equal(admissions[0].sourceIp, '192.0.2.5');
+  assert.equal(admissions[0].model, 'gpt-6-luna');
+  assert.equal(admissions[0].requestBytes, Buffer.byteLength(JSON.stringify(plan.body)));
+  assert.deepEqual(settlements.map(({ usage }) => usage), Array(2).fill({ input_tokens: 400, output_tokens: 90 }));
 });
 test('origin, actor, and wire validation fail before admission', async () => {
   const guest = fixture();
   assert.equal((await guest.handler(request(payload, 'https://elsewhere.invalid'))).status, 403);
   assert.equal((await guest.handler(request({ ...payload, managementActions: 'private' }))).status, 400);
   assert.equal(guest.admissions.length, 0);
-  const noProof = fixture({ verifyActor: async () => null });
+  const noProof = fixture({ admission: { verify: async () => false } });
   assert.equal((await noProof.handler(request())).status, 401);
   assert.equal(noProof.requests(), 0);
 });
 test('shared master stop releases an undelivered admission with no provider charge', async () => {
-  let checks = 0;
-  const { handler, settlements, requests } = fixture({ masterAllows: async () => ++checks === 1 });
+  const { handler, settlements, requests } = fixture({ admission: { dispatch: async () => false } });
   assert.equal((await handler(request())).status, 503);
   assert.equal(requests(), 0);
-  assert.deepEqual(settlements[0].slice(1), [0, false]);
+  assert.equal(settlements[0].notDispatched, true);
 });
 test('ambiguous provider outcome retains admission and is never retried', async () => {
   let dispatches = 0;
   const { handler, admissions, settlements } = fixture({ provider: {
-    plan: async () => ({ inputBound: 500, reservation: 300 }),
+    plan: async () => plan,
     prepare: async () => async () => { dispatches++; throw Error('Unconfirmed usage'); },
   } });
   assert.equal((await handler(request())).status, 503);
   assert.equal(dispatches, 1);
   assert.equal(admissions.length, 1);
-  assert.equal(settlements.length, 0);
+  assert.deepEqual(settlements, [{ leaseId: admissions[0].requestId, uncertain: true }]);
+});
+
+test('ambiguous dispatch gate never invokes provider or retries the gate', async () => {
+  let gates = 0;
+  const { handler, requests, settlements } = fixture({ admission: {
+    dispatch: async () => { gates++; throw Error('Gate reply unavailable'); },
+  } });
+  assert.equal((await handler(request())).status, 503);
+  assert.equal(gates, 1);
+  assert.equal(requests(), 0);
+  assert.deepEqual(settlements, []);
 });
