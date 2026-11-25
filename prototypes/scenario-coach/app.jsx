@@ -1,3 +1,4 @@
+import { useWorkspaceTooltips } from './workspace-tooltips.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import EngentHeader from './EngentHeader.jsx';
@@ -38,6 +39,7 @@ function ProjectAction({ kind, name, disabled, onClick }) {
 }
 
 function App() {
+  useWorkspaceTooltips();
   const [file, setFile] = useState(null);
   const [sheets, setSheets] = useState([]);
   const [settings, setSettings] = useState(() => structuredClone(initialSettings));
@@ -411,7 +413,7 @@ function Uncertainty({ cell, label, settings, value, onChange, locate }) {
     <div className="control-heading"><button className="cell-link" onClick={locate}>{cell}</button><strong>{label}</strong></div>
     <div className="range-track">
       {Number.isFinite(low) && Number.isFinite(high) && settings.scenarios.map((row, index) =>
-        <span className="scenario-marker" title={row.name + ' ' + percent(row[cell])} aria-hidden="true"
+        <span className="scenario-marker" data-tooltip={row.name + ' ' + percent(row[cell])} aria-hidden="true"
           key={index} style={{ left: (valid ? (row[cell] - low) / (high - low) * 100 : 50) + '%' }}/>)}
       <input className="trial-slider" id={'trial-' + cell} type="range" aria-label={variables[cell] + ' exploration'}
         min={valid ? low : 0} max={valid ? high : 1} step="any"

@@ -1,0 +1,35 @@
+.decision-report {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  color: #243b36;
+  background: #fff;
+  font: 10.5pt/1.4 system-ui, sans-serif;
+}
+.decision-report header { border-bottom: 2px solid #087167; padding-bottom: 8pt; }
+.decision-report .report-brand { font-weight: 700; color: #087167; }
+.decision-report h1 { font-size: 25pt; margin: 0; }
+.decision-report > section { padding: 0; border: 0; margin: 0; background: none; box-shadow: none; }
+.decision-report h2 { font-size: 17pt; color: #07655c; margin: 12pt 0 6pt; }
+.decision-report h3 { margin: 8pt 0 3pt; font-size: 11pt; }
+.decision-report p { margin: 4pt 0; overflow-wrap: anywhere; }
+.decision-report .report-paragraph { white-space: pre-line; }
+.decision-report table { width: 100%; border-collapse: collapse; margin: 5pt 0 10pt; table-layout: fixed; }
+.decision-report th, .decision-report td { padding: 3pt 6pt; text-align: left; border-bottom: 1px solid #ccd5d2; overflow-wrap: anywhere; }
+.decision-report thead { display: table-header-group; background: #edf5f3; }
+.decision-report tbody th { font-weight: 400; }
+.decision-report :is(.report-charts > *, .advisor-question, tr) { break-inside: avoid; }
+.decision-report .report-charts svg { max-width: 100%; }
+.decision-report :is(h2,h3) { break-after: avoid; }
+.decision-report .workspace-tooltip { display: none; }
+@media print {
+  html:has(.decision-report), body:has(.decision-report) { margin: 0; background: white; }
+  .decision-report { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  @page {
+    size: A4;
+    margin: 15mm 13mm 16mm;
+    @bottom-left { content: 'Engent Labs · Scenario Analysis Coach'; color: #4c635e; font: 9pt system-ui; }
+    @bottom-right { content: counter(page); color: #4c635e; font: 9pt system-ui; }
+  }
+}

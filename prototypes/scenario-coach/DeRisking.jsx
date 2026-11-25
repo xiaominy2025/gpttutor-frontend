@@ -203,7 +203,7 @@ function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitl
       <text x="62" y="12">{measureTitle}</text>
       {ticks.map((tick) => <g key={tick}><line x1="62" x2={width - 24} y1={y(tick)} y2={y(tick)}
         className={zero && tick === 0 ? 'chart-zero' : 'chart-gridline'}/>
-        <text x="56" y={y(tick) + 4} textAnchor="end">{tick === 0 ? exact(0).split(' (Excel value')[0] : format(tick)}<title>{exact(tick)}</title></text></g>)}
+        <text x="56" y={y(tick) + 4} textAnchor="end" data-tooltip={exact(tick)}>{tick === 0 ? exact(0).split(' (Excel value')[0] : format(tick)}</text></g>)}
       {[...new Set([xRange[0], (xRange[0] + xRange[1]) / 2, xRange[1]])].map((tick) =>
         <text key={tick} x={x(tick)} y="164" textAnchor="middle">{xFormat(tick)}</text>)}
       {[...curves].reverse().map(({ name, curve, index }) => <g key={name} data-decision={name}
@@ -240,12 +240,12 @@ function useStableDomain(initial, candidate, includeZero = false) {
   return domain;
 }
 
-export function DeRiskingResults({ analysis, critical, decisions, inspect, open }) {
+export function DeRiskingResults({ analysis, critical, decisions, inspect, open, reportResult }) {
   const signature = JSON.stringify(Object.fromEntries(analysis.inputs.flatMap(({ key }) =>
     decisions[key].value !== analysis.alternatives[0].values[key] ? [[key, decisions[key].value]] : [])));
   const [ready, setReady] = useState(null);
   useEffect(() => {
-    if (!open || signature === '{}' || ready?.signature === signature) return;
+    if (reportResult || !open || signature === '{}' || ready?.signature === signature) return;
     const timer = setTimeout(() => {
       const overrides = JSON.parse(signature);
       const result = { signature, errors: [] };
@@ -256,10 +256,10 @@ export function DeRiskingResults({ analysis, critical, decisions, inspect, open 
       setReady(result);
     }, 100);
     return () => clearTimeout(timer);
-  }, [analysis, critical, open, signature, ready]);
+  }, [analysis, critical, open, signature, ready, reportResult]);
 
   const originalOutcomes = analysis.rows.map(({ entries }) => entries[0].values[0]);
-  const resolved = ready?.signature === signature ? ready : null;
+  const resolved = reportResult ?? (ready?.signature === signature ? ready : null);
   const alternative = signature === '{}' ? critical : resolved?.curve;
   const alternateOutcomes = signature === '{}' ? originalOutcomes : resolved?.outcomes;
   const measure = analysis.measures[0];

@@ -20,6 +20,8 @@ import { applyScenarioMappings, planScenarioColumn, planScenarioMappings } from 
 import { inRectangle, useGridDrag } from './grid-selection.js';
 import { formatExcelValue } from './excel-display.js';
 import { DiscoverInsights, ManagementPerspective } from './DecisionAdvisor.jsx';
+import { advisorRequestBody } from './advisor-display.js';
+import { printDecisionReport } from './DecisionReport.jsx';
 import { buildInsights } from './insights.js';
 
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
@@ -118,9 +120,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     [key, suggestedDecision(originals[key], title, confirmedValidation.sheets.find(({ name }) => name === input.sheet)?.cells[input.cell]?.format)])),
   [configured, originals, confirmedValidation.sheets]);
   const decisions = useMemo(() => ({ ...defaults, ...decisionEdits }), [defaults, decisionEdits]);
-  const insights = useMemo(() => advisorOpen ? buildInsights(analysis, staticResult, decisions,
+  const [advisorResult, setAdvisorResult] = useState(null);
+  const insights = useMemo(() => analysis ? buildInsights(analysis, staticResult, decisions,
     ({ sheet, cell }) => confirmedValidation.sheets.find(({ name }) => name === sheet)?.cells[cell]) : null,
-  [advisorOpen, analysis, staticResult, decisions, confirmedValidation.sheets]);
+  [analysis, staticResult, decisions, confirmedValidation.sheets]);
   const baseline = useMemo(() => configured ? { ...configured.confirmedInputs, ...trial } : null, [configured, trial]);
   const outcome = useMemo(() => {
     if (!analysis) return {};
@@ -386,15 +389,23 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       setGroups({ results: true });
     } catch (failure) { setError(failure.message); }
   }
-  async function exportModel(includeResults) {
+  async function exportModel() {
     try {
       if (hasPending) return;
       if (!current && project.edits.length) throw Error(validation.workbookError);
-      if (includeResults && !analysis) throw Error('Confirm a valid analysis setup before exporting results.');
-      await downloadWorkbook(bytes, project.edits, validation, includeResults ? analysis : null, reference, file.name,
-        includeResults ? project.managementActions : undefined);
+      await downloadWorkbook(bytes, project.edits, validation, null, reference, file.name);
       setError('');
     } catch (failure) { setError(failure.message); }
+  }
+  async function exportReport() {
+    if (!analysis || !live) return;
+    const businessContext = project.businessContext ?? '';
+    const advice = advisorResult?.key === advisorRequestBody(insights, businessContext) ? advisorResult.narrative : '';
+    try {
+      await printDecisionReport({ analysis, live, file, inspect, baseline, staticResult, critical: canDerisk ? critical : null,
+        variable: sensitivityVariable, decisions, insights, advice, businessContext, managementActions: project.managementActions ?? '' });
+      setError('');
+    } catch { setError('The Decision Report could not be opened for printing.'); }
   }
   const editedExtent = Object.keys(sheet.cells).reduce((extent, cell) => {
     const [, letters, number] = /^([A-Z]+)(\d+)$/.exec(cell);
@@ -440,8 +451,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     ref={workspace} onClick={activatePanel}
     onFocusCapture={(event) => { if (event.target.matches(':focus-visible')) activatePanel(event); }}
     style={{ '--config-share': proportion + 'fr', '--model-share': (100 - proportion) + 'fr' }}>
-    {exportToolbar && createPortal(<ExportActions onModel={!hasPending && (current || !project.edits.length) ? () => exportModel(false) : undefined}
-      onAnalysis={analysis ? () => exportModel(true) : undefined}/>, exportToolbar)}
+    {exportToolbar && createPortal(<ExportActions onModel={!hasPending && (current || !project.edits.length) ? exportModel : undefined}
+      onReport={analysis && live ? exportReport : undefined}/>, exportToolbar)}
     {upload}
     <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
       aria-valuemin={20} aria-valuemax={70} aria-valuenow={proportion} tabIndex={0}
@@ -478,7 +489,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         <div id="economic-model-content" hidden={!groups.model}>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
 
-          <select aria-label="Worksheet" title={sheetName} value={sheetName} onChange={(event) => {
+          <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={(event) => {
             if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
             setSheetName(event.target.value); setSelection([]);
           }}>
@@ -610,7 +621,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       <section>
         <PanelHeading title="AI Management Advisor" id="management-perspective-content" open={advisorOpen} disabled={!available.advisor}
           toggle={() => toggleGroup('advisor')}/>
-        <div id="management-perspective-content" hidden={!advisorOpen}><ManagementPerspective insights={insights}
+        <div id="management-perspective-content" hidden={!advisorOpen}><ManagementPerspective insights={insights} result={advisorResult} setResult={setAdvisorResult}
           businessContext={project.businessContext ?? ''}
           onBusinessContext={(businessContext) => update({ ...project, businessContext })}
           managementActions={project.managementActions ?? ''}

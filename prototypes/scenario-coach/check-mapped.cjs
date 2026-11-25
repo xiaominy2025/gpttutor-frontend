@@ -43,10 +43,10 @@ async function check() {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.goto(process.env.SCENARIO_URL || 'http://127.0.0.1:4180/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-      assert.match(await page.title(), /V0\.9\b/);
+      assert.match(await page.title(), /V0\.9(?:2)?\b/);
       const button = (name) => page.getByRole('button', { name, exact: true });
       const modelExport = button('Export Economic Model (.xlsx)');
-      const analysisExport = button('Export Complete Analysis (.xlsx)');
+      const analysisExport = button('Export Decision Report (.pdf)');
       const uploads = button('Upload Economic Model');
       const workspaceViews = page.getByRole('group', { name: 'Workbook views' });
       const panel = (title) => page.getByRole('heading', { name: title, exact: true }).getByRole('button');
@@ -793,19 +793,13 @@ async function check() {
       if (output) await page.screenshot({ path: resolve(output, label + '-restored-workspace.png') });
       assert.equal(await button('Refresh analysis').count(), 0);
 
-      for (const [control, suffix] of [['Export Economic Model (.xlsx)', 'model'], ['Export Complete Analysis (.xlsx)', 'analysis']]) {
-        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: control }).click()]);
-        const parts = unzipSync(await readFile(await download.path()));
-        const manifest = strFromU8(parts['xl/workbook.xml']);
-        assert.equal(manifest.includes('Scenario Results'), suffix === 'analysis');
-        assert.equal(manifest.includes('Sensitivity Analysis'), suffix === 'analysis');
-        assert.equal(manifest.includes('Management Actions'), suffix === 'analysis');
-        const actionSheet = Object.entries(parts).find(([name, part]) =>
-          name.startsWith('xl/worksheets/scenario-report-') && strFromU8(part).includes('Your Management Actions'));
-        if (suffix === 'analysis') assert.match(strFromU8(actionSheet[1]), /Review customer commitments before changing capacity/);
-        else assert.equal(actionSheet, undefined);
-        if (output) await download.saveAs(resolve(output, label + '-' + suffix + '.xlsx'));
+      const [modelDownload] = await Promise.all([page.waitForEvent('download'), modelExport.click()]);
+      const modelParts = unzipSync(await readFile(await modelDownload.path()));
+      const modelManifest = strFromU8(modelParts['xl/workbook.xml']);
+      for (const reportSheet of ['Scenario Results', 'Sensitivity Analysis', 'Management Actions']) {
+        assert.ok(!modelManifest.includes(reportSheet));
       }
+      if (output) await modelDownload.saveAs(resolve(output, label + '-model.xlsx'));
       const [project] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save Project (.json)' }).click()]);
       const bytes = await readFile(await project.path());
       const payload = JSON.parse(bytes);

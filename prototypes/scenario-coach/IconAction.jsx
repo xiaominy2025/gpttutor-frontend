@@ -13,7 +13,7 @@ const paths = {
   folder: 'M3 7h7l2 2h9v10H3Z',
   folderOpen: 'M3 19V6h7l2 2h7v4M3 19l3-7h15l-3 7Z',
   spreadsheet: 'M6 3h8l4 4v14H6Zm8 0v5h4M9 11h6v6H9Zm0 3h6m-3-3v6',
-  fileChart: 'M6 3h8l4 4v14H6Zm8 0v5h4M9 17v-2m3 2v-5m3 5v-3',
+  document: 'M6 3h8l4 4v14H6Zm8 0v5h4M9 12h6m-6 3h6m-6 3h4',
   save: 'M5 4h12l3 3v13H4V4Zm3 0v6h8V4M8 20v-6h8v6',
   reset: 'M4 11a8 8 0 1 1 2 6M4 4v7h7',
   play: 'm8 5 11 7-11 7Z',
@@ -27,8 +27,7 @@ export function Glyph({ icon }) {
 }
 
 export default function IconAction({ icon, label, type = 'button', children, ...props }) {
-  return <button type={type} className={'scenario-icon-action' + (children ? ' has-label' : '')} aria-label={label} title={label} {...props}>
+  return <button type={type} className={'scenario-icon-action' + (children ? ' has-label' : '')} aria-label={label} data-tooltip={children ? undefined : label} {...props}>
     <Glyph icon={icon}/>{children}
-    <span className="scenario-icon-tooltip" aria-hidden="true">{label}</span>
   </button>;
 }

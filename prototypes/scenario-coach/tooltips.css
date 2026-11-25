@@ -1,0 +1,24 @@
+.workspace-tooltip {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  max-width: min(340px, calc(100vw - 16px));
+  background: #fff;
+  color: #243b36;
+  border: 1px solid #ccd5d2;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #243b3620;
+  padding: 5px 8px;
+  font: 400 13px/1.4 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+:is(.analytical-tooltip, .mapping-tooltip, .what-if-tooltip) {
+  background: #fff !important;
+  color: #243b36 !important;
+  border: 1px solid #ccd5d2 !important;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #243b3620;
+  font: 400 13px/1.4 system-ui, sans-serif !important;
+  animation: scenario-tooltip-appear 250ms steps(1, end);
+}
+@keyframes scenario-tooltip-appear { from { opacity: 0; } to { opacity: 1; } }

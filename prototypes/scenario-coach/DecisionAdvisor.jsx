@@ -1,25 +1,20 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { advisorRequestBody, formatAdvisorText } from './advisor-display.js';
 import { questions } from './insights.js';
 import IconAction from './IconAction.jsx';
 import { businessContextLimit, managementActionsLimit } from './project.js';
 
 const hostedAlpha = import.meta.env.MODE === 'scenario-alpha-live';
 const canGenerate = import.meta.env.DEV || hostedAlpha;
-const emphasis = /\b(?:downside(?: in [^,.]+?)? is [^,.]+|about [\d.]+ times the additional upside|[^.]+ is the most influential uncertainty|Break-even [^,]+|improves the least favorable outcome by [^,.]+?)(?= and | across |,|\.|$)/i;
-
 export function DiscoverInsights({ insights }) {
   return questions.map((question, index) => <div className="advisor-question" key={question}>
     <h3>{question}</h3>
-    {insights.findings[index].map(({ text, exact }) => {
-      const match = emphasis.exec(text);
-      return <p key={text} title={exact}>{match ? <>
-        {text.slice(0, match.index)}<strong>{match[0]}</strong>{text.slice(match.index + match[0].length)}
-      </> : text}</p>;
-    })}
+    {insights.findings[index].map(({ text, exact }) => <p key={text} tabIndex={exact ? 0 : undefined}
+      data-tooltip={exact}>{text}</p>)}
   </div>);
 }
 
-export function ManagementPerspective({ insights, businessContext, onBusinessContext, managementActions, onManagementActions }) {
+export function ManagementPerspective({ insights, businessContext, onBusinessContext, managementActions, onManagementActions, result, setResult }) {
   const contextField = useRef(null);
   useLayoutEffect(() => {
     const field = contextField.current;
@@ -40,13 +35,10 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
     observer.observe(field);
     return () => observer.disconnect();
   }, [businessContext]);
-  const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
-  const body = insights?.facts ? JSON.stringify({
-    facts: insights.facts, selection: insights.selection, businessContext: businessContext.trim(),
-  }) : '';
+  const body = advisorRequestBody(insights, businessContext);
   const outdated = result && result.key !== body;
 
   async function generate(event) {
@@ -99,7 +91,7 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
     {error && <p role="alert" className="configuration-error">{error}</p>}
     <div aria-live="polite" aria-busy={pending}>
       {outdated && <p className="note">This perspective reflects earlier inputs. Generate again to update it.</p>}
-      {result && <div className="perspective-narrative">{result.narrative.split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</div>}
+      {result && <div className="perspective-narrative">{formatAdvisorText(result.narrative).split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</div>}
     </div>
     <label className="management-actions">Your Management Actions
       <textarea rows="3" maxLength={managementActionsLimit} value={managementActions}

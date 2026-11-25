@@ -51,13 +51,13 @@ export function Tornado({ curves, current, active, choose, format, exact, direct
                 <i key={a} style={{ background: shade((a + b) / 2), left: pct(position(a)), width: pct(position(b) - position(a)) }}/>)}
               {min === max && <i className="tornado-flat" style={{ left: pct(position(min)) }}/>}
             </span>
-            <span className="tornado-low" style={{ left: pct(position(min)) }} title={exact(min)}>{format(min)}</span>
-            {min !== max && <span className="tornado-high" style={{ left: pct(position(max)) }} title={exact(max)}>{format(max)}</span>}
+            <span className="tornado-low" style={{ left: pct(position(min)) }} data-tooltip={exact(min)}>{format(min)}</span>
+            {min !== max && <span className="tornado-high" style={{ left: pct(position(max)) }} data-tooltip={exact(max)}>{format(max)}</span>}
           </span>
         </button>;
       })}
     </div>
-    <p className="tornado-baseline" title={exact(current)} tabIndex={0}>Baseline {format(current)}
+    <p className="tornado-baseline" tabIndex={0}>Baseline {format(current)}
       <span className="analytical-tooltip" aria-hidden="true">{exact(current)}</span></p>
   </div>;
 }
@@ -115,13 +115,12 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
     <p className="sensitivity-variable">{variable.title}</p>
     <svg viewBox={'0 0 ' + width + ' 170'} role="img" aria-label={'Sensitivity curve for ' + variable.title}
       data-plot-width={rightEdge - leftGutter}>
-      <title>One-variable evaluations at current trial assumptions</title>
       <text x={leftGutter} y="15">{measureTitle}</text>
       {yTicks.map((tick) => <g key={tick}>
         <line className={zero && tick === 0 ? 'chart-zero' : 'chart-gridline'} x1={leftGutter} x2={rightEdge} y1={y(tick)} y2={y(tick)}/>
-        <text x={leftGutter - 6} textAnchor="end" y={y(tick) + 4}>{tick === 0 ? exact(0).split(' (Excel value')[0] : format(tick)}<title>{exact(tick)}</title></text>
+        <text x={leftGutter - 6} textAnchor="end" y={y(tick) + 4} data-tooltip={exact(tick)}>{tick === 0 ? exact(0).split(' (Excel value')[0] : format(tick)}</text>
       </g>)}
-      {xTicks.map((tick) => <text key={tick} x={x(tick)} y="164" textAnchor="middle">{inputFormat(tick)}<title>{inputExact(tick)}</title></text>)}
+      {xTicks.map((tick) => <text key={tick} x={x(tick)} y="164" textAnchor="middle" data-tooltip={inputExact(tick)}>{inputFormat(tick)}</text>)}
       {points.length === 1 && <circle cx={x(points[0].x)} cy={y(points[0].y)} r="3" fill="#537D90"/>}
       {points.slice(1).map((b, i) => {
         const a = points[i];
@@ -134,9 +133,7 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
         const sx = x(value), sy = Math.max(19, y(outcome) - samePosition * 7);
         const detail = title + ' one-variable point · ' + inputExact(value) + ' · ' + exact(outcome);
         return <path key={i} tabIndex="0" className="sensitivity-scenario" data-input={value} data-outcome={outcome}
-          data-plot-x={sx} fill={scenarioColor(i)} d={'M'+(sx-5)+' '+(sy-9)+'h10l-5 7z'} aria-label={detail}>
-          <title>{detail}</title>
-        </path>;
+          data-plot-x={sx} fill={scenarioColor(i)} d={'M'+(sx-5)+' '+(sy-9)+'h10l-5 7z'} aria-label={detail} data-tooltip={detail}/>;
       })}
       {crossings.map((value, i) => <g className="sensitivity-crossing" key={value} tabIndex="0"
         aria-label={'Approximate zero crossing ' + inputExact(value)}>

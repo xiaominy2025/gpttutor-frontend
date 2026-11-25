@@ -59,14 +59,14 @@ export function OutcomeScale({ points, scale, value, format, label, onChange, re
   return <div className="what-if-scale" data-output={!movable} style={{ '--marker-lanes': laneCount }}>
     <div className="what-if-plot">
       <div className="what-if-track" data-reference={direction ? reference : undefined}
-        title={direction && Number.isFinite(reference) ? 'Scenario reference · ' + exactValue(reference, format) : undefined}
+        data-tooltip={direction && Number.isFinite(reference) ? 'Scenario reference · ' + exactValue(reference, format) : undefined}
         style={background ? { background } : undefined}/>
       {markers.map(({ value, x, lane, scenarios }) => {
         const detail = scenarios.map(({ title }) => title).join(', ') + ' · ' + exactValue(value, format);
         return <React.Fragment key={value}>
           <span tabIndex={0} className="what-if-reference" data-value={value} data-coincides={sharesTrial(value) || undefined}
             style={{ left: percent(x) }}
-            aria-label={detail} title={detail}><span aria-hidden="true" className="what-if-triangles">
+            aria-label={detail}><span aria-hidden="true" className="what-if-triangles">
               {scenarios.map(({ i }) => <i key={i} data-scenario={i} style={{ '--scenario-color': scenarioColor(i) }}/>)}
             </span><span className="what-if-tooltip" aria-hidden="true">{detail}</span></span>
           <span aria-hidden="true" className="what-if-reference-label" hidden={sharesTrial(value)}
@@ -75,13 +75,13 @@ export function OutcomeScale({ points, scale, value, format, label, onChange, re
             style={{ left: percent(x), '--marker-lane': lane }}/>}
         </React.Fragment>;
       })}
-      {movable && <input type="range" aria-label={label + ' slider'} aria-valuetext={renderValue(value)} title={exactValue(value, format)}
+      {movable && <input type="range" aria-label={label + ' slider'} aria-valuetext={renderValue(value)} data-tooltip={exactValue(value, format)}
         min={scale[0]} max={scale[1]} step="any" value={value} disabled={scale[0] === scale[1]}
         onChange={(event) => onChange(Number(event.target.value))}/>}
       {(!movable || scale[0] === scale[1]) && x !== null &&
         <span className="what-if-current" aria-hidden="true" style={{ left: percent(x) }}/>}
       {x !== null && <output className="what-if-value" aria-label={'Current ' + label} data-value={value} tabIndex={0}
-        style={{ '--value-position': percent(x) }} title={exactValue(value, format)} aria-live="off">{renderValue(value)}
+        style={{ '--value-position': percent(x) }} aria-live="off">{renderValue(value)}
         <span className="analytical-tooltip" aria-hidden="true">{exactValue(value, format)}</span></output>}
     </div>
   </div>;

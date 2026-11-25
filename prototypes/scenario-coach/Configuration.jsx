@@ -134,7 +134,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
         <thead><tr><th className="mapping-group" scope="colgroup" colSpan={2}>Variables</th>
           {mapping.scenarios.length > 0 && <th scope="colgroup" colSpan={mapping.scenarios.length} className="mapping-group scenario-divider">Scenarios</th>}</tr>
         <tr><th scope="col">Label</th><th scope="col">Input {hasSharedInput && <span tabIndex={0} className="mapping-info"
-          title="A model input may also supply a scenario assumption. The Coach supports this relationship automatically."
+          data-tooltip="A model input may also supply a scenario assumption. The Coach supports this relationship automatically."
           aria-label="A model input may also supply a scenario assumption. The Coach supports this relationship automatically.">ⓘ</span>}</th>{mapping.scenarios.map((item, i) =>
           cell('scenarios', 0, i + 2, 'Scenario name ' + (i + 1), item.name, field('scenarios', i, 'name'),
             { scope: 'col', className: i === 0 ? 'scenario-divider' : undefined, type: 'label', show: scenarioName(item, i),
@@ -181,7 +181,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     </details>
     <details open><summary>Objectives &amp; Outputs</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Objectives and Outputs">
-        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" title="Select the economic outcome that matters most to your decision.">Primary</th></tr></thead>
+        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" data-tooltip="Select the economic outcome that matters most to your decision.">Primary</th></tr></thead>
         <tbody>{measure.map((item, i) => {
           const title = resolve(item.label) || '—';
           if (item.removed) return null;

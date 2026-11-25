@@ -9,6 +9,7 @@ function units(format) {
 
 export function compactValue(value, format = '', decisionType) {
   const { symbol, percentage, suffix } = units(format);
+  if (symbol && value === 0) return symbol + "0";
   const magnitude = Math.abs(value) * (percentage ? 100 : 1);
   const divisor = percentage || decisionType === 'integer' && !symbol ? 1 :
     magnitude >= 999_500 ? 1_000_000 : magnitude >= 999.95 ? 1000 : 1;
