@@ -30,7 +30,7 @@ const slots = ['C', 'D'];
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 const fmt = (value) => typeof value === 'number' ? number.format(value) : value ?? '#DIV/0!';
 const percent = (value) => fmt(value * 100) + '%';
-const decisionLabel = (slot, settings) => `${slot} Â· +${settings.alternatives[slot + '43']} machines`;
+const decisionLabel = (slot, settings) => `${slot} · +${settings.alternatives[slot + '43']} machines`;
 const inputNumber = (event) => event.target.value === '' ? '' : Number(event.target.value);
 const scenarioInputs = (scenario) => Object.fromEntries(keys.map((key) => [key, scenario[key]]));
 
@@ -224,10 +224,10 @@ function App() {
     <IconAction icon="upload" label={file ? 'Replace Economic Model' : 'Upload Economic Model'} disabled={busy || pendingCorrection}
       onClick={() => workbookPicker.current.click()}/>
     <div><span>{file?.name ?? 'Upload Economic Model'}</span>
-      <p role="status">{busy ? 'Reading local fileâ€¦' : file ? status : 'Excel workbook (.xlsx)'}</p></div>
+      <p role="status">{busy ? 'Reading local file…' : file ? status : 'Excel workbook (.xlsx)'}</p></div>
   </div>;
   return <>
-    {['scenario-alpha', 'scenario-alpha-live'].includes(import.meta.env.MODE) ? <HostedHeader/> : <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
+    {['scenario-alpha', 'scenario-alpha-live', 'scenario-production'].includes(import.meta.env.MODE) ? <HostedHeader/> : <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Decision Tools</a>}>
       <p>Account services are unavailable in the local preview.</p>
     </EngentHeader>}
@@ -249,7 +249,7 @@ function App() {
         {!file && [
           ['model', ['Analysis Configuration', 'configuration-content'], [['Data & Model', 'economic-model-content']]],
           ['results', ['What-If Analysis', 'what-if-content'], [['Scenario Results', 'scenario-results-content'], ['Sensitivity Analysis', 'sensitivity-content']]],
-          ['decision', ['De-risking Analysis â€” Decision Alternatives', 'decision-input-content'], [['De-risking Analysis', 'decision-results-content']]],
+          ['decision', ['De-risking Analysis — Decision Alternatives', 'decision-input-content'], [['De-risking Analysis', 'decision-results-content']]],
           ['advisor', ['Discover Insights', 'discover-insights-content'], [['AI Management Advisor', 'management-perspective-content']]],
         ].map(([group, [title, id], outputs]) => <div className="workspace-group" data-group={group} key={group}>
           <div className="workspace-controls">
@@ -272,7 +272,7 @@ function App() {
           setMapped({ ...mapped, mapping: migrateDecision(mapped.legacyMapping, index), migration: false });
           setDirty(true); setStatus('Review migrated mappings');
         }}>{(item.name && sheets.find(({ name }) => name === item.name.sheet)?.cells[item.name.cell]?.value) || 'Alternative ' + (index + 1)}
-          {' Â· '}{Object.values(item.sources).filter(Boolean).map(({ sheet, cell }) => sheet + '!' + cell).join(', ')}</button>)}
+          {' · '}{Object.values(item.sources).filter(Boolean).map(({ sheet, cell }) => sheet + '!' + cell).join(', ')}</button>)}
         {!mapped.legacyMapping.alternatives.length && <button onClick={() => {
           const { alternatives, ...mapping } = mapped.legacyMapping;
           setMapped({ ...mapped, mapping: { ...mapping, objective: { ...mapping.objective, paired: false, cells: mapping.objective.cells.slice(0, 1) },
@@ -300,7 +300,7 @@ function App() {
             } catch (failure) { setError(failure.message); }
           }}/> : <section className="control-panel">
           <h2>What-If Analysis</h2>
-          {settings.confirmedSetup && <p className="note">User-confirmed mappings Â· {settings.confirmedSetup.sheet}</p>}
+          {settings.confirmedSetup && <p className="note">User-confirmed mappings · {settings.confirmedSetup.sheet}</p>}
           <button onClick={() => {
             setDraft(reviewConfirmedSetup(settings, economicSheet));
             setRevising(true);
@@ -325,9 +325,9 @@ function App() {
                   <label>Compare {slot}<input type="checkbox" checked={shown.includes(slot)}
                     disabled={shown.length === 1 && shown.includes(slot)} onChange={(event) =>
                       setShown(event.target.checked ? slots.filter((item) => shown.includes(item) || item === slot) : shown.filter((item) => item !== slot))}/></label></div>
-                <label>{key} Â· Defined additional machines<input type="number" min="0" max="1000" step="1" value={defined}
+                <label>{key} · Defined additional machines<input type="number" min="0" max="1000" step="1" value={defined}
                   onChange={(event) => edit({ ...settings, alternatives: { ...settings.alternatives, [key]: inputNumber(event) } })}/></label>
-                <label>Explore {slot} Â· {liveDecisions[key]} machines <input aria-label={`Explore ${slot} machine count`} type="range"
+                <label>Explore {slot} · {liveDecisions[key]} machines <input aria-label={`Explore ${slot} machine count`} type="range"
                   min="0" max={Math.max(10, Number(defined), liveDecisions[key])} step="1" value={liveDecisions[key]}
                   onChange={(event) => setLiveDecisions({ ...liveDecisions, [key]: inputNumber(event) })}/></label>
                 <button type="button" onClick={() => setLiveDecisions({ ...liveDecisions, [key]: Number(defined) })}
@@ -338,7 +338,7 @@ function App() {
           </details>
           <details open><summary>Objectives</summary>
             <label>Primary objective<select value={settings.objective} onChange={(event) => objective(event.target.value)}>
-              {Object.entries(outputs).map(([row, name]) => <option key={row} value={row}>{name} Â· {row}</option>)}</select></label>
+              {Object.entries(outputs).map(([row, name]) => <option key={row} value={row}>{name} · {row}</option>)}</select></label>
             <label>Preference<select value={settings.direction} onChange={(event) => edit({ ...settings, direction: event.target.value })}>
               <option value="max">Maximize</option><option value="min">Minimize</option></select></label>
             <details><summary>Secondary outputs</summary>
@@ -420,14 +420,14 @@ function Uncertainty({ cell, label, settings, value, onChange, locate }) {
         value={valid ? Math.max(low, Math.min(high, value)) : .5} disabled={!valid}
         onChange={(event) => { setEntry(null); onChange(inputNumber(event)); }}/>
     </div>
-    <div className="range-label"><span>{Number.isFinite(low) ? percent(low) : 'â€”'}</span>
-      <span>{Number.isFinite(high) ? percent(high) : 'â€”'}</span></div>
+    <div className="range-label"><span>{Number.isFinite(low) ? percent(low) : '—'}</span>
+      <span>{Number.isFinite(high) ? percent(high) : '—'}</span></div>
     <label>Trial value (%)<input aria-label={variables[cell] + ' trial value'} type="number" step="any" min="-100" max="1000"
       value={entry ?? Number((value * 100).toPrecision(12))} onChange={(event) => setEntry(event.target.value)}
       onBlur={commit} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}/></label>
     {valid && (value < low || value > high) && <p className="note">Trial value is outside the scenario range.</p>}
     <ul className="marker-key">{settings.scenarios.map((row, index) =>
-      <li key={index}>{row.name} {Number.isFinite(row[cell]) ? percent(row[cell]) : 'â€”'}</li>)}</ul>
+      <li key={index}>{row.name} {Number.isFinite(row[cell]) ? percent(row[cell]) : '—'}</li>)}</ul>
   </div>;
 }
 
@@ -462,7 +462,7 @@ function Worksheet({ sheet, sheets, selectSheet, selected, selectCell, edits, ac
       if (!editable || draft === null) return;
       modelEdit(Object.hasOwn(constants, selected) && draft.trim() !== '' ? Number(draft) : draft);
     }}>
-      <label>{selected} Â· Formula / value<input value={draft ?? authored} onChange={(event) => setDraft(event.target.value)} readOnly={!editable}/></label>
+      <label>{selected} · Formula / value<input value={draft ?? authored} onChange={(event) => setDraft(event.target.value)} readOnly={!editable}/></label>
       {editable && <button type="submit" disabled={draft === null}>Apply model edit</button>}
       {editable && Object.hasOwn(edits, selected) && <button type="button" onClick={() => modelEdit(undefined)}>Restore original</button>}
     </form>
@@ -502,8 +502,8 @@ function Worksheet({ sheet, sheets, selectSheet, selected, selectCell, edits, ac
 }
 
 function LivePreview({ settings, cells, shown }) {
-  return <div className="live"><h3>Live exploration Â· {outputs[settings.objective]}</h3>
-    <dl>{shown.map((slot) => <div key={slot}><dt>Column {slot} Â· {cells[slot + '43']} added machines</dt>
+  return <div className="live"><h3>Live exploration · {outputs[settings.objective]}</h3>
+    <dl>{shown.map((slot) => <div key={slot}><dt>Column {slot} · {cells[slot + '43']} added machines</dt>
       <dd>{fmt(cells[slot + settings.objective])}</dd></div>)}</dl>
     {shown.length === 2 && <p>D compared with C: {fmt(cells['D' + settings.objective] - cells['C' + settings.objective])}.</p>}
   </div>;
@@ -528,7 +528,7 @@ function Comparison({ settings, result }) {
         {selected.map((row) => <th key={row}>{outputs[row]}</th>)}<th>Preference</th></tr></thead>
         <tbody>{result.rows.flatMap((row) => slots.map((slot) => <tr key={row.name + slot} className={row.winner === slot ? 'preferred' : ''}>
           <th scope="row">{row.name}</th><td>{decisionLabel(slot, settings)}</td>{selected.map((key) => <td key={key}>{fmt(row.cells[slot + key])}</td>)}
-          <td>{row.winner === 'Tie' ? 'Tie' : row.winner === slot ? 'Preferred' : 'â€”'}</td>
+          <td>{row.winner === 'Tie' ? 'Tie' : row.winner === slot ? 'Preferred' : '—'}</td>
         </tr>))}</tbody></table>
     </div>
   </section>;
@@ -547,15 +547,15 @@ function Curves({ settings, curves, shown, live, sensitivity, setSensitivity, co
     <section><h2>Sensitivity Explorer</h2>
       <p>Other inputs stay at {reference}. Suggested variable: {variables[ranked[0].cell]}, by largest sampled objective range for either decision.</p>
       <label>Sensitivity variable<select value={sensitivity} onChange={(event) => setSensitivity(event.target.value)}>
-        <option value="">Suggested Â· {variables[ranked[0].cell]}</option>{options}</select></label>
+        <option value="">Suggested · {variables[ranked[0].cell]}</option>{options}</select></label>
       <Curve curve={single} settings={settings} shown={shown} current={live[single.cell]}/>
       {slots.map((slot, i) => <p key={slot}>{decisionLabel(slot, settings)} ranking: {rank(i).map((item) =>
         `${variables[item.cell]} (${fmt(item.impact[i])})`).join(', ')}.</p>)}
     </section>
     <section><h2>Decision Exploration</h2>
-      <p>Other inputs stay at {reference}. Suggested variable: {variables[gapRanked[0].cell]}, by largest sampled change in the Câ€“D objective gap.</p>
+      <p>Other inputs stay at {reference}. Suggested variable: {variables[gapRanked[0].cell]}, by largest sampled change in the C–D objective gap.</p>
       <label>Comparison variable<select value={comparison} onChange={(event) => setComparison(event.target.value)}>
-        <option value="">Suggested Â· {variables[gapRanked[0].cell]}</option>{options}</select></label>
+        <option value="">Suggested · {variables[gapRanked[0].cell]}</option>{options}</select></label>
       <Curve curve={pair} settings={settings} shown={shown} current={live[pair.cell]} compare/>
     </section>
   </>;
@@ -588,17 +588,17 @@ function Curve({ curve, settings, shown, current, compare = false }) {
         fill="none" stroke={slot === 'C' ? '#087167' : '#295e7d'} strokeWidth="3"/>)}
       {selectedX >= low && selectedX <= high && <line x1={x(selectedX)} x2={x(selectedX)} y1="24" y2="175" stroke="#152d35" strokeWidth="2"/>}
     </svg>
-    <p className="note">Scenario positions: {settings.scenarios.map((row) => row.name + ' ' + percent(row[cell])).join(' Â· ')}.</p>
+    <p className="note">Scenario positions: {settings.scenarios.map((row) => row.name + ' ' + percent(row[cell])).join(' · ')}.</p>
     <label>{variables[cell]} curve position<input type="range" min="0" max={Math.max(1, points.length - 1)}
       value={hover === null ? nearest : index} disabled={points.length === 1}
       onChange={(event) => setHover(inputNumber(event))}/></label>
     {hover !== null && <button onClick={() => setHover(null)}>Follow exploration handle</button>}
     {hover === null && (current < low || current > high) && <p className="note">The trial value is outside this chart's scenario range. Showing the nearest range endpoint.</p>}
-    {values ? <p>{percent(selectedX)}: {shown.map((slot) => slot + ' ' + fmt(values[slots.indexOf(slot)])).join(' Â· ')}.
+    {values ? <p>{percent(selectedX)}: {shown.map((slot) => slot + ' ' + fmt(values[slots.indexOf(slot)])).join(' · ')}.
       {compare && shown.length === 2 && ' D minus C: ' + fmt(values[1] - values[0]) + '.'}</p>
       : <p role="alert">The edited model is undefined at this trial position.</p>}
     {compare && <p>Sampled downside ({settings.direction === 'max' ? 'lowest' : 'highest'} objective): {shown.map((slot) =>
-      slot + ' ' + fmt(curve.downside[slots.indexOf(slot)])).join(' Â· ')}. {settings.modelEdits && Object.keys(settings.modelEdits).length
+      slot + ' ' + fmt(curve.downside[slots.indexOf(slot)])).join(' · ')}. {settings.modelEdits && Object.keys(settings.modelEdits).length
       ? 'Crossover detection is unavailable with model edits.' : 'Verified preference crossovers: ' + (curve.crossovers.map(percent).join(', ') || 'none detected') + '.'}</p>}
   </>;
 }
