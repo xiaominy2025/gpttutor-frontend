@@ -224,7 +224,7 @@ function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitl
         </g>)}
       </g>)}
       {curves[0].curve.references.map(({ i, title, x: value }) => <path key={i} tabIndex="0"
-        fill={scenarioColor(i)} d={'M' + (x(value) - 4) + ' 21h8l-4 6z'}><title>{title} · {value}</title></path>)}
+        fill={scenarioColor(i)} d={'M' + (x(value) - 4) + ' 21h8l-4 6z'} aria-label={title + ': ' + value} data-tooltip={title + ': ' + value}/>)}
     </svg>
   </div>;
 }
