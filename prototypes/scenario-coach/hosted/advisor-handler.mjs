@@ -78,8 +78,15 @@ export function hostedScenarioAdvisor({ origin, admission, provider, reportRejec
         return unavailable();
       }
       const usage = { input_tokens: inputTokens, output_tokens: outputTokens };
-      if (await admission.settle({ leaseId, usage }) !== true ||
-          inputTokens > plan.inputBound || outputTokens > outputLimit) return unavailable();
+      const completionRequired = admission.completionAcknowledgmentRequired !== false;
+      let finished;
+      try { finished = await admission.settle({ leaseId, usage }); }
+      catch (error) { if (completionRequired) throw error; }
+      if (finished !== true) {
+        if (completionRequired) return unavailable();
+        reportRejected({ event: 'scenario_advisor_finish_unconfirmed', requestId: id, reason: 'completion_ack' });
+      }
+      if (inputTokens > plan.inputBound || outputTokens > outputLimit) return unavailable();
       const text = typeof draft === 'string' ? draft.trim() : '';
       const shapeRule = text ? narrativeShapeViolation(draft) : 'empty_draft';
       const rules = new Set();

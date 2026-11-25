@@ -6,6 +6,7 @@ export function quotaAdmissionClient({ environment, send = alphaAdmissionTranspo
   const accepted = (response, field) => response.status === 200 && response.body?.[field] === true;
 
   return {
+    completionAcknowledgmentRequired: false,
     async master() { return accepted(await call('master'), 'enabled'); },
     async verify({ origin, cookie, sourceIp }) {
       const response = await call('verify', { origin, cookie, sourceIp });
@@ -22,7 +23,8 @@ export function quotaAdmissionClient({ environment, send = alphaAdmissionTranspo
       throw Error('Scenario quota admission unavailable.');
     },
     async dispatch({ leaseId }) {
-      if (!accepted(await call('dispatch', { leaseId }), 'allowed')) throw Error('Scenario quota dispatch unconfirmed.');
+      const response = await call('dispatch', { leaseId });
+      if (!accepted(response, 'allowed') || response.body.noRetry !== true) throw Error('Scenario quota dispatch unconfirmed.');
       return true;
     },
     // v1 and v2 share the handler lifecycle; v2 sends only the operational disposition.

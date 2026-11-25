@@ -13,7 +13,7 @@ test('v2 sends exact non-financial wire fields and no usage or money', async () 
   const seen = [];
   const client = quotaAdmissionClient({ environment: 'prod', async send(op, fields) {
     seen.push([op, fields]);
-    const bodies = { master: { enabled: true }, verify: { verified: true }, dispatch: { allowed: true },
+    const bodies = { master: { enabled: true }, verify: { verified: true }, dispatch: { allowed: true, noRetry: true },
       acquire: { admitted: true, leaseId, environment: 'prod', coach: 'scenario', noRetry: true }, finish: { finished: true } };
     return { status: 200, body: bodies[op] };
   } });

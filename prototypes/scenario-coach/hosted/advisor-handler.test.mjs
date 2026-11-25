@@ -135,3 +135,29 @@ test('reply rejection diagnostics expose only request ID, category and counts', 
     }]);
   }
 });
+
+test('quota-only lost completion acknowledgment releases a valid bounded reply only', async () => {
+  for (const settle of [async () => false, async () => { throw Error('Lost reply'); }]) {
+    const diagnostics = [];
+    const { handler, requests, admissions } = fixture({
+      admission: { completionAcknowledgmentRequired: false, settle },
+      reportRejected: entry => diagnostics.push(entry),
+    });
+    const response = await handler(request());
+    assert.equal(requests(), 1);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).narrative, draft);
+    assert.deepEqual(diagnostics, [{
+      event: 'scenario_advisor_finish_unconfirmed', requestId: admissions[0].requestId, reason: 'completion_ack',
+    }]);
+  }
+  const { handler } = fixture({
+    admission: { completionAcknowledgmentRequired: false, settle: async () => false },
+    reportRejected: () => {},
+    provider: {
+      plan: async () => plan,
+      prepare: async () => async () => ({ draft: '', inputTokens: 400, outputTokens: 90 }),
+    },
+  });
+  assert.equal((await handler(request())).status, 502);
+});
