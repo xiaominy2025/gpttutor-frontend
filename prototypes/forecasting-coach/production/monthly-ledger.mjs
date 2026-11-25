@@ -32,8 +32,8 @@ function validateState(state) {
   }
 }
 
-export function monthlyLedger(store, { verification = false, canary = false, sharedBudget = false } = {}) {
-  const key = verification ? verificationLedgerKey : productionLedgerKey;
+export function monthlyLedger(store, { verification = false, canary = false, sharedBudget = false,
+  key = verification ? verificationLedgerKey : productionLedgerKey } = {}) {
   async function update(change) {
     for (let attempt = 0; attempt < 8; attempt++) {
       const prior = await store.read(key);

@@ -3,11 +3,12 @@ import { monthlyBudgetMicros } from "./monthly-ledger.mjs";
 const number = value => ({ N: String(value) });
 const amount = field => /^\d+$/.test(field?.N ?? "") && Number.isSafeInteger(Number(field.N));
 
-export async function sharedBudgetWrite({ tableName, getItem, month, id, reservation, minute, cost, pause, previouslyUsed }) {
+export async function sharedBudgetWrite({ tableName, getItem, month, id, reservation, minute, cost, pause, previouslyUsed,
+  allowBudgetCreate = true }) {
   const key = { pk: { S: "NAVIGATOR#BUDGET#" + month }, sk: { S: "STATE" } };
   const { Item } = await getItem({ TableName: tableName, Key: key, ConsistentRead: true });
   const admission = cost === undefined;
-  if (!Item && (!admission || previouslyUsed)) throw Error("Missing previously used production budget.");
+  if (!Item && (!admission || previouslyUsed || !allowBudgetCreate)) throw Error("Missing previously used production budget.");
   const current = Item ?? { ...key, spent: number(0), reserved: number(0), alerted: number(0), leases: { M: {} } };
   const leases = { ...current.leases?.M };
   if (!amount(current.spent) || !amount(current.reserved) ||

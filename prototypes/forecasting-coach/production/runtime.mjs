@@ -11,19 +11,24 @@ export const productionApi = "eoszayfkqd";
 export const productionTable = "decisiontree-prod-data";
 export const productionSigningParameter = "/forecasting-prod/hmac-secret";
 export const productionModelParameter = "/decisionnavigator-prod/openai-api-key";
-const unavailable = alphaAdvisorGateway(createForecastingAdvisor(), { origin: productionOrigin });
+const productionBindings = { origin: productionOrigin, api: productionApi, table: productionTable,
+  signing: productionSigningParameter, modelKey: productionModelParameter, cookie: "__Host-forecasting-prod",
+  ledger: productionLedgerKey, verificationLedger: verificationLedgerKey, allowBudgetCreate: true };
 
 export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, getItem, putItem, transactWrite, getParameter,
-  fetcher, now = Date.now } = {}) {
+  fetcher, now = Date.now, bindings = productionBindings } = {}) {
+  const { origin, api, table, signing, modelKey, cookie, allowBudgetCreate } = bindings;
+  const unavailable = alphaAdvisorGateway(createForecastingAdvisor(), { origin });
   if (!["verify", "canary", "live"].includes(mode)) return unavailable;
   const verification = mode === "verify", canary = mode === "canary";
   const restricted = mode !== "live";
   if (restricted && (!expectedViewerIp || !Number.isSafeInteger(startsAt) || !Number.isSafeInteger(endsAt) ||
       endsAt <= startsAt || endsAt - startsAt > 300_000)) return unavailable;
   const available = () => !restricted || (now() >= startsAt && now() < endsAt);
-  const ledger = monthlyLedger(productionDynamoStore({ tableName: productionTable,
-    partition: verification ? verificationLedgerKey : productionLedgerKey, getItem, putItem, transactWrite,
-    sharedBudget: !verification }), { verification, canary, sharedBudget: !verification });
+  const partition = verification ? bindings.verificationLedger : bindings.ledger;
+  const ledger = monthlyLedger(productionDynamoStore({ tableName: table,
+    partition, getItem, putItem, transactWrite, allowBudgetCreate,
+    sharedBudget: !verification }), { key: partition, verification, canary, sharedBudget: !verification });
   let session;
   async function secureParameter(Name) {
     const { Parameter } = await getParameter({ Name, WithDecryption: true });
@@ -40,7 +45,7 @@ export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, ge
   } : openAIAdvisorProvider({
     model: "gpt-6-luna", inputRate: 125_000, outputRate: 500_000, boundInputTokens: boundAdvisorInputTokens, fetcher,
     async readCredential() {
-      const key = await secureParameter(productionModelParameter);
+      const key = await secureParameter(modelKey);
       if (!/^sk-[A-Za-z0-9_-]{20,}$/.test(key)) throw Error("Unexpected production credential format.");
       return key;
     }
@@ -48,7 +53,7 @@ export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, ge
   async function masterAllows() {
     const signal = AbortSignal.timeout(2000);
     try {
-      const { Item } = await getItem({ TableName: productionTable, Key: { pk: { S: "AI#CONFIG" }, sk: { S: "STATE" } },
+      const { Item } = await getItem({ TableName: table, Key: { pk: { S: "AI#CONFIG" }, sk: { S: "STATE" } },
         ConsistentRead: true, ProjectionExpression: "suspended, revision" }, { abortSignal: signal });
       const revision = Number(Item?.revision?.N);
       return !signal.aborted && Item?.suspended?.BOOL === false && Number.isSafeInteger(revision) && revision > 0;
@@ -56,18 +61,18 @@ export function productionRuntime({ mode, expectedViewerIp, startsAt, endsAt, ge
   }
   return async event => {
     const context = event.requestContext;
-    if (!available() || context?.apiId !== productionApi || context.stage !== "$default" ||
+    if (!available() || context?.apiId !== api || context.stage !== "$default" ||
         ![advisorRoute, advisorSessionRoute].includes(event.rawPath) || event.routeKey !== "POST " + event.rawPath ||
         context.http?.method !== "POST" || (restricted && context.http.sourceIp !== expectedViewerIp)) return unavailable(event);
     try {
-      session ??= secureParameter(productionSigningParameter).then(secret => {
+      session ??= secureParameter(signing).then(secret => {
         if (!/^[a-f0-9]{64}$/i.test(secret)) throw Error("Unexpected production signing key format.");
-        return forecastingGuestSession(Buffer.from(secret, "hex"), now, "__Host-forecasting-prod");
+        return forecastingGuestSession(Buffer.from(secret, "hex"), now, cookie);
       });
       const guestSession = await session;
-      const handler = createForecastingAdvisor({ enabled: true, providerBlocked: false, origin: productionOrigin,
+      const handler = createForecastingAdvisor({ enabled: true, providerBlocked: false, origin,
         guestSession, masterAllows, ledger, provider, now, available });
-      return await alphaAdvisorGateway(handler, { origin: productionOrigin,
+      return await alphaAdvisorGateway(handler, { origin,
         trustedViewerIp: trusted => trusted.requestContext.http.sourceIp })(event);
     } catch {
       session = undefined;
