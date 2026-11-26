@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { formatExcelValue } from '../excel-display.js';
-import { expectedOutcome, summarize } from './outcomes.js';
+import { decisionEvidence } from './decision-evidence.js';
+import DecisionSupport from './DecisionSupport.jsx';
 import SensitivityRanking from './SensitivityRanking.jsx';
 
 const left = 95, right = 435, top = 20, bottom = 150;
@@ -81,44 +82,45 @@ function DecisionChart({ comparisons, series, target, outputFormat, decisionForm
   </figure>;
 }
 
-export default function SimulationResults({ result, outputLabel, outputFormat, decisionLabel, decisionFormat, initialDirection, uncertaintyLabels }) {
-  const [coverage, setCoverage] = useState(80);
-  const [selected, setSelected] = useState(0);
-  const [targetText, setTargetText] = useState('');
-  const [direction, setDirection] = useState(initialDirection === 'min' ? 'min' : 'max');
-  const target = targetText.trim() && Number.isFinite(Number(targetText)) ? Number(targetText) : null;
-  const incomplete = result.series.some(({ invalid }) => invalid > 0);
-  const means = useMemo(() => incomplete ? [] : result.series.map(({ outcomes }) => expectedOutcome(outcomes)), [result, incomplete]);
+export default function SimulationResults({ result, outputLabel, outputFormat, decisionLabel, decisionFormat, uncertaintyLabels, view, setView, support }) {
+  const { coverage, selected, targetText, direction } = view;
+  const evidence = useMemo(() => decisionEvidence(result, view, outputLabel, uncertaintyLabels, decisionLabel),
+    [result, view, outputLabel, uncertaintyLabels, decisionLabel]);
+  const update = (field, value) => setView(prior => ({ ...prior, [field]: value }));
   const format = value => money(value, outputFormat);
-  const alt = value => money(value, decisionFormat);
+  const alt = value => value === null ? "Workbook reference" : money(value, decisionFormat);
   const chance = value => value === null ? '—' : probability.format(value);
   const runInfo = <p className="note">{result.draws.toLocaleString()} draws per alternative · Seed {result.seed} · {result.samplingVersion}</p>;
 
-  if (incomplete) return <section className="simulation-preview" aria-labelledby="simulation-results">
+  if (!evidence) return <><section className="simulation-preview" aria-labelledby="simulation-results">
     <h2 id="simulation-results">Simulation incomplete</h2>{runInfo}
     <p role="alert">Some trials did not produce a finite numerical outcome. Statistics and decision bands are withheld for this run.</p>
     <ul>{result.series.map(({ value, invalid }) => <li key={value ?? 'reference'}>
       {decisionLabel ? alt(value) + ' · ' : ''}{invalid.toLocaleString()} of {result.draws.toLocaleString()} trials invalid
     </li>)}</ul>
-  </section>;
+  </section><DecisionSupport {...support}/></>;
 
-  const comparisons = result.series.map(({ value, outcomes }, i) =>
-    ({ value, mean: means[i], ...summarize(outcomes, coverage, target, direction) }));
+  const { alternatives: comparisons, target } = evidence;
   const { mean, low, high, probability: achieved } = comparisons[selected];
-  return <section className="simulation-preview" aria-labelledby="simulation-results">
+  const charts = <div className="simulation-plots">
+    <DistributionChart outcomes={result.series[selected].outcomes} bounds={{ low, high }} mean={mean} target={target}
+      format={outputFormat} label={outputLabel}/>
+    {decisionLabel && <DecisionChart series={result.series} {...{ comparisons, target, outputFormat, decisionFormat, decisionLabel, outputLabel }}/>}
+  </div>;
+  return <><section className="simulation-preview" aria-labelledby="simulation-results">
     <h2 id="simulation-results">Simulation results · {outputLabel}</h2>{runInfo}
     <p className="note">Confidence level is central percentile coverage of outcomes under the confirmed assumptions.
       Statistical confidence intervals describe uncertainty in estimated parameters.</p>
     <div className="simulation-preview-controls">
       <label>Confidence level · {coverage}%<input type="range" min="50" max="99" value={coverage}
-        aria-label="Confidence level" onChange={(event) => setCoverage(Number(event.target.value))}/></label>
-      <label>Objective<select aria-label="Objective direction" value={direction} onChange={(event) => setDirection(event.target.value)}>
+        aria-label="Confidence level" onChange={(event) => update('coverage', Number(event.target.value))}/></label>
+      <label>Objective<select aria-label="Objective direction" value={direction} onChange={(event) => update('direction', event.target.value)}>
         <option value="max">At least (maximize)</option><option value="min">At most (minimize)</option>
       </select></label>
-      <label>Economic target<input type="number" step="any" value={targetText} onChange={(event) => setTargetText(event.target.value)}/>
+      <label>Economic target<input type="number" step="any" value={targetText} onChange={(event) => update('targetText', event.target.value.slice(0,100))}/>
         <small>Underlying workbook units</small></label>
       {decisionLabel && <label>{decisionLabel}<select aria-label="Displayed decision alternative" value={selected}
-        onChange={(event) => setSelected(Number(event.target.value))}>
+        onChange={(event) => update('selected', Number(event.target.value))}>
         {comparisons.map(({ value }, index) => <option key={value} value={index}>{alt(value)}</option>)}
       </select></label>}
     </div>
@@ -127,11 +129,7 @@ export default function SimulationResults({ result, outputLabel, outputFormat, d
       <div><dt>{coverage}% percentile range</dt><dd>{format(low)} to {format(high)}</dd></div>
       <div><dt>Chance of meeting target</dt><dd>{chance(achieved)}</dd></div>
     </dl>
-    <div className="simulation-plots">
-      <DistributionChart outcomes={result.series[selected].outcomes} bounds={{ low, high }} mean={mean} target={target}
-        format={outputFormat} label={outputLabel}/>
-      {decisionLabel && <DecisionChart series={result.series} {...{ comparisons, target, outputFormat, decisionFormat, decisionLabel, outputLabel }}/>}
-    </div>
+    {charts}
     {decisionLabel && <div className="table-wrap"><table className="mapping-table compact-mapping">
       <caption>Decision trade-offs</caption>
       <thead><tr><th scope="col">{decisionLabel}</th><th scope="col">Expected outcome</th>
@@ -141,5 +139,5 @@ export default function SimulationResults({ result, outputLabel, outputFormat, d
       </tr>)}</tbody>
     </table><p className="note">The emphasized endpoint is the adverse outcome bound for the selected objective direction.</p></div>}
     <SensitivityRanking scores={result.series[selected].sensitivity} labels={uncertaintyLabels}/>
-  </section>;
+  </section><DecisionSupport {...support} {...{ evidence, format, chance, charts }} alternative={alt}/></>;
 }

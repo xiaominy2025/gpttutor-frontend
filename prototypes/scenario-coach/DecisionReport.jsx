@@ -102,7 +102,11 @@ function DecisionReport({ file, analysis, inspect, baseline, live, staticResult,
   </main>;
 }
 
-export async function printDecisionReport(snapshot) {
+export function printDecisionReport(snapshot) {
+  return printReport(<DecisionReport {...snapshot}/>, 'Scenario Analysis Report');
+}
+
+export async function printReport(content, title) {
   const frame = document.createElement('iframe');
   frame.title = 'Decision report print preview';
   frame.setAttribute('aria-hidden', 'true');
@@ -113,7 +117,7 @@ export async function printDecisionReport(snapshot) {
   const root = createRoot(doc.body.appendChild(doc.createElement('div')));
   const dispose = () => { root.unmount(); frame.remove(); };
   try {
-    doc.title = 'Scenario Analysis Report';
+    doc.title = title;
     const base = doc.createElement('base');
     base.href = document.baseURI;
     doc.head.append(base);
@@ -128,7 +132,7 @@ export async function printDecisionReport(snapshot) {
       return loaded;
     });
     await Promise.all(ready);
-    flushSync(() => root.render(<DecisionReport {...snapshot}/>));
+    flushSync(() => root.render(content));
     await doc.fonts.ready;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     printWindow.addEventListener('afterprint', dispose, { once: true });

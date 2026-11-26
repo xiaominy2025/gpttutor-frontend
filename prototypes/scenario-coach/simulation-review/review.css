@@ -43,3 +43,5 @@
 .sensitivity-track::after { content: ''; position: absolute; height: 100%; left: 50%; border-left: 1px solid #829eac; }
 .sensitivity-track span { position: absolute; height: 100%; background: #087167; }
 .sensitivity-track .negative { background: #295e7d; }
+.simulation-export { display: flex; flex-wrap: wrap; gap: .5rem; }
+.simulation-print .simulation-plots svg text { font-size: 15px; }

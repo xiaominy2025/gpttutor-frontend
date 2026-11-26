@@ -4,8 +4,8 @@ import { formatExcelValue } from '../excel-display.js';
 import { confirmDistribution, parameterFields } from './distributions.js';
 
 function DistributionRow({ input, label, reference, format, confirmed, onConfirm }) {
-  const [kind, setKind] = useState('triangular');
-  const [draft, setDraft] = useState({});
+  const [kind, setKind] = useState(confirmed?.kind ?? 'triangular');
+  const [draft, setDraft] = useState(() => Object.fromEntries(Object.entries(confirmed?.parameters ?? {}).map(([key, value]) => [key, String(value)])));
 
   const [error, setError] = useState('');
   const address = addressOf(input);

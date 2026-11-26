@@ -47,7 +47,7 @@ function useValidation(sheets, project, configurationOnly) {
 
 export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, distributionPanel }) {
   const configurationOnly = Boolean(distributionPanel);
-  const [groups, setGroups] = useState(() => project.confirmed ? { results: true } : { model: true });
+  const [groups, setGroups] = useState(() => project.confirmed && !configurationOnly ? { results: true } : { model: true });
   const showModel = () => setGroups((prior) => ({ ...prior, model: true }));
   const [sheetName, setSheetName] = useState(() => {
     const mappedSheet = project.mapping.variables.find(({ input }) => input)?.input.sheet;

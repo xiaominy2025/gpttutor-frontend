@@ -1,0 +1,31 @@
+# Simulation Coach Phase 4 local acceptance
+
+The isolated Simulation Coach continues from `c66b849` under [Issue #26](https://github.com/xiaominy2025/gpttutor-frontend/issues/26). Phase 3's single signed Spearman chart, matched decision confidence bands, adverse-bound emphasis, seed, progress and cancellation remain in place. The default is 1,000 draws per alternative, with six alternatives and the existing workbook-dependent workload guard.
+
+## Run locally
+
+From `prototypes/scenario-coach`, run `npm ci` and `npx vite --config simulation-review/vite.config.js`. Open `/simulation-review.html` at the loopback address printed by Vite. Use the [Phase 2 workbook reproduction steps](PHASE-2.md) to create the two local evaluator copies. Confirm the mappings, distributions and independence, then run. Set the economic target, use Discover Insights, optionally preview the Advisor considerations, and record management actions. The project file is self-contained, includes its workbook, and should be handled with the same care as the original. Open it through **Open Simulation project**. Excel and PDF export are enabled for complete, valid runs.
+
+## What the prototype preserves
+
+- Discover Insights uses Scenario's question-and-answer component and a shared Simulation evidence object, with no request to an Advisor. An incomplete run produces no analytical claims. The findings distinguish conditional empirical outcomes from modeling assumptions and identify Spearman as a monotonic association screen, which can miss reversals and interactions.
+- The Advisor follows Scenario's Objectives → Analysis → Human Judgment prompt structure and the bounded-evidence convention from Scenario and Forecasting. The request envelope separates user context from system instructions, carries inclusive target direction, outcomes, bounds, comparisons and the leading rank associations, and prohibits causal or optimality claims. The local preview uses a deterministic fixture. Live generation remains unavailable in this build. The stale-state key includes the confirmed run settings, selected evidence and business context. Editing a mapping or correction invalidates the previous advice. Management Actions remain user-authored and separate.
+- Save/Open uses a versioned Simulation JSON envelope and Scenario's workbook encoding, mapping validation and correction evaluator. It validates the workbook and saved mappings, confirmations and view settings. It saves reproducible state and replays a previously completed seeded run in the Worker when reopened. It carries the original workbook bytes, confirmed corrections, explicit independence confirmation, decision and percentile controls, context, advice and actions. Unconfirmed parameter drafts are not saved. Results are recomputed rather than embedded.
+- Excel uses Scenario's package-preserving exporter. It appends numeric results, assumptions and the displayed decision's sensitivity rankings as three sheets. Assumptions are stored in underlying workbook units. Economic values use the original number format where available. Original worksheets, styles and supported formulas remain present, with confirmed corrections applied.
+- PDF uses Scenario's print iframe and report styling, and the existing Simulation charts. It includes economic context, run assumptions, target and coverage, decision results, Insights, current provider-free considerations when available, and the user's actions. Stale advice is excluded from print. The browser print dialog handles saving to PDF.
+
+## Acceptance evidence
+
+Both local builds passed. The Node suite returned 136 passes, one existing skip and zero failures. New tests cover numeric Insight claims, inclusive minimization with tied outcomes, rejection of incomplete evidence, numeric report cells and isolation of bounded user context from instruction text.
+
+Headless Edge ran both teaching models with seed 123456 and 5,000 draws per alternative. The two models reproduced the Phase 2 independent expected outcomes, 80% percentile ranges and target probabilities across all six alternatives. The machine-options example's latter alternative had mean $842,490 and 83.82% probability of reaching $750,000. In the second example, four machines had mean $695,602 and 68.84% probability of reaching $500,000. The corresponding Insight wording agreed with the displayed evidence.
+
+Both project files retained byte-identical embedded source workbooks and the confirmed B8 correction, then replayed the exact displayed results and restored the target, selected alternative, actions and current fixture. An incorrect project version was rejected and the open result remained usable. The two downloaded XLSX files were independently checked at the XML level for source formulas and styles, the applied correction, numeric summaries and probabilities, and signed rank coefficients against the Phase 3 reference. This phase did not repeat native Excel opening checks on the new exports.
+
+The two-page PDFs were generated from the actual browser print DOM. All pages were rendered and visually reviewed. A separate stale-advice print contained the management actions and omitted the old preview. Desktop Insights and 390 px Advisor screenshots were captured for both models. The browser flow made no API requests. The evidence folder `simulation-phase4` beside the isolated checkout contains the browser and export checks, samples, screenshots and numerical references. Run its browser script from `prototypes/scenario-coach` with a local Playwright installation, then run its Python export verifier. The demo workbooks are evaluator copies from Phase 2. Their original Solver sources remain unmodified.
+
+## Toward Alpha
+
+Review the exact shared Type C quota-only binding and permission scope with Homepage before hosted work. Validate the accepted prompt against provider-free malformed, incomplete and stale response cases at that boundary. A live canary and deployment belong to a separate authorized milestone. Broader native Excel/PDF interoperability and lower-end device measurements remain open.
+
+No AWS changes, deployment, shared platform changes or paid AI calls occurred. Phase 4 ends at local acceptance for owner review.

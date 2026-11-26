@@ -6,8 +6,8 @@ import { businessContextLimit, managementActionsLimit } from './project.js';
 
 const hostedAlpha = import.meta.env.MODE === 'scenario-alpha-live';
 const canGenerate = import.meta.env.DEV || hostedAlpha;
-export function DiscoverInsights({ insights }) {
-  return questions.map((question, index) => <div className="advisor-question" key={question}>
+export function DiscoverInsights({ insights, prompts = questions }) {
+  return prompts.map((question, index) => <div className="advisor-question" key={question}>
     <h3>{question}</h3>
     {insights.findings[index].map(({ text, exact }) => <p key={text} tabIndex={exact ? 0 : undefined}
       data-tooltip={exact}>{text}</p>)}
@@ -93,10 +93,14 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
       {outdated && <p className="note">This perspective reflects earlier inputs. Generate again to update it.</p>}
       {result && <div className="perspective-narrative">{formatAdvisorText(result.narrative).split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</div>}
     </div>
-    <label className="management-actions">Your Management Actions
-      <textarea rows="3" maxLength={managementActionsLimit} value={managementActions}
-        placeholder="What will you do, monitor, and adjust as conditions evolve?"
-        onChange={(event) => onManagementActions(event.target.value)}/>
-    </label>
+    <ManagementActions value={managementActions} onChange={onManagementActions}/>
   </>;
+}
+
+export function ManagementActions({ value, onChange }) {
+  return <label className="management-actions">Your Management Actions
+      <textarea rows="3" maxLength={managementActionsLimit} value={value}
+        placeholder="What will you do, monitor, and adjust as conditions evolve?"
+        onChange={(event) => onChange(event.target.value)}/>
+</label>;
 }

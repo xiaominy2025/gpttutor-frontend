@@ -6,18 +6,22 @@ import { formatExcelValue } from '../excel-display.js';
 import DistributionPanel from './DistributionPanel.jsx';
 import SimulationResults from './SimulationResults.jsx';
 import { parseAlternatives } from './simulation-engine.js';
+import DecisionSupport from './DecisionSupport.jsx';
+import { parameterFields } from './distributions.js';
 
-export default function SimulationSession({ mapping, resolve, inspect, edits, sourceSheets, resultContainer, pendingCorrection }) {
-  const [confirmed, setConfirmed] = useState({});
-  const [drawText, setDrawText] = useState('1000');
-  const [seedText, setSeedText] = useState('');
-  const [alternativeText, setAlternativeText] = useState('');
-  const [independent, setIndependent] = useState(false);
+export default function SimulationSession({ mapping, resolve, inspect, edits, sourceSheets, resultContainer, pendingCorrection, restored, notes, setNotes, save, book }) {
+  const [confirmed, setConfirmed] = useState(restored?.confirmed ?? {});
+  const [drawText, setDrawText] = useState(restored?.drawText ?? '1000');
+  const [seedText, setSeedText] = useState(restored?.seedText ?? '');
+  const [alternativeText, setAlternativeText] = useState(restored?.alternativeText ?? '');
+  const [independent, setIndependent] = useState(restored?.independent ?? false);
   const [status, setStatus] = useState('');
   const [result, setResult] = useState(null);
   const [running, setRunning] = useState(false);
   const [completed, setCompleted] = useState(0);
+  const [view, setView] = useState(restored?.view ?? { coverage:80, selected:0, targetText:'', direction: mapping.direction });
   const worker = useRef(null);
+  const resume = useRef(restored?.replay);
   const decision = mapping.inputs[0]?.input;
   const decisionLabel = decision && (resolve(mapping.inputs[0].label) || addressOf(decision));
   const output = mapping.objective.cells[0];
@@ -40,7 +44,7 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
   }
 
   function submit(event) {
-    event.preventDefault();
+    event?.preventDefault();
     if (!ready || !independent || pendingCorrection || running) return;
     try {
       if (!/^\d+$/.test(drawText.trim()) || !/^\d+$/.test(seedText.trim())) {
@@ -78,6 +82,29 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
     }
   }
 
+  useEffect(() => {
+    if (resume.current) {
+      resume.current = false;
+      submit();
+    }
+  }, []);
+
+  const session = { confirmed, drawText, seedText, alternativeText, independent, view, replay: Boolean(result) };
+  const runKey = JSON.stringify([confirmed, drawText, seedText, alternativeText, independent]);
+  const uncertaintyLabels = mapping.variables.map(({ input, label }) => resolve(label) || addressOf(input));
+  const assumptions = mapping.variables.flatMap(({ input }, i) => {
+    const distribution = confirmed[keyOf(input)];
+    if (!distribution) return [];
+    const format = inspect(input)?.format;
+    const printParameter = value => format?.includes('%')
+      ? new Intl.NumberFormat('en-US', { style:'percent', maximumFractionDigits: 10 }).format(value)
+      : String(value);
+    const formatted = parameterFields[distribution.kind].map(([key, title]) =>
+      title + ' ' + printParameter(distribution.parameters[key])).join(' · ');
+    return [{ input, label: uncertaintyLabels[i], distribution, formatted }];
+  });
+  const support = { book, edits, notes, setNotes, runKey, assumptions, outputRef: output, decisionRef: decision };
+
   return <>
     <DistributionPanel {...{ mapping, resolve, inspect, confirmed }} onConfirm={confirm}/>
     <section className="simulation-run" aria-labelledby="run-heading">
@@ -85,17 +112,18 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
       <p className="note">Primary outcome: {outputLabel} · {addressOf(output)}</p>
       <form onSubmit={submit}>
         {decision && <label>Alternatives for {decisionLabel}
-          <textarea rows="2" value={alternativeText} onChange={(event) => {
+          <textarea rows="2" maxLength={1000} value={alternativeText} onChange={(event) => {
             setAlternativeText(event.target.value);
+            setView(prior => ({ ...prior, selected: 0 }));
             invalidate();
           }} aria-describedby="decision-values-note"/>
           <small id="decision-values-note">Enter at least two values, separated by commas, in underlying workbook units.
             {' '}Reference value {formatExcelValue(resolve(decision), inspect(decision)?.format)}.</small>
         </label>}
         <div className="simulation-run-fields">
-          <label>Draws per alternative<input inputMode="numeric" value={drawText}
+          <label>Draws per alternative<input inputMode="numeric" maxLength={20} value={drawText}
             onChange={(event) => { setDrawText(event.target.value); invalidate(); }}/></label>
-          <label>Random seed<input inputMode="numeric" value={seedText}
+          <label>Random seed<input inputMode="numeric" maxLength={20} value={seedText}
             onChange={(event) => { setSeedText(event.target.value); invalidate(); }}/></label>
         </div>
         <label className="independence"><input type="checkbox" checked={independent}
@@ -112,8 +140,10 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
         {status && <p role={status === 'Simulation canceled.' ? 'status' : 'alert'}>{status}</p>}
       </form>
     </section>
-    {result && resultContainer && !pendingCorrection && createPortal(<SimulationResults result={result}
-      {...{ outputLabel, decisionLabel }} uncertaintyLabels={mapping.variables.map(({ input, label }) => resolve(label) || addressOf(input))} outputFormat={inspect(output)?.format}
-      decisionFormat={inspect(decision)?.format} initialDirection={mapping.direction}/>, resultContainer)}
+    <button type="button" disabled={pendingCorrection || running} onClick={() => save(session)}>Save Simulation project</button>
+    {resultContainer && !pendingCorrection && createPortal(result ?
+      <SimulationResults {...{ result, view, setView, support, uncertaintyLabels, outputLabel, decisionLabel }}
+        outputFormat={inspect(output)?.format} decisionFormat={inspect(decision)?.format}/> :
+      <DecisionSupport {...support}/>, resultContainer)}
   </>;
 }
