@@ -84,10 +84,11 @@ export default function MappingPreview({ preview, panel, apply, cancel, toggle, 
     role="dialog" aria-labelledby="mapping-preview-title">
     <strong id="mapping-preview-title">{heading}</strong>
     <div className="mapping-preview-body">
+      {preview.blocked && <p role="alert">{preview.blocked}</p>}
       {single ? <p>{describe(item)} <strong>{item.ref.cell}</strong><span>{formatted(item.ref)}</span></p> :
         <table><thead><tr>{!explicit && <th>Accept</th>}<th>Mapping</th><th>Excel cell</th><th>Value</th></tr></thead>
-          <tbody>{explicit ? preview.assignments.map(({ target, ref }) => <tr key={target.id}>
-            <td>{target.context || target.title}</td><td>{ref.cell}</td><td>{formatted(ref)}</td>
+          <tbody>{explicit ? preview.assignments.map(({ target, ref, issue }) => <tr key={target.id}>
+            <td>{target.context || target.title}</td><td>{ref.cell}</td><td>{issue || formatted(ref)}</td>
           </tr>) : suggestions.map((item) => <tr key={item.id}>
             <td><input type="checkbox" aria-label={'Accept ' + item.role.toLowerCase() + ' ' + item.ref.cell +
               (item.context ? ' for ' + item.context : '')} checked={preview.accepted.includes(item.id)}
@@ -98,7 +99,7 @@ export default function MappingPreview({ preview, panel, apply, cancel, toggle, 
     </div>
     <div className="mapping-slot mapping-preview-actions">
       <IconAction icon="check" label={explicit ? 'Apply batch' : single ? 'Accept suggestion' : 'Accept selected suggestions'}
-        onClick={() => apply(single ? item.id : undefined)}/>
+        disabled={preview.blocked} onClick={() => apply(single ? item.id : undefined)}/>
       <IconAction icon="close" label={explicit ? 'Cancel batch' : single ? 'Decline suggestion' : 'Decline all suggestions'} onClick={cancel}/>
     </div>
   </div>;

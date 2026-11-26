@@ -254,9 +254,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       if (!ref) {
         if (target.required) throw Error('This mapping needs an Excel cell.');
       } else {
-        if (configurationOnly && ['decision', 'variable'].includes(target.type) && inspect(ref)?.formula !== undefined) {
-          throw Error(ref.cell + ' contains a formula. Select an editable numerical input for ' + (target.context ?? target.title) + '.');
-        }
         const value = resolve(ref);
         const valid = target.type === 'label' ? typeof value === 'string' && value.trim()
           : Number.isFinite(value) && (!['decision', 'variable'].includes(target.type) || inspect(ref)?.formula === undefined);
@@ -313,6 +310,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     } catch (failure) { setError(failure.message); }
   }
   function applyPreview(singleId) {
+    if (preview.blocked) return;
     if (preview.parameterMapping) {
       const parameters = {...parameterEditor.parameters}, sources = {...parameterEditor.sources};
       for (const {target, ref} of preview.assignments) {
@@ -348,6 +346,23 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       }
       setPreview({ stage:'explicit', batch, parameterMapping:true, assignments, anchorIds:assignments.map(({target}) => target.id) });
       return;
+    }
+    if (configurationOnly) {
+      const reviewed = assignments.map(assignment => {
+        const {target, ref} = assignment;
+        const cell = inspect(ref);
+        if (!['decision', 'variable'].includes(target.type) || cell?.formula === undefined) return assignment;
+        const reason = /_xll\.psi/i.test(cell.formula) ? 'contains an unsupported Solver formula' : 'contains a formula';
+        return { ...assignment, issue:ref.cell + ' ' + reason + '. Select an editable numerical input.' };
+      });
+      if (reviewed.some(({issue}) => issue)) {
+        setPreview({ stage:'explicit', batch:true, assignments:reviewed, blocked:validation.workbookError
+          ? 'This workbook cannot calculate in the current evaluator. Cancel the review and open a compatible workbook.'
+          : 'Cancel this review and select editable worksheet inputs. No assignments have been applied.',
+          anchorIds:reviewed.map(({target}) => target.id) });
+        setError('');
+        return;
+      }
     }
     const mapping = patchAssignments(assignments);
     const related = planRelatedMappings(assignments, mapping, validation.sheets, resolve);

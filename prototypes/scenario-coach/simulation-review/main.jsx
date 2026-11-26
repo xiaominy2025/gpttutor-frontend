@@ -4,8 +4,7 @@ import EngentHeader from '../EngentHeader.jsx';
 import logo from '../engent-logo.png';
 import MappedWorkspace from '../MappedWorkspace.jsx';
 import { readWorkbook } from '../workbook.js';
-import { discover } from '../discovery.js';
-import { proposedMapping } from '../proposed-decision.js';
+import { initialSimulationMapping } from './initial-mapping.js';
 import { workbookSizeLimit } from '../model.js';
 import SimulationSession from './SimulationSession.jsx';
 import { openSimulation, saveSimulation } from './project-file.js';
@@ -50,10 +49,10 @@ function Review() {
       if (file.size > workbookSizeLimit) throw Error('Workbook exceeds the 2 MB local limit.');
       const bytes = new Uint8Array(await file.arrayBuffer());
       const sheets = readWorkbook(bytes);
-      const suggested = proposedMapping(discover(sheets), sheets);
+      const mapping = initialSimulationMapping(sheets);
       setRestored(null);
       setNotes({ context: '', actions: '', advice: null });
-      setProject({ mapping: { ...suggested, scenarios: [] }, edits: [], confirmed: false });
+      setProject({ mapping, edits: [], confirmed: false });
       setBook({ file, bytes, sheets, revision: ++revision.current });
     } catch (failure) {
       setError(failure.message);
