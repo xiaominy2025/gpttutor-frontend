@@ -591,7 +591,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         distributions, editor:parameterEditor, openParameters, closeParameters, applyParameters, undoParameters,
         changeParameters, setError,
       } : undefined} open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
-        focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
+        focus={targets} worksheetSelected={Boolean(selection.length || sheetDrag.extension)} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
         toggleSuggestion={toggleSuggestion} retainAssumption={() => {
           const target = targets[0];
@@ -669,8 +669,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           </div>
           {(correcting || hasPending) && <div className="configuration-confirm model-confirm" data-independent-control>
             {error && <p role="alert" className="configuration-error">{error}</p>}
-            {hasPending && <button type="button" onClick={finishCorrection}>Discard corrections</button>}
-            <IconAction icon="check" label="Confirm Model Corrections" disabled={!hasPending} onClick={confirmCorrections}/>
+            {hasPending && (configurationOnly ? <IconAction icon="close" label="Discard corrections" onClick={finishCorrection}/>
+              : <button type="button" onClick={finishCorrection}>Discard corrections</button>)}
+            <IconAction icon="check" label="Confirm Model Corrections" disabled={!hasPending} onClick={confirmCorrections}
+              {...(configurationOnly ? {'data-tooltip':'Confirm corrections', 'data-confirmed':Boolean(pendingEdits && edit === null && !error)} : {})}/>
           </div>}
         </div>
         {!hasPending && confirmedValidation.analysisError && <p role="alert">Analysis unavailable. Review the model for {confirmedValidation.analysisError}</p>}

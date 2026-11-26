@@ -1,4 +1,6 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import DistributionCurve, { chartDistribution } from './simulation-review/DistributionCurve.jsx';
+import { MappingGuidance, useConfigurationPopup } from './simulation-review/ConfigurationPopup.jsx';
 import { distributionNames, displayParameter, parameterFields, readParameter } from './simulation-review/distributions.js';
 import IconAction from './IconAction.jsx';
 import MappingPreview from './MappingPreview.jsx';
@@ -29,19 +31,33 @@ const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, 
 
 export default function Configuration({ project, resolve, inspect, editing, focus, choose, chooseColumn, preview,
   applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
-  open, collapseDisabled, togglePanel, configurationOnly, parameterConfig }) {
+  open, collapseDisabled, togglePanel, configurationOnly, parameterConfig, worksheetSelected }) {
   const mapping = project.mapping;
   const registry = new Map();
   const section = useRef(null);
   const [direct, setDirect] = useState(null);
   const [typePicker, setTypePicker] = useState(null);
   const editor = parameterConfig?.editor;
+  const [editorAnchor, setEditorAnchor] = useState(null);
+  const [hover, setHover] = useState(null);
+  const timer = useRef(null);
+  const editorPopup = useConfigurationPopup(editor && editorAnchor, 'editor');
+  const hoverPopup = useConfigurationPopup(hover?.anchor, 'hover');
+  const editorChart = editor && chartDistribution(editor, resolve);
+  const unapplied = editor && (editor.history.length > 0 || parameterConfig.distributions[editor.key]?.kind !== editor.kind);
+  function clearHover() { clearTimeout(timer.current); setHover(null); }
+  useEffect(() => { clearHover(); }, [editor, focus, preview]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const guidanceAnchor = configurationOnly && open && !preview && !worksheetSelected && !direct && focus.length
+    ? section.current?.querySelector('[data-mapping-id="' + focus.at(-1).id + '"]') : null;
   const selectedParameter = editor && focus.length === 1 && focus[0].type === 'parameter' ? focus[0].parameter : null;
   function editParameter(parameter) {
     const value = editor.sources[parameter] ? resolve(editor.sources[parameter]) : editor.parameters[parameter];
     setDirect({ editor:editor.key, kind:editor.kind, parameter, text:Number.isFinite(value) ? String(value) : '' });
   }
-  function editDistribution(input, label, kind) {
+  function editDistribution(input, label, kind, event) {
+    setEditorAnchor(event.currentTarget.closest('tr')?.querySelector('.simulation-parameter-summary'));
+    clearHover();
     setDirect(null);
     parameterConfig.openParameters(input, label, kind);
   }
@@ -138,7 +154,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
         {focus.length === 1 && focus[0].ref && !focus[0].required && <button onClick={clear}>Clear mapping</button>}
         {canRetain && <button onClick={retainAssumption}>Keep current assumption</button>}
       </div>}
-    {editor && <div className="simulation-parameter-editor" role="dialog" aria-labelledby="parameter-editor-title">
+    {editor && <div ref={editorPopup} className="simulation-parameter-editor" role="dialog" aria-labelledby="parameter-editor-title">
       <h3 id="parameter-editor-title">{editor.label} · {distributionNames[editor.kind]}</h3>
       <p className="note">{editor.kind === 'pert' ? 'Beta-PERT uses a fixed shape weight of 4. ' : ''}
         {editor.units === 'percent' ? 'Percent units: enter 6% or 0.06.' : 'Values use the input’s workbook units.'}</p>
@@ -166,14 +182,21 @@ export default function Configuration({ project, resolve, inspect, editing, focu
         <button type="submit">Set value</button>
         <button type="button" onClick={() => setDirect(null)}>Cancel entry</button>
       </form>}
-      <p className="note">Select parameter cells, then select matching worksheet cells. Use Shift to select a range. Use F2 or Edit value for direct entry.</p>
+      {editorChart.distribution ? <DistributionCurve distribution={editorChart.distribution} units={editor.units}/>
+        : <p className="note">{editorChart.message}</p>}
       {error && <p role="alert" className="configuration-error">{error}</p>}
-      <div className="simulation-parameter-actions">
-        <button type="button" disabled={!selectedParameter || Boolean(preview)} onClick={() => editParameter(selectedParameter)}>Edit value</button>
-        <button type="button" disabled={!editor.history.length} onClick={() => { setDirect(null); parameterConfig.undoParameters(); }}>Undo parameter edit</button>
-        <button type="button" disabled={Boolean(preview) || Boolean(direct)} onClick={parameterConfig.applyParameters}>Apply</button>
-        <button type="button" onClick={() => { setDirect(null); parameterConfig.closeParameters(); }}>Cancel</button>
+      <div className="configuration-confirm simulation-parameter-actions">
+        <IconAction icon="pencil" label="Edit selected value" disabled={!selectedParameter || Boolean(preview)} onClick={() => editParameter(selectedParameter)}/>
+        <IconAction icon="reset" label="Undo parameter edit" disabled={!editor.history.length} onClick={() => { setDirect(null); parameterConfig.undoParameters(); }}/>
+        <IconAction icon="check" label="Apply parameters" data-confirmed={Boolean(editorChart.distribution && unapplied && !direct && !preview)}
+          disabled={!editorChart.distribution || Boolean(preview) || Boolean(direct)} onClick={parameterConfig.applyParameters}/>
+        <IconAction icon="close" label="Cancel" onClick={() => { setDirect(null); parameterConfig.closeParameters(); }}/>
       </div>
+    </div>}
+    {guidanceAnchor && <MappingGuidance key={focus.map(({id}) => id).join(' ')} anchor={guidanceAnchor} targets={focus}/>}
+    {hover && !editor && !focus.length && !preview && <div className="simulation-distribution-hover mapping-preview" ref={hoverPopup}>
+      <strong>{hover.label} · {distributionNames[hover.distribution.kind]}</strong>
+      <DistributionCurve distribution={hover.distribution} units={hover.units}/>
     </div>}
     {preview && <MappingPreview preview={preview} panel={section} apply={applyPreview} cancel={cancelPreview}
       toggle={toggleSuggestion} resolve={resolve} inspect={inspect}/>}
@@ -233,16 +256,29 @@ export default function Configuration({ project, resolve, inspect, editing, focu
               {pickerOpen && <div className="simulation-distribution-picker" popover="manual" role="group"
                 ref={node => { if (node && !node.matches(':popover-open')) node.showPopover(); }}
                 style={{left:typePicker.left, top:typePicker.top}} aria-label={'Choose distribution for ' + name}>
-                {Object.entries(distributionNames).map(([value, label]) => <button type="button" key={value}
-                  aria-pressed={value === kind} onClick={() => { setTypePicker(null); editDistribution(item.input, name, value); }}>{label}</button>)}
+                <select aria-label="Distribution type" size={4} value={kind} autoFocus onClick={event => {
+                  if (event.target.tagName === 'OPTION') {
+                    setTypePicker(null); editDistribution(item.input, name, event.target.value, event);
+                  }
+                }} onChange={event => { setTypePicker(null); editDistribution(item.input, name, event.target.value, event); }}>
+                  {Object.entries(distributionNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
               </div>}
             </td>
             <td className="simulation-distribution-cell simulation-parameter-summary" tabIndex={distributionDisabled ? undefined : 0}
               aria-label={'Parameters for ' + name}
-              onClick={distributionDisabled ? undefined : () => editDistribution(item.input, name, kind)}
+              onPointerEnter={event => {
+                if (distributionDisabled || !applied || event.pointerType !== 'mouse') return;
+                const {distribution} = chartDistribution(applied, resolve);
+                if (!distribution) return;
+                const anchor = event.currentTarget;
+                timer.current = setTimeout(() => setHover({anchor, label:name, units:applied.units, distribution}), 300);
+              }}
+              onPointerLeave={clearHover}
+              onClick={distributionDisabled ? undefined : event => editDistribution(item.input, name, kind, event)}
               onKeyDown={event => {
                 if (!distributionDisabled && ['Enter', ' '].includes(event.key)) {
-                  event.preventDefault(); editDistribution(item.input, name, kind);
+                  event.preventDefault(); editDistribution(item.input, name, kind, event);
                 }
               }}>
               {applied ? parameterFields[kind].map(([key, title]) =>
