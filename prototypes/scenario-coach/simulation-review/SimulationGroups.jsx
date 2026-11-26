@@ -2,7 +2,7 @@ import React from 'react';
 import { PanelHeading } from '../WhatIfWorkspace.jsx';
 
 const layout = [
-  ['results', ['Explore Simulation Results', 'simulationControls'], ['Simulation Results', 'simulationOutcome']],
+  ['results', ['Likelihood & Confidence', 'simulationControls'], ['Simulation Results', 'simulationOutcome']],
   ['decision', ['Decision Alternatives', 'simulationAlternatives'], ['De-risking Analysis', 'simulationDecision']],
   ['advisor', ['Discover Insights', 'simulationInsights'], ['AI Management Advisor', 'simulationAdvisor']],
 ];

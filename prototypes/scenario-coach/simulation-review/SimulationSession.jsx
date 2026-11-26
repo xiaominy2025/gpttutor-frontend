@@ -9,8 +9,9 @@ import { parseAlternatives } from './simulation-engine.js';
 import DecisionSupport from './DecisionSupport.jsx';
 import { parameterFields, distributionNames } from './distributions.js';
 import { simulationRuns } from './run-settings.js';
+import { updateTarget } from './result-exploration.js';
 
-export default function SimulationSession({ mapping, resolve, inspect, edits, distributions, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, save, book, fileToolbar, runRequest, drawText, seedText }) {
+export default function SimulationSession({ mapping, resolve, inspect, edits, distributions, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, save, book, fileToolbar, runRequest, drawText, seedText, exploration, setExploration }) {
   const confirmed = distributions;
   const [alternativeText, setAlternativeText] = useState(restored?.alternativeText ?? '');
   const [appliedAlternatives, setAppliedAlternatives] = useState('');
@@ -19,7 +20,9 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
   const [running, setRunning] = useState(false);
   const [comparisonAttempt, setComparisonAttempt] = useState(false);
   const [completed, setCompleted] = useState(0);
-  const [view, setView] = useState(restored?.view ?? { coverage:80, selected:0, targetText:'', direction: mapping.direction });
+  const defaultView = { mode:'confidence', coverage:80, selected:0, targetText:'', direction:mapping.direction };
+  const view = exploration ?? defaultView;
+  const setView = update => setExploration(prior => update(prior ?? defaultView));
   const worker = useRef(null);
   const resume = useRef(restored?.replay);
   const decision = mapping.inputs[0]?.input;
@@ -65,7 +68,14 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
           if (decision && !comparisonText) result.series[0].value = resolve(decision);
           setAppliedAlternatives(comparisonText);
           setResult(result);
-          if (!replay) setView(prior => ({...prior, selected:0}));
+          setView(prior => {
+            const selected = replay ? prior.selected : 0;
+            const next = {...prior, selected, direction:prior.direction ?? mapping.direction};
+            if (result.series.some(({invalid}) => invalid)) return next;
+            const targetKey = JSON.stringify([output, inspect(output)?.format ?? '']);
+            if (replay && !next.targetKey && next.targetText) return {...next, targetKey, targetCustom:true};
+            return updateTarget(next, targetKey, result.series[selected].outcomes);
+          });
         }
         setStatus(error ?? '');
       };
@@ -133,7 +143,7 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
         <button type="button" onClick={cancel}>Cancel simulation</button>
       </div>}
       {status && <p role={status === 'Simulation canceled.' ? 'status' : 'alert'}>{status}</p>}
-      {complete && !pendingCorrection ? <SimulationViewControls {...{view,setView,outputLabel}} outputFormat={inspect(output)?.format}/> :
+      {complete && !pendingCorrection ? <SimulationViewControls {...{view,setView,outputLabel}} outputFormat={inspect(output)?.format} outcomes={result.series[view.selected]?.outcomes ?? result.series[0].outcomes}/> :
         !running && !status && <p className="note">{result ? 'Review invalid trials before exploring outcomes.' :
           'Confirm & run simulation in Analysis Configuration.'}</p>}
     </div>, slots.simulationControls)}

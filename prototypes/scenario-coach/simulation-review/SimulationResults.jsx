@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { formatExcelValue } from '../excel-display.js';
 import { decisionEvidence } from './decision-evidence.js';
 import DecisionSupport from './DecisionSupport.jsx';
 import SensitivityRanking from './SensitivityRanking.jsx';
+import { likelihood, outcomeDomain } from './result-exploration.js';
+import { OutcomeHistogram } from './OutcomeHistogram.jsx';
 
 const left = 95, right = 435, top = 20, bottom = 150;
 const money = (value, format) => formatExcelValue(value, format);
@@ -20,39 +22,6 @@ function domain(minimum, maximum) {
     ratio: value => (value / scale - low) / (high - low),
     ticks: [minimum, minimum / 2 + maximum / 2, maximum].filter((n, i, list) => list.indexOf(n) === i),
   };
-}
-
-function DistributionChart({ outcomes, bounds, mean, target, format, label }) {
-  const axis = domain(outcomes[0], outcomes.at(-1));
-  const x = value => left + axis.ratio(value) * (right - left);
-  const binCount = outcomes[0] === outcomes.at(-1) ? 1 : Math.min(14, Math.max(4, Math.ceil(Math.sqrt(outcomes.length))));
-  const counts = useMemo(() => {
-    const bins = Array(binCount).fill(0);
-    for (const outcome of outcomes) bins[Math.min(binCount - 1, Math.floor(axis.ratio(outcome) * binCount))]++;
-    return bins;
-  }, [outcomes, binCount]);
-  const height = Math.max(...counts);
-  const width = (right - left) / binCount;
-  return <figure>
-    <figcaption>Outcome distribution</figcaption>
-    <svg viewBox="0 0 480 212" role="img" aria-label="Simulated outcome histogram with expected outcome, percentile range and target marker">
-      <rect className="band" x={x(bounds.low)} y={top} width={x(bounds.high) - x(bounds.low)} height={bottom - top}/>
-      {counts.map((count, i) => {
-        const bar = (bottom - top) * count / height;
-        return <rect key={i} className="frequency" x={left + width * i + 1} y={bottom - bar} width={width - 2} height={bar}/>;
-      })}
-      <line className="mean" x1={x(mean)} x2={x(mean)} y1={top} y2={bottom}/>
-      {target !== null && axis.ratio(target) >= 0 && axis.ratio(target) <= 1 &&
-        <line className="target" x1={x(target)} x2={x(target)} y1={top} y2={bottom}/>}
-      <path className="axis" d={`M${left} ${top}V${bottom}H${right}`}/>
-      <text x={left - 8} y={top + 4} textAnchor="end">{height}</text>
-      <text x={left - 8} y={bottom + 4} textAnchor="end">0</text>
-      <text x="18" y="85" transform="rotate(-90 18 85)" textAnchor="middle">Trial count</text>
-      {axis.ticks.map(value => <text key={value} x={x(value)} y="170" textAnchor="middle">{tickFormat(value, format)}</text>)}
-    </svg>
-    <div className="simulation-axis-label">{label}</div>
-    <p className="note">Shading shows the percentile range. The solid line marks the mean, and the dashed line marks the target when in view.</p>
-  </figure>;
 }
 
 function DecisionChart({ comparisons, series, target, outputFormat, decisionFormat, decisionLabel, outputLabel }) {
@@ -83,19 +52,56 @@ function DecisionChart({ comparisons, series, target, outputFormat, decisionForm
   </figure>;
 }
 
-export function SimulationViewControls({ view, setView, outputLabel, outputFormat }) {
+export function SimulationViewControls({ view, setView, outputLabel, outputFormat, outcomes }) {
+  const [confidenceDraft, setConfidenceDraft] = useState(null);
+  const confidence = view.mode !== 'likelihood';
   const update = (field, value) => setView(prior => ({ ...prior, [field]: value }));
-  return <div className="simulation-preview-controls">
-    <label data-tooltip="Central percentile coverage of simulated outcomes. Statistical confidence intervals estimate uncertainty in a parameter.">Confidence level · {view.coverage}%<input type="range" min="50" max="99" value={view.coverage}
-      aria-label="Confidence level" onChange={event => update('coverage', Number(event.target.value))}/></label>
-    <label>Target direction<select aria-label="Target direction" value={view.direction}
-      onChange={event => update('direction', event.target.value)}>
-      <option value="max">At least</option><option value="min">At most</option>
-    </select></label>
-    <label>Economic target (optional)<input type="number" step="any" value={view.targetText}
-      onChange={event => update('targetText', event.target.value.slice(0,100))}/>
-      <small>{outputFormat?.includes('%') ? 'Decimal for percentage outcomes (0.06 = 6%)' : 'Same units as ' + outputLabel}</small>
-    </label>
+  const changeConfidence = value => {
+    if (/^\d+$/.test(value) && Number(value) >= 50 && Number(value) <= 99) update('coverage', Number(value));
+  };
+  const min = outcomes[0], max = outcomes.at(-1);
+  const axis = outcomeDomain(min, max);
+  const factor = outputFormat?.includes('%') ? 100 : 1;
+  const units = factor === 100 ? '%' : outputFormat?.match(/[$€£¥]/)?.[0];
+  const targetLabel = outputLabel + ' target' + (units ? ' (' + units + ')' : '');
+  const [targetDraft, setTargetDraft] = useState(null);
+  const target = view.targetText === '' ? null : Number(view.targetText);
+  const setTarget = value => setView(prior => ({ ...prior, targetText:value, targetCustom:true }));
+  const number = target === null ? '' : String(Number((target * factor).toPrecision(15)));
+  const position = target === null ? .5 : Math.min(1, Math.max(0, axis.position(target)));
+  return <div className="simulation-exploration" role="group" aria-label="Likelihood and confidence analysis">
+    <label><input type="radio" name="simulation-analysis" checked={confidence}
+      onChange={() => update('mode','confidence')}/> Confidence Analysis</label>
+    <label className="explore-label" htmlFor="simulation-coverage"
+      data-tooltip="Central percentile coverage of simulated outcomes.">Confidence level</label>
+    <div className="confidence-input">
+      <button type="button" aria-label="Decrease confidence level" disabled={!confidence || view.coverage <= 50}
+        onClick={() => { setConfidenceDraft(null); update('coverage',view.coverage-1); }}>−</button>
+      <div><input id="simulation-coverage" type="number" min="50" max="99" step="1" disabled={!confidence}
+        aria-invalid={confidenceDraft !== null && !(/^\d+$/.test(confidenceDraft) && +confidenceDraft >= 50 && +confidenceDraft <= 99)}
+        value={confidenceDraft ?? view.coverage} onBlur={() => setConfidenceDraft(null)}
+        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+        onChange={event => { setConfidenceDraft(event.target.value); changeConfidence(event.target.value); }}/><span>%</span></div>
+      <button type="button" aria-label="Increase confidence level" disabled={!confidence || view.coverage >= 99}
+        onClick={() => { setConfidenceDraft(null); update('coverage',view.coverage+1); }}>+</button>
+    </div>
+    <label><input type="radio" name="simulation-analysis" checked={!confidence}
+      onChange={() => update('mode','likelihood')}/> Likelihood Analysis</label>
+    <label className="explore-label" htmlFor="simulation-target">{targetLabel}</label>
+    <input id="simulation-target" type="number" step="any" disabled={confidence} value={targetDraft ?? number}
+      onBlur={() => setTargetDraft(null)} onChange={event => {
+        const input = event.target.value.slice(0,100);
+        setTargetDraft(input);
+        const value = Number(input) / factor;
+        if (!input || Number.isFinite(value)) setTarget(input ? String(value) : '');
+      }}/>
+    <div className="simulation-target-slider">
+      <input type="range" min="0" max="1000" step="1" value={Math.round(position*1000)}
+        disabled={confidence || axis.constant} aria-label={outputLabel + ' target slider'}
+        aria-valuetext={target === null ? 'No target' : money(target, outputFormat)}
+        onChange={event => { setTargetDraft(null); setTarget(String(axis.value(Number(event.target.value)/1000))); }}/>
+      <div><span>{tickFormat(min, outputFormat)}</span><span>{tickFormat(max, outputFormat)}</span></div>
+    </div>
   </div>;
 }
 
@@ -121,25 +127,24 @@ export default function SimulationResults({ result, outputLabel, outputFormat, d
   </>;
 
   const { alternatives: comparisons, target } = evidence;
-  const { mean, low, high, probability: achieved } = comparisons[selected];
-  const distribution = <DistributionChart outcomes={result.series[selected].outcomes} bounds={{ low, high }} mean={mean} target={target}
-    format={outputFormat} label={outputLabel}/>;
+  const { mean, low, high } = comparisons[selected];
+  const distribution = <OutcomeHistogram outcomes={result.series[selected].outcomes} {...{mean, low, high, target, coverage, format}}
+    mode={view.mode} label={outputLabel} draws={result.draws} ticks={value => tickFormat(value, outputFormat)}
+    decision={decisionLabel ? (result.series.length === 1 ? 'Current decision · ' : '') + decisionLabel + ' ' + alt(comparisons[selected].value) : null}/>;
   const decisionChart = decisionLabel && result.series.length > 1 && <DecisionChart series={result.series} {...{ comparisons, target, outputFormat, decisionFormat, decisionLabel, outputLabel }}/>;
   const charts = <div className="simulation-plots">{distribution}{decisionChart}</div>;
+  const analysis = view.mode === 'likelihood' ? {mode:'Likelihood Analysis', ...(target === null ? {} : likelihood(result.series[selected].outcomes,target))} : {mode:'Confidence Analysis'};
 
   return <>
     {slots.simulationOutcome && createPortal(<div id="simulation-results" className="simulation-preview">
-      <h3>{outputLabel}</h3>{runInfo}
-      {decisionLabel && result.series.length === 1 && <p className="note">Current decision · {decisionLabel} {alt(comparisons[0].value)}</p>}
       {decisionChart && <label>Displayed decision · {decisionLabel}<select aria-label="Displayed decision alternative" value={selected}
-        onChange={event => { const next = Number(event.target.value); setView(prior => ({ ...prior, selected: next })); }}>
+        onChange={event => {
+          const next = Number(event.target.value);
+          setView(prior => ({ ...prior, selected:next,
+            targetText:prior.targetCustom ? prior.targetText : String(comparisons[next].mean) }));
+        }}>
         {comparisons.map(({ value }, index) => <option key={value} value={index}>{alt(value)}</option>)}
       </select></label>}
-      <dl className="simulation-metrics">
-        <div><dt>Expected outcome</dt><dd>{format(mean)}</dd></div>
-        <div><dt>{coverage}% percentile range</dt><dd>{format(low)} to {format(high)}</dd></div>
-        {target !== null && <div><dt>Chance of meeting target</dt><dd>{chance(achieved)}</dd></div>}
-      </dl>
       <div className="simulation-plots">{distribution}</div>
       <SensitivityRanking scores={result.series[selected].sensitivity} labels={uncertaintyLabels}/>
     </div>, slots.simulationOutcome)}
@@ -154,6 +159,6 @@ export default function SimulationResults({ result, outputLabel, outputFormat, d
         </tr>)}</tbody>
       </table><p className="note">The emphasized endpoint is the adverse outcome bound for the selected objective direction.</p></div>
     </div> : <p className="note">{decisionLabel ? 'Enter alternatives to compare decisions.' : 'Map a decision input to compare alternatives.'}</p>, slots.simulationDecision)}
-    <DecisionSupport {...support} {...{ evidence, format, chance, charts }} alternative={alt}/>
+    <DecisionSupport {...support} {...{ evidence, format, chance, charts, analysis }} alternative={alt}/>
   </>;
 }

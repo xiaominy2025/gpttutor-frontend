@@ -15,6 +15,15 @@ function validateSeed(seed) {
   createRandom(Number(seed));
 }
 
+function validateView(view) {
+  if (!view || (view.mode !== undefined && !['confidence','likelihood'].includes(view.mode)) ||
+      (view.targetKey !== undefined && !bounded(view.targetKey, 1000)) ||
+      (view.targetCustom !== undefined && typeof view.targetCustom !== 'boolean') ||
+      !Number.isInteger(view.coverage) || view.coverage < 50 || view.coverage > 99 ||
+      !['min','max'].includes(view.direction) || !Number.isInteger(view.selected) || view.selected < 0 || view.selected >= 6 ||
+      !bounded(view.targetText, 100) || (view.targetText && !Number.isFinite(Number(view.targetText)))) throw Error('Invalid result display settings.');
+}
+
 export function serializeSimulation(book, workspace, notes, session) {
   return JSON.stringify({ application, version: 1, file: { name: book.file.name, data: encodeWorkbook(book.bytes) },
     workspace, notes, session });
@@ -28,6 +37,7 @@ export async function openSimulation(text) {
   await openProject(JSON.stringify({ application: scenario, version: 3, file, workspace }));
   if (workspace.simulationRuns !== undefined && !bounded(workspace.simulationRuns, 20)) throw Error('Invalid simulation run count.');
   if (workspace.simulationSeed !== undefined) validateSeed(workspace.simulationSeed);
+  if (workspace.simulationView != null) validateView(workspace.simulationView);
   if ((workspace.confirmed && workspace.mapping.inputs.length > 1) || workspace.mapping.scenarios.length) throw Error('Invalid Simulation mappings.');
   if (!notes || !bounded(notes.context, businessContextLimit) || !bounded(notes.actions, managementActionsLimit) ||
       (notes.advice !== null && (!notes.advice || !bounded(notes.advice.key, 16000) || !bounded(notes.advice.text, 3000) ||
@@ -91,9 +101,7 @@ export async function openSimulation(text) {
       if (session.replay && JSON.stringify(distributions[key]) !== JSON.stringify(value)) throw Error('Saved run assumptions differ from the confirmed configuration.');
     }
     const view = session.view;
-    if (!view || !Number.isInteger(view.coverage) || view.coverage < 50 || view.coverage > 99 ||
-        !['min','max'].includes(view.direction) || !Number.isInteger(view.selected) || view.selected < 0 || view.selected >= 6 ||
-        !bounded(view.targetText, 100) || (view.targetText && !Number.isFinite(Number(view.targetText)))) throw Error('Invalid result display settings.');
+    validateView(view);
     if (session.comparison !== undefined && typeof session.comparison !== 'boolean') throw Error('Invalid saved comparison mode.');
     session.comparison ??= Boolean(workspace.mapping.inputs.length && session.alternativeText.trim());
     if (session.replay) {

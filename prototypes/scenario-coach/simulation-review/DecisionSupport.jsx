@@ -13,7 +13,7 @@ import { independenceStatement } from './run-settings.js';
 const paragraphs = text => text.split(/\n\s*\n/).map((part,i) => <p key={i} className="report-paragraph">{part}</p>);
 
 export default function DecisionSupport({ evidence, notes, setNotes, runKey, assumptions, outputRef, decisionRef,
-  book, edits, format, alternative, chance, charts, fileToolbar, slots }) {
+  book, edits, format, alternative, chance, charts, analysis, fileToolbar, slots }) {
   const [error, setError] = useState('');
   const insights = evidence ? discoverInsights(evidence, format, alternative, chance) : null;
   const envelope = evidence ? advisorEnvelope(evidence, notes.context) : null;
@@ -45,7 +45,7 @@ export default function DecisionSupport({ evidence, notes, setNotes, runKey, ass
     </div>, slots.simulationAdvisor)}
     {fileToolbar && createPortal(<div className="simulation-file-actions" role="group" aria-label="Simulation exports">
       <IconAction icon="spreadsheet" label="Export Excel" disabled={!evidence} onClick={() => action(() => downloadWorkbook(book.bytes, edits, checkWorkbook(book.sheets, edits),
-        simulationWorksheets(evidence, assumptions, outputRef, decisionRef), book.file.name))}/>
+        simulationWorksheets(evidence, assumptions, outputRef, decisionRef, analysis), book.file.name))}/>
       <IconAction icon="document" label="Print PDF Decision Report" disabled={!evidence} onClick={() => action(() => printReport(<main className="decision-report simulation-print">
         <style>{'@page { @bottom-left { content: "Engent Labs · Simulation Coach"; } }'}</style>
         <header><p className="report-brand">Engent Labs</p><h1>Simulation Decision Report</h1><p>{book.file.name}</p></header>
@@ -61,7 +61,7 @@ export default function DecisionSupport({ evidence, notes, setNotes, runKey, ass
         </tr></thead><tbody>{evidence.alternatives.map(row => <tr key={row.value ?? 'reference'}>
           <th>{alternative(row.value)}</th><td>{format(row.mean)}</td><td>{format(row.low)}</td><td>{format(row.high)}</td><td>{chance(row.probability)}</td>
         </tr>)}</tbody></table></section>
-        <section className="report-charts"><h2>Outcome and decision charts</h2>{charts}</section>
+        <section className="report-charts"><h2>{analysis?.mode ?? 'Outcome and decision charts'}</h2>{charts}</section>
         <section><h2>Discover Insights</h2><DiscoverInsights {...{ insights }} prompts={questions}/></section>
         {current && <section><h2>Advisor considerations</h2><p>Provider-free preview</p>{paragraphs(current.text)}</section>}
         {notes.actions.trim() && <section><h2>Your Management Actions</h2><p>Recorded by the decision maker.</p>{paragraphs(notes.actions)}</section>}

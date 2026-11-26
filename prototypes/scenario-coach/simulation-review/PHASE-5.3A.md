@@ -21,3 +21,11 @@ npx vite --config simulation-review/vite.config.js --port 46348 --strictPort
 ```
 
 Open http://127.0.0.1:46348/simulation-review.html.
+
+## Likelihood and confidence refinement
+
+The results use one empirical histogram, split at the expected value for coloring. Confidence mode shades the selected central interval and uses the accepted percentile interpolation. Likelihood uses a strict below-target count and its inclusive complement. The slider stays within the observed domain while a typed target can lie outside it. For constant outcomes the slider is disabled and the numeric target remains editable. The selected mode, confidence, target and whether the target is user-defined are saved. An automatic target follows the mean. A user-defined target survives a rerun of the same output and format.
+
+Signed Spearman rankings retain the same calculation and display two decimals. Running compare-sensitivity.py against the pinned native-Excel-validated teaching reference yields fixed-cost growth rho +0.147449 for the machine-options model at three machines, seed 123456 and 5,000 runs. In the independent economic reconstruction the fixed-cost term in incremental profit is 4,000,000(1+g)g minus 720,000ng, where g is fixed-cost growth and n is additional machines. The positive comparator term comes from applying growth again to the adjusted overhead. The derivative is positive across the teaching range at n=3. The observed rank coefficient therefore needs no correction and is conditional on the workbook and decision.
+
+The phase53a-modes-check.cjs browser harness inspects both teaching models, exact seeded replay, histogram frequency totals, percentile boundaries, tie-inclusive target probabilities and unchanged sensitivity using the Worker output. It also covers outside-range and constant outcomes, output-target persistence after rerun, and current-mode Excel and PDF evidence. Desktop and 390 px emulated mobile screenshots are in the local .artifacts/simulation-phase52a folder.

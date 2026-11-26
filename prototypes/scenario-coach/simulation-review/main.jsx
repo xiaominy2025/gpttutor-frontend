@@ -25,6 +25,7 @@ function Review() {
   const [book, setBook] = useState(null);
   const [restored, setRestored] = useState(null);
   const [runRequest, setRunRequest] = useState(0);
+  const [exploration, setExploration] = useState(null);
   const [notes, setNotes] = useState({ context: '', actions: '', advice: null });
   const [project, setProject] = useState(null);
   const [error, setError] = useState('');
@@ -47,6 +48,7 @@ function Review() {
         setRunRequest(0);
         setNotes(loaded.notes);
         setRestored(loaded.session);
+        setExploration(loaded.session?.view ?? loaded.workspace.simulationView ?? null);
         return;
       }
       if (file.size > workbookSizeLimit) throw Error('Workbook exceeds the 2 MB local limit.');
@@ -56,6 +58,7 @@ function Review() {
       setRestored(null);
       setNotes({ context: '', actions: '', advice: null });
       setProject({ mapping, edits: [], confirmed: false });
+      setExploration(null);
       setRunRequest(0);
       setBook({ file, bytes, sheets, revision: ++revision.current });
     } catch (failure) {
@@ -97,7 +100,7 @@ function Review() {
           <IconAction icon="plus" label="New project" onClick={newProject} disabled={busy || pendingCorrection}/>
           <IconAction icon="folderOpen" label="Open project" onClick={() => projectInput.current.click()} disabled={busy || pendingCorrection}/>
           {(!book || !project.confirmed) && <IconAction icon="save" label="Save Simulation project"
-            disabled={!book || busy || pendingCorrection} onClick={() => saveSimulation(book, project, notes, null)}/>}
+            disabled={!book || busy || pendingCorrection} onClick={() => saveSimulation(book, {...project, simulationView:exploration}, notes, null)}/>}
           <div className="simulation-file-actions" ref={setFileToolbar}/>
           {!book && <><IconAction icon="spreadsheet" label="Export Excel" disabled/><IconAction icon="document" label="Print PDF Decision Report" disabled/></>}
         </div>
@@ -114,7 +117,7 @@ function Review() {
           {!project.confirmed && <DecisionSupport slots={props.slots} {...{ notes, setNotes, fileToolbar }}/>}
         </>} simulationViews={simulationViews}
         distributionPanel={(props) => <SimulationSession key={JSON.stringify([props.mapping, props.edits])}
-          {...props} runRequest={runRequest} drawText={project.simulationRuns ?? defaultSimulationRuns}
+          {...props} exploration={exploration} setExploration={setExploration} runRequest={runRequest} drawText={project.simulationRuns ?? defaultSimulationRuns}
           seedText={project.simulationSeed ?? ''} sourceSheets={book.sheets} {...{ book, pendingCorrection, restored, notes, setNotes, fileToolbar }} save={session => saveSimulation(book, project, notes, session)}/>}/>}
 
     </main>
