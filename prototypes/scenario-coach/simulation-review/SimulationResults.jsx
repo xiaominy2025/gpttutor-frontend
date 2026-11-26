@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { formatExcelValue } from '../excel-display.js';
 import { expectedOutcome, summarize } from './outcomes.js';
+import SensitivityRanking from './SensitivityRanking.jsx';
 
 const left = 95, right = 435, top = 20, bottom = 150;
 const money = (value, format) => formatExcelValue(value, format);
@@ -64,7 +65,7 @@ function DecisionChart({ comparisons, series, target, outputFormat, decisionForm
   const band = [...comparisons.map(({ value, high }) => point(value, high)),
     ...comparisons.map(({ value, low }) => point(value, low)).reverse()];
   return <figure>
-    <figcaption>Decision comparison</figcaption>
+    <figcaption>Decision de-risking</figcaption>
     <svg viewBox="0 0 480 212" role="img" aria-label="Expected outcome line and percentile band across evaluated decision values">
       <polygon className="band" points={band.join(' ')}/>
       <polyline className="mean" points={comparisons.map(({ value, mean }) => point(value, mean)).join(' ')}/>
@@ -80,7 +81,7 @@ function DecisionChart({ comparisons, series, target, outputFormat, decisionForm
   </figure>;
 }
 
-export default function SimulationResults({ result, outputLabel, outputFormat, decisionLabel, decisionFormat, initialDirection }) {
+export default function SimulationResults({ result, outputLabel, outputFormat, decisionLabel, decisionFormat, initialDirection, uncertaintyLabels }) {
   const [coverage, setCoverage] = useState(80);
   const [selected, setSelected] = useState(0);
   const [targetText, setTargetText] = useState('');
@@ -132,12 +133,13 @@ export default function SimulationResults({ result, outputLabel, outputFormat, d
       {decisionLabel && <DecisionChart series={result.series} {...{ comparisons, target, outputFormat, decisionFormat, decisionLabel, outputLabel }}/>}
     </div>
     {decisionLabel && <div className="table-wrap"><table className="mapping-table compact-mapping">
-      <caption>Evaluated alternatives</caption>
+      <caption>Decision trade-offs</caption>
       <thead><tr><th scope="col">{decisionLabel}</th><th scope="col">Expected outcome</th>
-        <th scope="col">{coverage}% percentile range</th><th scope="col">Chance of meeting target</th></tr></thead>
+        <th scope="col">{coverage}% lower to upper outcome</th><th scope="col">Chance of meeting target</th></tr></thead>
       <tbody>{comparisons.map(({ value, mean, low, high, probability: reached }) => <tr key={value}>
-        <th scope="row">{alt(value)}</th><td>{format(mean)}</td><td>{format(low)} to {format(high)}</td><td>{chance(reached)}</td>
+        <th scope="row">{alt(value)}</th><td>{format(mean)}</td><td>{direction === "max" ? <strong>{format(low)}</strong> : format(low)} to {direction === "min" ? <strong>{format(high)}</strong> : format(high)}</td><td>{chance(reached)}</td>
       </tr>)}</tbody>
-    </table></div>}
+    </table><p className="note">The emphasized endpoint is the adverse outcome bound for the selected objective direction.</p></div>}
+    <SensitivityRanking scores={result.series[selected].sensitivity} labels={uncertaintyLabels}/>
   </section>;
 }

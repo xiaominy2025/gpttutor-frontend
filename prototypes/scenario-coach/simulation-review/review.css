@@ -36,3 +36,10 @@
   .simulation-preview .mapping-table { width: 100%; min-width: 0; table-layout: fixed; font-size: .79rem; }
   .simulation-preview .mapping-table :is(th, td) { padding: .4rem .25rem; overflow-wrap: anywhere; }
 }
+.simulation-ranking ul { list-style: none; padding: 0; }
+.simulation-ranking li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(3rem, 2fr) 5rem; gap: .5rem; align-items: center; margin-block: .5rem; }
+.simulation-ranking output { text-align: right; font-variant-numeric: tabular-nums; }
+.sensitivity-track { position: relative; height: .7rem; background: #eff5f7; }
+.sensitivity-track::after { content: ''; position: absolute; height: 100%; left: 50%; border-left: 1px solid #829eac; }
+.sensitivity-track span { position: absolute; height: 100%; background: #087167; }
+.sensitivity-track .negative { background: #295e7d; }

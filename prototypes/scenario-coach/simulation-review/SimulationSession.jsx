@@ -9,13 +9,14 @@ import { parseAlternatives } from './simulation-engine.js';
 
 export default function SimulationSession({ mapping, resolve, inspect, edits, sourceSheets, resultContainer, pendingCorrection }) {
   const [confirmed, setConfirmed] = useState({});
-  const [drawText, setDrawText] = useState('');
+  const [drawText, setDrawText] = useState('1000');
   const [seedText, setSeedText] = useState('');
   const [alternativeText, setAlternativeText] = useState('');
   const [independent, setIndependent] = useState(false);
   const [status, setStatus] = useState('');
   const [result, setResult] = useState(null);
   const [running, setRunning] = useState(false);
+  const [completed, setCompleted] = useState(0);
   const worker = useRef(null);
   const decision = mapping.inputs[0]?.input;
   const decisionLabel = decision && (resolve(mapping.inputs[0].label) || addressOf(decision));
@@ -56,6 +57,7 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
       setResult(null);
       setStatus('');
       setRunning(true);
+      setCompleted(0);
       const finish = ({ result, error }) => {
         if (worker.current !== active) return;
         active.terminate();
@@ -64,7 +66,11 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
         setResult(result ?? null);
         setStatus(error ?? '');
       };
-      active.onmessage = ({ data }) => finish(data);
+      active.onmessage = ({ data }) => {
+        if (worker.current !== active) return;
+        if (data.completed !== undefined) setCompleted(data.completed);
+        else finish(data);
+      };
       active.onerror = () => finish({ error: 'The browser could not run the simulation Worker.' });
       active.postMessage(request);
     } catch (failure) {
@@ -101,13 +107,13 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
           {running && <button type="button" onClick={() => invalidate('Simulation canceled.')}>Cancel</button>}
           {!ready && <span>Confirm all uncertainty distributions.</span>}
         </div>
-        {running && <p role="status">Running simulation…</p>}
+        {running && <p role="status">{completed === Number(drawText) ? "Summarizing outcomes…" : "Draws completed: " + completed.toLocaleString() + " of " + Number(drawText).toLocaleString()}</p>}
         {result && <p role="status"><a href="#simulation-results">View simulation results</a></p>}
         {status && <p role={status === 'Simulation canceled.' ? 'status' : 'alert'}>{status}</p>}
       </form>
     </section>
     {result && resultContainer && !pendingCorrection && createPortal(<SimulationResults result={result}
-      {...{ outputLabel, decisionLabel }} outputFormat={inspect(output)?.format}
+      {...{ outputLabel, decisionLabel }} uncertaintyLabels={mapping.variables.map(({ input, label }) => resolve(label) || addressOf(input))} outputFormat={inspect(output)?.format}
       decisionFormat={inspect(decision)?.format} initialDirection={mapping.direction}/>, resultContainer)}
   </>;
 }
