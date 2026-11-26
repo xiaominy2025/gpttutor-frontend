@@ -21,7 +21,7 @@ export async function openSimulation(text) {
   if (data?.application !== application || data.version !== 1) throw Error('Choose a version 1 Simulation Coach project.');
   const { file, workspace, notes, session } = data;
   await openProject(JSON.stringify({ application: scenario, version: 3, file, workspace }));
-  if (workspace.mapping.inputs.length > 1 || workspace.mapping.scenarios.length) throw Error('Invalid Simulation mappings.');
+  if ((workspace.confirmed && workspace.mapping.inputs.length > 1) || workspace.mapping.scenarios.length) throw Error('Invalid Simulation mappings.');
   if (!notes || !bounded(notes.context, businessContextLimit) || !bounded(notes.actions, managementActionsLimit) ||
       (notes.advice !== null && (!notes.advice || !bounded(notes.advice.key, 16000) || !bounded(notes.advice.text, 3000) ||
         notes.advice.source !== 'local-fixture'))) throw Error('Invalid management notes.');

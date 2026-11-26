@@ -277,11 +277,11 @@ export default function Configuration({ project, resolve, inspect, editing, focu
         })}</tbody>
       </table></div>
       {icon('plus', 'Add decision variable', () => append('inputs', { input: null, label: null },
-        'decisions:' + mapping.inputs.length + ':1'), mapping.inputs.length >= (configurationOnly ? 1 : 12))}
+        'decisions:' + mapping.inputs.length + ':1'), mapping.inputs.length >= 12)}
     </details>
     <details open><summary>Objectives &amp; Outputs</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Objectives and Outputs">
-        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" data-tooltip="Select the economic outcome that matters most to your decision.">{configurationOnly ? 'Primary economic outcome' : 'Primary'}</th></tr></thead>
+        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" data-tooltip="Select the economic outcome that matters most to your decision.">Primary</th></tr></thead>
         <tbody>{measure.map((item, i) => {
           const title = resolve(item.label) || '—';
           if (item.removed) return null;
@@ -304,10 +304,8 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     </details>
     <div className="configuration-confirm">
       <span role="status">{project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
-      {configurationOnly ? <IconAction icon="check" label="Confirm mappings" data-independent-control
-        disabled={!canCalculate || Boolean(preview)} onClick={confirm}>Confirm configuration</IconAction> :
-        <IconAction data-independent-control icon="check" label="Confirm Configuration" data-confirmed={project.confirmed}
-          disabled={!canCalculate || Boolean(preview)} onClick={confirm}/>}
+      <IconAction data-independent-control icon="check" label="Confirm Configuration" data-confirmed={project.confirmed}
+        disabled={!canCalculate || Boolean(preview)} onClick={confirm}/>
     </div>
     </div>
   </section>;
