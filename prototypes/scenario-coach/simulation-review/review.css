@@ -73,7 +73,6 @@
 @media(max-width:810px) {
   .simulation-parameter-editor { width:calc(100vw - 2rem); max-height:42vh; }
 }
-.mapping-preview[data-parameter] { z-index:45; }
 .simulation-parameter-editor h3 { margin-top:0; }
 .simulation-parameter-editor .mapping-entry { padding:.45rem; }
 .mapping-table.simulation-distribution-table { width:100%; min-width:0; table-layout:fixed; }

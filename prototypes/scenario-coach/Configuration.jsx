@@ -156,8 +156,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       </div>}
     {editor && <div ref={editorPopup} className="simulation-parameter-editor" role="dialog" aria-labelledby="parameter-editor-title">
       <h3 id="parameter-editor-title">{editor.label} · {distributionNames[editor.kind]}</h3>
-      <p className="note">{editor.kind === 'pert' ? 'Beta-PERT uses a fixed shape weight of 4. ' : ''}
-        {editor.units === 'percent' ? 'Percent units: enter 6% or 0.06.' : 'Values use the input’s workbook units.'}</p>
+      {editor.kind === 'pert' && <p className="note">Beta-PERT uses a fixed shape weight of 4.</p>}
       <div className="table-wrap"><table className="mapping-table" aria-label="Distribution parameter cells">
         <thead><tr>{parameterFields[editor.kind].map(([key,title]) => <th key={key} scope="col">{title}</th>)}</tr></thead>
         <tbody><tr>{parameterFields[editor.kind].map(([key,title], col) => {
@@ -179,6 +178,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
           <input type="text" inputMode="decimal" autoFocus value={direct.text} onChange={event =>
             setDirect({...direct, text:event.target.value})}/>
         </label>
+        {editor.units === 'percent' && <p className="note">Enter percentages or equivalent decimals.</p>}
         <button type="submit">Set value</button>
         <button type="button" onClick={() => setDirect(null)}>Cancel entry</button>
       </form>}

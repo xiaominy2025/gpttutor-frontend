@@ -311,15 +311,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   function applyPreview(singleId) {
     if (preview.blocked) return;
-    if (preview.parameterMapping) {
-      const parameters = {...parameterEditor.parameters}, sources = {...parameterEditor.sources};
-      for (const {target, ref} of preview.assignments) {
-        parameters[target.parameter] = resolve(ref);
-        sources[target.parameter] = ref;
-      }
-      changeParameters(parameters, sources);
-      return;
-    }
     if (preview.stage === 'explicit') { applyExplicit(preview); return; }
     try {
       const accepted = singleId ? [singleId] : preview.accepted;
@@ -336,15 +327,23 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   function propose(assignments, batch = false) {
     if (assignments.every(({target}) => target.type === 'parameter')) {
+      const {kind, units} = parameterEditor;
+      const parameters = {...parameterEditor.parameters}, sources = {...parameterEditor.sources};
       for (const {target, ref} of assignments) {
         const source = inspect(ref);
-        if (!Number.isFinite(resolve(ref))) throw Error(target.title + ': choose a numerical worksheet value.');
+        const value = resolve(ref);
+        if (!Number.isFinite(value)) throw Error(target.title + ': choose a numerical worksheet value.');
         if (source?.format && source.format !== 'General' &&
-            source.format.includes('%') !== (parameterEditor.units === 'percent')) {
+            source.format.includes('%') !== (units === 'percent')) {
           throw Error(target.title + ': worksheet formatting does not match the input units.');
         }
+        parameters[target.parameter] = value;
+        sources[target.parameter] = ref;
       }
-      setPreview({ stage:'explicit', batch, parameterMapping:true, assignments, anchorIds:assignments.map(({target}) => target.id) });
+      if (parameterFields[kind].every(([key]) => Number.isFinite(sources[key] ? resolve(sources[key]) : parameters[key]))) {
+        resolvedDistribution({kind, parameters, sources}, resolve);
+      }
+      changeParameters(parameters, sources);
       return;
     }
     if (configurationOnly) {
