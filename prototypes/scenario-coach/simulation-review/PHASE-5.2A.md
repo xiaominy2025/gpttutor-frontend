@@ -28,3 +28,11 @@ npx vite --config simulation-review/vite.config.js --port 46259 --strictPort
 ```
 
 Open http://127.0.0.1:46259/simulation-review.html.
+
+## Owner review follow-up
+
+In Edge, the machine-options teaching copy opened batch review for B8:B11 using both drag and Shift-click. The reviewed part 6 workbook stores B10 as a number. The original uncertain-variables workbook stores B10 as a Solver formula. To isolate the mapping behavior from Solver compatibility, the browser harness used a copy of the machine-options teaching model with B10 changed to =E10. Simulation rejected B10 as a formula, offered cancellation at the worksheet, and accepted E10 on the same active selection when retried. Both selections cleared after completion or cancellation.
+
+The side-by-side browser run used Scenario V0.93 source at a474965 and the same numerical teaching copy. Both apps completed single-cell mapping, range review, related suggestion confirmation, cancellation, undo and repeated mapping without a reload. The selector and parameter editor activate from plain table cells. Both mixed-distribution teaching runs, seeded replay, and exports passed again.
+
+Reproduction and screenshots are in the local .artifacts/simulation-phase52a evidence folder. Run selection-acceptance.cjs from the Simulation prototype with Node and local Edge. It starts both local previews and uses the extracted Scenario source and B10 fixture in the evidence folder.

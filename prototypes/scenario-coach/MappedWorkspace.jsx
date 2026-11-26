@@ -211,6 +211,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const inspect = (ref) => ref && validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell];
   const selectedCell = inspect(selected);
   function clearSelection() {
+    if (configurationOnly && (targets.length || preview)) setActivePanel(null);
     setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
   }
   function chooseTarget(target, event, registry, start = targets[0]) {
@@ -229,6 +230,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       }
       setTargets(picks);
     } else setTargets([target]);
+    if (configurationOnly) setActivePanel('configuration');
     showModel(); setSelection([]); setAnchor(null); setPreview(null); setError('');
   }
   function chooseColumn(cells, heading) {
@@ -236,6 +238,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     if (!cells.length) { chooseTarget(heading); return; }
     clearSelection();
     setTargets(cells.map((item, i) => ({ ...item, row: i + 1, heading })));
+    if (configurationOnly) setActivePanel('configuration');
     showModel();
   }
   function changeMapping(mapping, nextReview = carryReview(review, project.mapping, mapping), remapped = false) {
@@ -252,6 +255,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       if (!ref) {
         if (target.required) throw Error('This mapping needs an Excel cell.');
       } else {
+        if (configurationOnly && ['decision', 'variable'].includes(target.type) && inspect(ref)?.formula !== undefined) {
+          throw Error(ref.cell + ' contains a formula. Select an editable numerical input for ' + (target.context ?? target.title) + '.');
+        }
         const value = resolve(ref);
         const valid = target.type === 'label' ? typeof value === 'string' && value.trim()
           : Number.isFinite(value) && (!['decision', 'variable'].includes(target.type) || inspect(ref)?.formula === undefined);
@@ -357,7 +363,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       catch (failure) { setError(failure.message); }
       return;
     }
-    if (refs.length !== targets.length && !extended) return;
+    if (refs.length !== targets.length && !extended) {
+      if (configurationOnly) setError('');
+      return;
+    }
     try {
       const assignments = matchMappingCells(targets, refs);
       propose(assignments, true);
@@ -386,12 +395,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     const escape = (event) => {
       if (event.key !== 'Escape' || (!targets.length && !selection.length && !preview && !(correcting && edit))) return;
       event.preventDefault();
-      if (correcting && edit !== null) { setEdit(null); setError(''); return; }
+      if (correcting && edit !== null && !targets.length && !preview) { setEdit(null); setError(''); return; }
+      if (configurationOnly && (targets.length || preview)) setActivePanel(null);
       setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [targets.length, selection.length, correcting, edit, preview]);
+  }, [targets.length, selection.length, correcting, edit, preview, configurationOnly]);
   function applyEdit(event) {
     event.preventDefault();
     if (!correcting || edit === null) return;
@@ -542,6 +552,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   function activatePanel(event) {
     const target = event.target;
     if (target.closest('.panel-toggle, .column-resize, [data-independent-control]')) return;
+    if (configurationOnly && (targets.length || preview || target.closest('[data-mapping-id]'))) return;
     setActivePanel(target.closest('[data-workspace-panel]')?.dataset.workspacePanel ?? null);
   }
   return <div className="workbench mapped-workspace" data-active-panel={activePanel}
@@ -591,6 +602,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       <section data-workspace-panel="model">
         <PanelHeading title="Data & Model" id="economic-model-content" open={groups.model} disabled={modelLocked} toggle={() => toggleGroup('model')}/>
         <div id="economic-model-content" hidden={!groups.model}>
+          {configurationOnly && Boolean(targets.length) && !preview &&
+            <div className="simulation-mapping-status" data-independent-control>
+              <p role={error ? 'alert' : 'status'}>{error || (targets.length === 1
+                ? 'Select a worksheet cell for ' + targets[0].title + '.'
+                : 'Select a matching range of ' + targets.length + ' worksheet cells.')}</p>
+              <button type="button" onClick={clearSelection}>Cancel selection</button>
+            </div>}
           <form className="data-model-toolbar" onSubmit={applyEdit}>
 
           <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={(event) => {

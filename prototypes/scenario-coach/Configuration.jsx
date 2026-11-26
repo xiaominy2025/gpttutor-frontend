@@ -34,6 +34,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
   const registry = new Map();
   const section = useRef(null);
   const [direct, setDirect] = useState(null);
+  const [typePicker, setTypePicker] = useState(null);
   const editor = parameterConfig?.editor;
   const selectedParameter = editor && focus.length === 1 && focus[0].type === 'parameter' ? focus[0].parameter : null;
   function editParameter(parameter) {
@@ -198,6 +199,13 @@ export default function Configuration({ project, resolve, inspect, editing, focu
           const indicator = inspect(item.input)?.formula !== undefined;
           const applied = item.input && parameterConfig?.distributions[keyOf(item.input)];
           const kind = applied?.kind ?? 'triangular';
+          const distributionDisabled = !item.input || indicator || Boolean(editor) || Boolean(preview) || Boolean(focus.length);
+          const pickerOpen = !distributionDisabled && typePicker?.row === i;
+          const togglePicker = (event) => {
+            const {left, bottom, top} = event.currentTarget.getBoundingClientRect();
+            setTypePicker(pickerOpen ? null : {row:i, left:Math.min(left, window.innerWidth - 140),
+              top:bottom + 155 < window.innerHeight ? bottom : Math.max(0, top - 155)});
+          };
           return <tr key={i}>
             {cell('scenarios', i + 1, 0, 'Label for ' + name, item.label, field('variables', i, 'label'), { type: 'label', show: resolve(item.label) || '—',
               scope: 'row', pairing: pair('scenarios', i + 1, 1, 'variables', i, 'label', replaceInput('variables', i)),
@@ -206,21 +214,40 @@ export default function Configuration({ project, resolve, inspect, editing, focu
             inputTarget: { group: 'variables', index: i }, context: resolve(item.label) || 'Variable ' + (i + 1),
             pairing: pair('scenarios', i + 1, 0, 'variables', i, 'input', field('variables', i, 'label')) })}
           {parameterConfig && <>
-            <td className="scenario-divider"><select aria-label={'Distribution for ' + name}
-              data-tooltip={kind === 'pert' ? 'Beta-PERT uses a fixed shape weight of 4.' :
-                kind === 'normal' ? 'Normal uses a mean and standard deviation.' :
-                kind === 'uniform' ? 'Uniform gives equal density between the bounds.' : 'Triangular uses a minimum, most likely value and maximum.'}
-              value={editor && editor.key === keyOf(item.input) ? editor.kind : kind} disabled={!item.input || indicator || Boolean(editor) || Boolean(preview)}
-              onChange={event => editDistribution(item.input, name, event.target.value)}>
-              {Object.entries(distributionNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select></td>
-            <td><button type="button" className="simulation-parameter-summary" aria-label={'Parameters for ' + name}
-              disabled={!item.input || indicator || Boolean(editor) || Boolean(preview)}
-              onClick={() => editDistribution(item.input, name, kind)}>
+            <td className="scenario-divider simulation-distribution-cell" tabIndex={distributionDisabled ? undefined : 0}
+              aria-label={'Distribution for ' + name + ': ' + distributionNames[kind]}
+              aria-expanded={distributionDisabled ? undefined : pickerOpen}
+              onClick={distributionDisabled ? undefined : event => {
+                if (event.target === event.currentTarget) togglePicker(event);
+              }}
+              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setTypePicker(null); }}
+              onKeyDown={event => {
+                if (event.key === 'Escape' && pickerOpen) {
+                  event.stopPropagation(); setTypePicker(null); event.currentTarget.focus();
+                } else if (!distributionDisabled && event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) {
+                  event.preventDefault(); togglePicker(event);
+                }
+              }}>
+              {distributionNames[kind]}
+              {pickerOpen && <div className="simulation-distribution-picker" popover="manual" role="group"
+                ref={node => { if (node && !node.matches(':popover-open')) node.showPopover(); }}
+                style={{left:typePicker.left, top:typePicker.top}} aria-label={'Choose distribution for ' + name}>
+                {Object.entries(distributionNames).map(([value, label]) => <button type="button" key={value}
+                  aria-pressed={value === kind} onClick={() => { setTypePicker(null); editDistribution(item.input, name, value); }}>{label}</button>)}
+              </div>}
+            </td>
+            <td className="simulation-distribution-cell simulation-parameter-summary" tabIndex={distributionDisabled ? undefined : 0}
+              aria-label={'Parameters for ' + name}
+              onClick={distributionDisabled ? undefined : () => editDistribution(item.input, name, kind)}
+              onKeyDown={event => {
+                if (!distributionDisabled && ['Enter', ' '].includes(event.key)) {
+                  event.preventDefault(); editDistribution(item.input, name, kind);
+                }
+              }}>
               {applied ? parameterFields[kind].map(([key, title]) =>
                 ({minimum:'Min', mode:'Likely', maximum:'Max', standardDeviation:'SD'}[key] ?? title) + ': ' + displayParameter(applied.sources?.[key] ? resolve(applied.sources[key]) : applied.parameters[key],
-                  applied.units ?? (inspect(item.input)?.format?.includes('%') ? 'percent' : 'number'))).join(' · ') : 'Set parameters'}
-            </button></td>
+                  applied.units ?? (inspect(item.input)?.format?.includes('%') ? 'percent' : 'number'))).join(' · ') : '—'}
+            </td>
           </>}
           {mapping.scenarios.map((scenario, j) => {
             const ref = scenario.sources[keyOf(item.input)];
