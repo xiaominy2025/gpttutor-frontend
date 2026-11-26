@@ -3,7 +3,7 @@ import { workbookSizeLimit } from '../model.js';
 import { checkWorkbook } from '../workbook-state.js';
 import { readWorkbook } from '../workbook.js';
 import { keyOf } from '../mapped-analysis.js';
-import { validateDistribution } from './distributions.js';
+import { resolvedDistribution, validateDistribution } from './distributions.js';
 import { createRandom, parseAlternatives } from './simulation-engine.js';
 
 const application = 'engent-labs-simulation-coach';
@@ -41,8 +41,39 @@ export async function openSimulation(text) {
     if (!mapping.variables.length || [mapping.objective, ...mapping.secondary].some(({ cells }) =>
       !cells[0] || !Number.isFinite(checked.current.get(cells[0])))) throw Error('Invalid outcome mappings.');
   }
+  const legacy = workspace.confirmed && session?.confirmed && !Array.isArray(session.confirmed) &&
+    typeof session.confirmed === 'object' ? Object.fromEntries(Object.entries(session.confirmed).filter(([,value]) => value !== null)) : {};
+  const distributions = workspace.distributions ?? legacy;
+  const inputs = new Map(workspace.mapping.variables.flatMap(({input}) => input ? [[keyOf(input),input]] : []));
+  if (!distributions || Array.isArray(distributions) || typeof distributions !== 'object') throw Error('Invalid distribution assumptions.');
+  for (const [key, distribution] of Object.entries(distributions)) {
+    const input = inputs.get(key);
+    if (!input) throw Error('Invalid distribution input.');
+    validateDistribution(distribution);
+    const units = checked.sheets.find(sheet => sheet.name === input.sheet)?.cells[input.cell]?.format?.includes('%') ? 'percent' : 'number';
+    if (distribution.units !== undefined && distribution.units !== units) throw Error('Invalid distribution units.');
+    if (distribution.sources !== undefined && (!distribution.sources || Array.isArray(distribution.sources) ||
+        typeof distribution.sources !== 'object')) throw Error('Invalid parameter mappings.');
+    for (const [parameter, ref] of Object.entries(distribution.sources ?? {})) {
+      if (!Object.hasOwn(distribution.parameters, parameter) || !ref || typeof ref.sheet !== 'string' ||
+          !/^[A-Z]{1,3}[1-9][0-9]{0,6}$/.test(ref.cell) ||
+          !checked.sheets.find(sheet => sheet.name === ref.sheet)?.cells[ref.cell]) throw Error('Invalid parameter source.');
+    }
+    if (workspace.confirmed) {
+      const resolved = resolvedDistribution(distribution, checked.current.get);
+      if (Object.entries(resolved.parameters).some(([parameter,value]) => value !== distribution.parameters[parameter])) {
+        throw Error('Saved parameter values require reconfirmation.');
+      }
+    }
+  }
+  if (workspace.confirmed && ![...inputs.keys()].every(key => distributions[key])) {
+    // Earlier builds allowed a worksheet mapping to be confirmed before entering the distributions.
+    if (workspace.distributions !== undefined || session?.replay) throw Error('Missing confirmed distributions.');
+    workspace.confirmed = false;
+  }
+  workspace.distributions = distributions;
   if (session !== null) {
-    if (!workspace.confirmed || !session || !bounded(session.drawText, 20) || !bounded(session.seedText, 20) ||
+    if (!session || !bounded(session.drawText, 20) || !bounded(session.seedText, 20) ||
         !bounded(session.alternativeText, 1000) || typeof session.independent !== 'boolean' ||
         typeof session.replay !== 'boolean' || !session.confirmed || Array.isArray(session.confirmed) ||
         typeof session.confirmed !== 'object') throw Error('Invalid simulation settings.');
@@ -50,6 +81,7 @@ export async function openSimulation(text) {
     for (const [key, value] of Object.entries(session.confirmed)) {
       if (!keys.includes(key)) throw Error('Invalid confirmed distribution mapping.');
       if (value !== null) validateDistribution(value);
+      if (session.replay && JSON.stringify(distributions[key]) !== JSON.stringify(value)) throw Error('Saved run assumptions differ from the confirmed configuration.');
     }
     const view = session.view;
     if (!view || !Number.isInteger(view.coverage) || view.coverage < 50 || view.coverage > 99 ||
@@ -57,7 +89,7 @@ export async function openSimulation(text) {
         !bounded(view.targetText, 100) || (view.targetText && !Number.isFinite(Number(view.targetText)))) throw Error('Invalid result display settings.');
     if (session.replay) {
       const decisions = workspace.mapping.inputs.length ? parseAlternatives(session.alternativeText) : [null];
-      if (!session.independent || !keys.every(key => session.confirmed[key]) || !/^\d+$/.test(session.seedText.trim()) ||
+      if (!workspace.confirmed || !session.independent || !keys.every(key => session.confirmed[key]) || !/^\d+$/.test(session.seedText.trim()) ||
           !/^\d+$/.test(session.drawText.trim()) || Number(session.drawText) < 2 || Number(session.drawText) > 20000 ||
           view.selected >= decisions.length) throw Error('Invalid saved run.');
       createRandom(Number(session.seedText));

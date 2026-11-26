@@ -13,6 +13,7 @@ import { DecisionAlternatives, DeRiskingResults } from './DeRisking.jsx';
 import { decisionValue, resetDecision, suggestedDecision } from './de-risking.js';
 import { scenarioRange, staticSensitivity } from './current-sensitivity.js';
 import Configuration from './Configuration.jsx';
+import { parameterFields, resolvedDistribution } from './simulation-review/distributions.js';
 import { carryReview, selectSinglePrimary } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
 import { planRelatedMappings } from './variable-pairing.js';
@@ -47,9 +48,45 @@ function useValidation(sheets, project, configurationOnly) {
 
 export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, distributionPanel, renderSimulationGroups, simulationViews }) {
   const configurationOnly = Boolean(distributionPanel);
+  const [parameterEditor, setParameterEditor] = useState(null);
+  const distributions = project.distributions ?? {};
+  function openParameters(input, label, kind) {
+    if (!input || !Number.isFinite(resolve(input)) || inspect(input)?.formula !== undefined) {
+      setError('Map an editable numeric uncertainty input first.');
+      return;
+    }
+    const key = keyOf(input);
+    const current = distributions[key];
+    const compatible = current && parameterFields[current.kind] === parameterFields[kind];
+    clearSelection();
+    setParameterEditor({ key, label, kind, units:inspect(input)?.format?.includes('%') ? 'percent' : 'number',
+      parameters: compatible ? {...current.parameters} : {}, sources: compatible ? {...current.sources} : {}, history:[] });
+  }
+  function changeParameters(parameters, sources) {
+    setParameterEditor(prior => ({ ...prior, parameters, sources,
+      history:[...prior.history, { parameters:prior.parameters, sources:prior.sources }] }));
+    clearSelection();
+  }
+  function closeParameters() {
+    setParameterEditor(null);
+    clearSelection();
+  }
+  function applyParameters() {
+    try {
+      const { key, kind, parameters, sources, units } = parameterEditor;
+      const next = resolvedDistribution({ kind, parameters, sources }, resolve);
+      setHistory(prior => [...prior.slice(-29), {...project, review}]);
+      update({ ...project, confirmed:false, distributions:{...distributions, [key]:{...next, sources, units}} });
+      closeParameters();
+    } catch (failure) { setError(failure.message); }
+  }
+  function undoParameters() {
+    setParameterEditor(prior => ({ ...prior, ...prior.history.at(-1), history:prior.history.slice(0,-1) }));
+    clearSelection();
+  }
   const [simulationSlots, setSimulationSlots] = useState({});
   const simulationTargets = useMemo(() => Object.fromEntries([
-    'simulationDistributions', 'simulationControls', 'simulationOutcome', 'simulationAlternatives',
+    'simulationControls', 'simulationOutcome', 'simulationAlternatives',
     'simulationDecision', 'simulationInsights', 'simulationAdvisor',
   ].map(id => [id, node => setSimulationSlots(prior => ({ ...prior, [id]: node }))])), []);
   const [groups, setGroups] = useState(() => project.confirmed ? (configurationOnly ? { model:true, results:true, decision:true, advisor:true } : { results: true }) : { model: true });
@@ -148,7 +185,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   });
   const setMapping = (mapping, confirmed = false, nextReview = []) => {
     setError('');
-    update({ ...project, mapping, confirmed, reference: confirmed ? project.reference : 0, review: nextReview });
+    const inputKeys = new Set(mapping.variables.flatMap(({input}) => input ? [keyOf(input)] : []));
+    const retained = configurationOnly ? { distributions:Object.fromEntries(Object.entries(distributions).filter(([key]) => inputKeys.has(key))) } : {};
+    update({ ...project, ...retained, mapping, confirmed, reference: confirmed ? project.reference : 0, review: nextReview });
   };
   function choose(row, col, event, start = anchor) {
     if (correcting && edit !== null && !targets.length) { setError('Apply the cell edit or press Escape to clear it.'); return; }
@@ -176,6 +215,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   function chooseTarget(target, event, registry, start = targets[0]) {
     if (preview) { setError('Review or cancel the current mapping first.'); return; }
+    if (target.type !== 'parameter' && parameterEditor) closeParameters();
     const first = start;
     const sameTable = first?.table && first.table === target.table;
     if (event?.shiftKey && sameTable) {
@@ -268,6 +308,15 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     } catch (failure) { setError(failure.message); }
   }
   function applyPreview(singleId) {
+    if (preview.parameterMapping) {
+      const parameters = {...parameterEditor.parameters}, sources = {...parameterEditor.sources};
+      for (const {target, ref} of preview.assignments) {
+        parameters[target.parameter] = resolve(ref);
+        sources[target.parameter] = ref;
+      }
+      changeParameters(parameters, sources);
+      return;
+    }
     if (preview.stage === 'explicit') { applyExplicit(preview); return; }
     try {
       const accepted = singleId ? [singleId] : preview.accepted;
@@ -283,6 +332,18 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     } catch (failure) { setError(failure.message); }
   }
   function propose(assignments, batch = false) {
+    if (assignments.every(({target}) => target.type === 'parameter')) {
+      for (const {target, ref} of assignments) {
+        const source = inspect(ref);
+        if (!Number.isFinite(resolve(ref))) throw Error(target.title + ': choose a numerical worksheet value.');
+        if (source?.format && source.format !== 'General' &&
+            source.format.includes('%') !== (parameterEditor.units === 'percent')) {
+          throw Error(target.title + ': worksheet formatting does not match the input units.');
+        }
+      }
+      setPreview({ stage:'explicit', batch, parameterMapping:true, assignments, anchorIds:assignments.map(({target}) => target.id) });
+      return;
+    }
     const mapping = patchAssignments(assignments);
     const related = planRelatedMappings(assignments, mapping, validation.sheets, resolve);
     const plan = { ...related, assignments, mapping, stage: 'explicit', batch, anchorIds: assignments.map(({ target }) => target.id) };
@@ -306,10 +367,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   function undo() {
     const snapshot = history.at(-1);
     if (!snapshot) return;
-    update({ ...project, mapping: snapshot.mapping, confirmed: snapshot.confirmed, reference: snapshot.reference, review: snapshot.review });
+    update({ ...project, ...(configurationOnly ? {distributions:snapshot.distributions ?? {}} : {}),
+      mapping: snapshot.mapping, confirmed: snapshot.confirmed && (!configurationOnly || snapshot.edits === project.edits),
+      reference: snapshot.reference, review: snapshot.review });
     setTrial({}); setDecisionEdits({});
     setHistory((prior) => prior.slice(0, -1));
-    clearSelection();
+    closeParameters();
   }
   function finishCorrection() {
     setPendingEdits(null); setCorrections([]); setEdit(null);
@@ -386,7 +449,16 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         if (mapping.secondary.some(({ cells }) => !Number.isFinite(resolve(cells[0])))) {
           throw Error('Map each secondary output to a numeric workbook cell.');
         }
-        setMapping({ ...mapping, primaryChosen: true }, true);
+        if (parameterEditor) throw Error('Apply or cancel the distribution editor before confirming.');
+        const confirmedDistributions = Object.fromEntries(mapping.variables.map(({input}) => {
+          const key = keyOf(input);
+          const distribution = distributions[key];
+          if (!distribution) throw Error('Apply distribution parameters for ' + addressOf(input) + '.');
+          const units = inspect(input)?.format?.includes('%') ? 'percent' : 'number';
+          if (distribution.units && distribution.units !== units) throw Error('Review the distribution units for ' + addressOf(input) + '.');
+          return [key, {...distribution, ...resolvedDistribution(distribution, resolve), units}];
+        }));
+        update({...project, mapping:{...mapping, primaryChosen:true}, distributions:confirmedDistributions, confirmed:true, review:[]});
         setActivePanel(null); clearSelection();
         setGroups(prior => ({ ...prior, results:true, decision:true, advisor:true }));
         return;
@@ -495,7 +567,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>
     <div className="workspace-group" data-group="model">
       <div className="workspace-controls">
-      <Configuration configurationOnly={configurationOnly} distributionTarget={configurationOnly ? simulationTargets.simulationDistributions : undefined} open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
+      <Configuration configurationOnly={configurationOnly} parameterConfig={configurationOnly ? {
+        distributions, editor:parameterEditor, openParameters, closeParameters, applyParameters, undoParameters,
+        changeParameters, setError, mappingInReview:Boolean(preview),
+      } : undefined} open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
         toggleSuggestion={toggleSuggestion} retainAssumption={() => {
@@ -509,7 +584,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
       {configurationOnly && project.confirmed && confirmedValidation.engine && distributionPanel({
-        mapping: project.mapping, edits: project.edits, resolve, inspect, slots: simulationSlots,
+        mapping: project.mapping, edits: project.edits, resolve, inspect, slots: simulationSlots, distributions,
       })}
       </div>
       <div className="workspace-output">

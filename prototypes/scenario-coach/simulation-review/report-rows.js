@@ -12,9 +12,10 @@ export function simulationWorksheets(evidence, assumptions, outputRef, decisionR
         [cell(value,decisionRef),cell(mean,outputRef),cell(low,outputRef),cell(high,outputRef),probability ?? undefined]),
     ]],
     ['Simulation Assumptions', [
-      ['Input', 'Worksheet', 'Cell', 'Distribution', 'Minimum (workbook units)', 'Most likely', 'Maximum', 'Mean', 'Standard deviation'],
-      ...assumptions.map(({ label, input, distribution: { kind, parameters: p } }) =>
-        [label, input.sheet, input.cell, kind, ...['minimum','mode','maximum','mean','standardDeviation'].map(key => p[key])]),
+      ['Input', 'Worksheet', 'Cell', 'Distribution', 'Minimum (workbook units)', 'Most likely', 'Maximum', 'Mean', 'Standard deviation', 'Units', 'Parameter source cells'],
+      ...assumptions.map(({ label, input, distributionName, distribution: { kind, parameters:p, units, sources } }) =>
+        [label, input.sheet, input.cell, distributionName ?? kind, ...['minimum','mode','maximum','mean','standardDeviation'].map(key => p[key]),
+          units ?? 'workbook units', Object.entries(sources ?? {}).map(([key,ref]) => key + ': ' + ref.sheet + '!' + ref.cell).join(' · ')]),
     ]],
     ['Simulation Sensitivity', [
       ['Displayed decision', cell(evidence.alternatives[evidence.selected].value,decisionRef)],

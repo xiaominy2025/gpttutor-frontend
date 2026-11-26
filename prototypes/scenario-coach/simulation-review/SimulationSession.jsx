@@ -3,15 +3,14 @@ import { createPortal } from 'react-dom';
 import { addressOf, keyOf } from '../mapped-analysis.js';
 import { editedSheets } from '../workbook-state.js';
 import { formatExcelValue } from '../excel-display.js';
-import DistributionPanel from './DistributionPanel.jsx';
 import SimulationResults, { SimulationViewControls } from './SimulationResults.jsx';
 import IconAction from '../IconAction.jsx';
 import { parseAlternatives } from './simulation-engine.js';
 import DecisionSupport from './DecisionSupport.jsx';
-import { parameterFields } from './distributions.js';
+import { parameterFields, distributionNames } from './distributions.js';
 
-export default function SimulationSession({ mapping, resolve, inspect, edits, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, save, book, fileToolbar }) {
-  const [confirmed, setConfirmed] = useState(restored?.confirmed ?? {});
+export default function SimulationSession({ mapping, resolve, inspect, edits, distributions, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, save, book, fileToolbar }) {
+  const confirmed = distributions;
   const [drawText, setDrawText] = useState(restored?.drawText ?? '1000');
   const [seedText, setSeedText] = useState(restored?.seedText ?? '');
   const [alternativeText, setAlternativeText] = useState(restored?.alternativeText ?? '');
@@ -37,11 +36,6 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
     setRunning(false);
     setResult(null);
     setStatus(message);
-  }
-
-  function confirm(key, distribution) {
-    setConfirmed(prior => ({ ...prior, [key]: distribution }));
-    invalidate();
   }
 
   function submit(event) {
@@ -101,13 +95,13 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
       ? new Intl.NumberFormat('en-US', { style:'percent', maximumFractionDigits: 10 }).format(value)
       : String(value);
     const formatted = parameterFields[distribution.kind].map(([key, title]) =>
-      title + ' ' + printParameter(distribution.parameters[key])).join(' · ');
-    return [{ input, label: uncertaintyLabels[i], distribution, formatted }];
+      title + ' ' + printParameter(distribution.parameters[key]) +
+        (distribution.sources?.[key] ? ' (' + addressOf(distribution.sources[key]) + ')' : '')).join(' · ');
+    return [{ input, label: uncertaintyLabels[i], distribution, distributionName:distributionNames[distribution.kind], formatted }];
   });
   const support = { book, edits, notes, setNotes, runKey, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
 
   return <>
-    {slots.simulationDistributions && createPortal(<DistributionPanel {...{ mapping, resolve, inspect, confirmed }} onConfirm={confirm}/>, slots.simulationDistributions)}
     {slots.simulationAlternatives && createPortal(decision ? <label>Alternatives for {decisionLabel}
           <textarea rows="2" maxLength={1000} value={alternativeText} onChange={(event) => {
             setAlternativeText(event.target.value);

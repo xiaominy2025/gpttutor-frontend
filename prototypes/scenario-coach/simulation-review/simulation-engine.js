@@ -1,6 +1,7 @@
 import { createWorkbookEngine } from '../workbook-engine.js';
 import { validateDistribution } from './distributions.js';
 import { addSensitivity } from './sensitivity.js';
+import { createPertSampler } from './pert.js';
 
 export const samplingVersion = 'mulberry32-box-muller-v1';
 const workBudget = 10_000_000;
@@ -19,6 +20,8 @@ export function createRandom(seed) {
 
 export function createSampler(distribution, random) {
   const { kind, parameters } = validateDistribution(distribution);
+  if (kind === 'pert') return createPertSampler(parameters, random);
+  if (kind === 'uniform') return () => parameters.minimum + (parameters.maximum - parameters.minimum) * random();
   if (kind === 'triangular') {
     const { minimum, mode, maximum } = parameters;
     const width = maximum - minimum;

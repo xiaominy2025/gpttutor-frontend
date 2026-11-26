@@ -51,3 +51,29 @@
 #simulationDecision .mapping-table { width:100%; table-layout:fixed; }
 #simulationDecision .mapping-table :is(th,td) { overflow-wrap:anywhere; }
 .simulation-file-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; }
+.simulation-parameter-editor { position:fixed; z-index:35; left:1rem; bottom:1rem; width:min(34rem, 45vw); max-height:55vh; overflow:auto; padding:.75rem; background:white; border:1px solid #829eac; border-radius:8px; box-shadow:0 4px 18px #243b362b; }
+.simulation-parameter-editor .mapping-table { width:100%; table-layout:fixed; }
+.simulation-parameter-editor .mapping-entry { white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
+.simulation-parameter-actions { display:flex; flex-wrap:wrap; gap:.4rem; }
+.simulation-parameter-summary { font-size:.85rem; text-align:left; min-width:0; padding:.35rem; }
+@media(max-width:810px) {
+  .simulation-parameter-editor { width:calc(100vw - 2rem); max-height:42vh; }
+}
+.mapping-preview[data-parameter] { z-index:45; }
+.simulation-parameter-editor h3 { margin-top:0; }
+.simulation-parameter-editor .mapping-entry { padding:.45rem; }
+.mapping-table.simulation-distribution-table { width:100%; min-width:0; table-layout:fixed; }
+.simulation-distribution-table thead tr:nth-child(2) :nth-child(1) { width:34%; }
+.simulation-distribution-table thead tr:nth-child(2) :nth-child(2) { width:10%; }
+.simulation-distribution-table thead tr:nth-child(2) :nth-child(3) { width:20%; }
+.simulation-distribution-table .mapping-entry { white-space:normal; overflow-wrap:anywhere; }
+.simulation-parameter-summary { width:100%; overflow-wrap:anywhere; }
+.simulation-parameter-editor .mapping-entry small { display:block; }
+@media(max-width:810px) {
+  .simulation-distribution-table { font-size:.78rem; }
+  .simulation-distribution-table thead tr:nth-child(2) :nth-child(1) { width:29%; }
+  .simulation-distribution-table thead tr:nth-child(2) :nth-child(2) { width:12%; }
+  .simulation-distribution-table thead tr:nth-child(2) :nth-child(3) { width:24%; }
+  .simulation-distribution-table select { padding-inline:.15rem; }
+  .simulation-parameter-summary { font-size:.78rem; }
+}

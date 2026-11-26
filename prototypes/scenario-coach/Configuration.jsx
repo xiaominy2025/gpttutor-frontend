@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { distributionNames, displayParameter, parameterFields, readParameter } from './simulation-review/distributions.js';
 import IconAction from './IconAction.jsx';
 import MappingPreview from './MappingPreview.jsx';
 import { PanelHeading } from './WhatIfWorkspace.jsx';
@@ -28,10 +29,21 @@ const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, 
 
 export default function Configuration({ project, resolve, inspect, editing, focus, choose, chooseColumn, preview,
   applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
-  open, collapseDisabled, togglePanel, configurationOnly, distributionTarget }) {
+  open, collapseDisabled, togglePanel, configurationOnly, parameterConfig }) {
   const mapping = project.mapping;
   const registry = new Map();
   const section = useRef(null);
+  const [direct, setDirect] = useState(null);
+  const editor = parameterConfig?.editor;
+  const selectedParameter = editor && focus.length === 1 && focus[0].type === 'parameter' ? focus[0].parameter : null;
+  function editParameter(parameter) {
+    const value = editor.sources[parameter] ? resolve(editor.sources[parameter]) : editor.parameters[parameter];
+    setDirect({ editor:editor.key, kind:editor.kind, parameter, text:Number.isFinite(value) ? String(value) : '' });
+  }
+  function editDistribution(input, label, kind) {
+    setDirect(null);
+    parameterConfig.openParameters(input, label, kind);
+  }
   const pendingSelection = useRef(null);
   useLayoutEffect(() => {
     if (!pendingSelection.current) return;
@@ -59,8 +71,8 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     keyOf(scenario.sources[keyOf(input)]) === keyOf(input)));
 
   function cell(table, row, col, title, ref, patch, { type = 'numeric', required = false, show, pairing, column = false,
-    contextSheet = primarySheet, scope, actions, className, inputTarget, context, scenario, scenarioHeader } = {}) {
-    const target = { id: table + ':' + row + ':' + col, table, row, col, title, ref, patch, type, required, pairing, inputTarget, context, scenario, scenarioHeader };
+    contextSheet = primarySheet, scope, actions, className, inputTarget, context, scenario, scenarioHeader, parameter } = {}) {
+    const target = { id: table + ':' + row + ':' + col, table, row, col, title, ref, patch, type, required, pairing, inputTarget, context, scenario, scenarioHeader, parameter };
     registry.set(target.id, target);
     const value = resolve(ref);
     const invalid = Boolean(ref && (type === 'label' ? typeof value !== 'string' || !value.trim() :
@@ -86,7 +98,10 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       data-status={status} data-review={review.includes(target.id) || undefined}
       data-mapping-id={target.id} data-range={range ?? undefined}
       tabIndex={0} aria-label={label + (ref ? ' · ' + addressOf(ref) : '')}
-      aria-selected={active} onClick={select} onKeyDown={(event) => {
+      aria-selected={active} onClick={select}
+      onDoubleClick={parameter && !preview ? () => editParameter(parameter) : undefined}
+      onKeyDown={(event) => {
+        if (parameter && event.key === 'F2' && !preview) { event.preventDefault(); editParameter(parameter); return; }
         if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); select(event); }
       }}>
       {display}{actions}{detail && <span className="mapping-tooltip" aria-hidden="true">{detail}</span>}
@@ -122,6 +137,43 @@ export default function Configuration({ project, resolve, inspect, editing, focu
         {focus.length === 1 && focus[0].ref && !focus[0].required && <button onClick={clear}>Clear mapping</button>}
         {canRetain && <button onClick={retainAssumption}>Keep current assumption</button>}
       </div>}
+    {editor && <div className="simulation-parameter-editor" role="dialog" aria-labelledby="parameter-editor-title">
+      <h3 id="parameter-editor-title">{editor.label} · {distributionNames[editor.kind]}</h3>
+      <p className="note">{editor.kind === 'pert' ? 'Beta-PERT uses a fixed shape weight of 4. ' : ''}
+        {editor.units === 'percent' ? 'Percent units: enter 6% or 0.06.' : 'Values use the input’s workbook units.'}</p>
+      <div className="table-wrap"><table className="mapping-table" aria-label="Distribution parameter cells">
+        <thead><tr>{parameterFields[editor.kind].map(([key,title]) => <th key={key} scope="col">{title}</th>)}</tr></thead>
+        <tbody><tr>{parameterFields[editor.kind].map(([key,title], col) => {
+          const ref = editor.sources[key];
+          return cell('parameters', 1, col, title, ref, null, { parameter:key, type:'parameter', required:true,
+            show:displayParameter(ref ? resolve(ref) : editor.parameters[key], editor.units) });
+        })}</tr></tbody>
+      </table></div>
+      {direct?.editor === editor.key && direct.kind === editor.kind && <form onSubmit={event => {
+        event.preventDefault();
+        try {
+          const sources = {...editor.sources};
+          delete sources[direct.parameter];
+          parameterConfig.changeParameters({...editor.parameters, [direct.parameter]:readParameter(direct.text, editor.units)}, sources);
+          setDirect(null);
+        } catch (failure) { parameterConfig.setError(failure.message); }
+      }}>
+        <label>Edit {parameterFields[editor.kind].find(([key]) => key === direct.parameter)[1]}
+          <input type="text" inputMode="decimal" autoFocus value={direct.text} onChange={event =>
+            setDirect({...direct, text:event.target.value})}/>
+        </label>
+        <button type="submit">Set value</button>
+        <button type="button" onClick={() => setDirect(null)}>Cancel entry</button>
+      </form>}
+      <p className="note">Select parameter cells, then select matching worksheet cells. Use Shift to select a range. Use F2 or Edit value for direct entry.</p>
+      {error && <p role="alert" className="configuration-error">{error}</p>}
+      <div className="simulation-parameter-actions">
+        <button type="button" disabled={!selectedParameter || Boolean(preview)} onClick={() => editParameter(selectedParameter)}>Edit value</button>
+        <button type="button" disabled={!editor.history.length} onClick={() => { setDirect(null); parameterConfig.undoParameters(); }}>Undo parameter edit</button>
+        <button type="button" disabled={Boolean(preview) || Boolean(direct)} onClick={parameterConfig.applyParameters}>Apply</button>
+        <button type="button" onClick={() => { setDirect(null); parameterConfig.closeParameters(); }}>Cancel</button>
+      </div>
+    </div>}
     {preview && <MappingPreview preview={preview} panel={section} apply={applyPreview} cancel={cancelPreview}
       toggle={toggleSuggestion} resolve={resolve} inspect={inspect}/>}
     <details open><summary>{configurationOnly ? "Uncertain Variables & Distributions" : "Uncertain Variables & Scenarios"}</summary>
@@ -130,12 +182,13 @@ export default function Configuration({ project, resolve, inspect, editing, focu
           'scenarios:0:' + (mapping.scenarios.length + 2)), mapping.scenarios.length >= 20)}
       </div>}
       {primarySheet && <p className="note mapping-worksheet">Worksheet: {primarySheet}</p>}
-      <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label={configurationOnly ? "Uncertain Variables" : "Uncertain Variables and Scenarios"}>
+      <div className="table-wrap"><table className={'mapping-table compact-mapping' + (configurationOnly ? ' simulation-distribution-table' : '')} aria-label={configurationOnly ? "Uncertain Variables" : "Uncertain Variables and Scenarios"}>
         <thead><tr><th className="mapping-group" scope="colgroup" colSpan={2}>Variables</th>
+          {parameterConfig && <th scope="colgroup" colSpan={2} className="mapping-group scenario-divider">Distributions</th>}
           {mapping.scenarios.length > 0 && <th scope="colgroup" colSpan={mapping.scenarios.length} className="mapping-group scenario-divider">Scenarios</th>}</tr>
         <tr><th scope="col">Label</th><th scope="col">Input {hasSharedInput && <span tabIndex={0} className="mapping-info"
           data-tooltip="A model input may also supply a scenario assumption. The Coach supports this relationship automatically."
-          aria-label="A model input may also supply a scenario assumption. The Coach supports this relationship automatically.">ⓘ</span>}</th>{mapping.scenarios.map((item, i) =>
+          aria-label="A model input may also supply a scenario assumption. The Coach supports this relationship automatically.">ⓘ</span>}</th>{parameterConfig && <><th scope="col">Type</th><th scope="col">Parameters</th></>}{mapping.scenarios.map((item, i) =>
           cell('scenarios', 0, i + 2, 'Scenario name ' + (i + 1), item.name, field('scenarios', i, 'name'),
             { scope: 'col', className: i === 0 ? 'scenario-divider' : undefined, type: 'label', show: scenarioName(item, i),
               column: Boolean(hasScenarioMapping(item)), scenarioHeader: i,
@@ -143,6 +196,8 @@ export default function Configuration({ project, resolve, inspect, editing, focu
         <tbody>{mapping.variables.map((item, i) => {
           const name = resolve(item.label) || item.input?.cell || 'Variable ' + (i + 1);
           const indicator = inspect(item.input)?.formula !== undefined;
+          const applied = item.input && parameterConfig?.distributions[keyOf(item.input)];
+          const kind = applied?.kind ?? 'triangular';
           return <tr key={i}>
             {cell('scenarios', i + 1, 0, 'Label for ' + name, item.label, field('variables', i, 'label'), { type: 'label', show: resolve(item.label) || '—',
               scope: 'row', pairing: pair('scenarios', i + 1, 1, 'variables', i, 'label', replaceInput('variables', i)),
@@ -150,6 +205,23 @@ export default function Configuration({ project, resolve, inspect, editing, focu
           {cell('scenarios', i + 1, 1, 'Variable input for ' + name, item.input, replaceInput('variables', i), { type: 'variable', required: true,
             inputTarget: { group: 'variables', index: i }, context: resolve(item.label) || 'Variable ' + (i + 1),
             pairing: pair('scenarios', i + 1, 0, 'variables', i, 'input', field('variables', i, 'label')) })}
+          {parameterConfig && <>
+            <td className="scenario-divider"><select aria-label={'Distribution for ' + name}
+              data-tooltip={kind === 'pert' ? 'Beta-PERT uses a fixed shape weight of 4.' :
+                kind === 'normal' ? 'Normal uses a mean and standard deviation.' :
+                kind === 'uniform' ? 'Uniform gives equal density between the bounds.' : 'Triangular uses a minimum, most likely value and maximum.'}
+              value={editor && editor.key === keyOf(item.input) ? editor.kind : kind} disabled={!item.input || indicator || Boolean(editor) || Boolean(preview)}
+              onChange={event => editDistribution(item.input, name, event.target.value)}>
+              {Object.entries(distributionNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></td>
+            <td><button type="button" className="simulation-parameter-summary" aria-label={'Parameters for ' + name}
+              disabled={!item.input || indicator || Boolean(editor) || Boolean(preview)}
+              onClick={() => editDistribution(item.input, name, kind)}>
+              {applied ? parameterFields[kind].map(([key, title]) =>
+                ({minimum:'Min', mode:'Likely', maximum:'Max', standardDeviation:'SD'}[key] ?? title) + ': ' + displayParameter(applied.sources?.[key] ? resolve(applied.sources[key]) : applied.parameters[key],
+                  applied.units ?? (inspect(item.input)?.format?.includes('%') ? 'percent' : 'number'))).join(' · ') : 'Set parameters'}
+            </button></td>
+          </>}
           {mapping.scenarios.map((scenario, j) => {
             const ref = scenario.sources[keyOf(item.input)];
             const className = j === 0 ? 'scenario-divider' : undefined;
@@ -161,7 +233,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       </table></div>
       {icon('plus', 'Add variable', () => append('variables', { input: null, label: null },
         'scenarios:' + (mapping.variables.length + 1) + ':1'), mapping.variables.length >= 12)}
-      {configurationOnly && <div ref={distributionTarget}/>}
+
     </details>
     <details open><summary>Decision Variables</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Decision Variables">
@@ -205,8 +277,8 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     </details>
     <div className="configuration-confirm">
       <span role="status">{project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
-      {configurationOnly ? <button type="button" data-independent-control
-        disabled={!canCalculate || Boolean(preview)} onClick={confirm}>Confirm mappings</button> :
+      {configurationOnly ? <IconAction icon="check" label="Confirm mappings" data-independent-control
+        disabled={!canCalculate || Boolean(preview)} onClick={confirm}>Confirm configuration</IconAction> :
         <IconAction data-independent-control icon="check" label="Confirm Configuration" data-confirmed={project.confirmed}
           disabled={!canCalculate || Boolean(preview)} onClick={confirm}/>}
     </div>

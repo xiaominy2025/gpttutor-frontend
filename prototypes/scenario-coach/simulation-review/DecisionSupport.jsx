@@ -53,7 +53,7 @@ export default function DecisionSupport({ evidence, notes, setNotes, runKey, ass
           {notes.context.trim() && paragraphs(notes.context)}
         </section>
         <section><h2>Assumptions</h2><p>{evidence.draws} draws per alternative · Seed {evidence.seed} · Independent inputs</p>
-          {assumptions.map(({ label, distribution, formatted }, i) => <p key={i}>{label} · {distribution.kind} · {formatted}</p>)}
+          {assumptions.map(({ label, distributionName, formatted }, i) => <p key={i}>{label} · {distributionName} · {formatted}</p>)}
         </section>
         <section><h2>Simulation results</h2><table><thead><tr>
           {['Decision','Expected','Lower','Upper','Target probability'].map(label => <th key={label}>{label}</th>)}

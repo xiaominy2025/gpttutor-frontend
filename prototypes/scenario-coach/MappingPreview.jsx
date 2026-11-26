@@ -47,7 +47,7 @@ export default function MappingPreview({ preview, panel, apply, cancel, toggle, 
   const explicit = preview.stage === 'explicit';
   const suggestions = explicit ? [] : [...preview.variableSuggestions, ...preview.scenarios.suggestions];
   const single = suggestions.length === 1;
-  const heading = explicit ? 'Review batch assignments' : single ? 'Suggested mapping' : 'Suggested mappings';
+  const heading = explicit ? (preview.parameterMapping && !preview.batch ? 'Review parameter assignment' : 'Review batch assignments') : single ? 'Suggested mapping' : 'Suggested mappings';
   const suggestionIds = suggestions.map(({ id }) => id).join(' ');
   const anchorIds = preview.anchorIds;
   useLayoutEffect(() => {
@@ -80,7 +80,7 @@ export default function MappingPreview({ preview, panel, apply, cancel, toggle, 
   const address = ({ previous, ref }) => <>{previous && <small>From {previous.cell}</small>}{ref.cell}</>;
   const describe = ({ role, context, explicit }) => context || role + ' for ' + explicit.cell;
   const item = suggestions[0];
-  return <div ref={dialog} className="mapping-preview" data-suggestions={!explicit} data-single={single}
+  return <div ref={dialog} className="mapping-preview" data-suggestions={!explicit} data-single={single} data-parameter={preview.parameterMapping || undefined}
     role="dialog" aria-labelledby="mapping-preview-title">
     <strong id="mapping-preview-title">{heading}</strong>
     <div className="mapping-preview-body">
