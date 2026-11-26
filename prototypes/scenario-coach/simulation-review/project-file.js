@@ -5,10 +5,15 @@ import { readWorkbook } from '../workbook.js';
 import { keyOf } from '../mapped-analysis.js';
 import { resolvedDistribution, validateDistribution } from './distributions.js';
 import { createRandom, parseAlternatives } from './simulation-engine.js';
+import { simulationRuns } from './run-settings.js';
 
 const application = 'engent-labs-simulation-coach';
 const scenario = 'engent-labs-scenario-coach';
 const bounded = (value, limit) => typeof value === 'string' && value.length <= limit;
+function validateSeed(seed) {
+  if (!bounded(seed, 20) || !/^\d+$/.test(seed.trim())) throw Error('Invalid saved simulation seed.');
+  createRandom(Number(seed));
+}
 
 export function serializeSimulation(book, workspace, notes, session) {
   return JSON.stringify({ application, version: 1, file: { name: book.file.name, data: encodeWorkbook(book.bytes) },
@@ -21,6 +26,8 @@ export async function openSimulation(text) {
   if (data?.application !== application || data.version !== 1) throw Error('Choose a version 1 Simulation Coach project.');
   const { file, workspace, notes, session } = data;
   await openProject(JSON.stringify({ application: scenario, version: 3, file, workspace }));
+  if (workspace.simulationRuns !== undefined && !bounded(workspace.simulationRuns, 20)) throw Error('Invalid simulation run count.');
+  if (workspace.simulationSeed !== undefined) validateSeed(workspace.simulationSeed);
   if ((workspace.confirmed && workspace.mapping.inputs.length > 1) || workspace.mapping.scenarios.length) throw Error('Invalid Simulation mappings.');
   if (!notes || !bounded(notes.context, businessContextLimit) || !bounded(notes.actions, managementActionsLimit) ||
       (notes.advice !== null && (!notes.advice || !bounded(notes.advice.key, 16000) || !bounded(notes.advice.text, 3000) ||
@@ -87,12 +94,20 @@ export async function openSimulation(text) {
     if (!view || !Number.isInteger(view.coverage) || view.coverage < 50 || view.coverage > 99 ||
         !['min','max'].includes(view.direction) || !Number.isInteger(view.selected) || view.selected < 0 || view.selected >= 6 ||
         !bounded(view.targetText, 100) || (view.targetText && !Number.isFinite(Number(view.targetText)))) throw Error('Invalid result display settings.');
+    if (session.comparison !== undefined && typeof session.comparison !== 'boolean') throw Error('Invalid saved comparison mode.');
+    session.comparison ??= Boolean(workspace.mapping.inputs.length && session.alternativeText.trim());
     if (session.replay) {
-      const decisions = workspace.mapping.inputs.length ? parseAlternatives(session.alternativeText) : [null];
-      if (!workspace.confirmed || !session.independent || !keys.every(key => session.confirmed[key]) || !/^\d+$/.test(session.seedText.trim()) ||
-          !/^\d+$/.test(session.drawText.trim()) || Number(session.drawText) < 2 || Number(session.drawText) > 20000 ||
-          view.selected >= decisions.length) throw Error('Invalid saved run.');
-      createRandom(Number(session.seedText));
+      const count = session.comparison && workspace.mapping.inputs.length ? parseAlternatives(session.alternativeText).length : 1;
+      if (!workspace.confirmed || !session.independent || !keys.every(key => session.confirmed[key]) ||
+          (session.comparison && !workspace.mapping.inputs.length) || view.selected >= count ||
+          (workspace.simulationSeed !== undefined && workspace.simulationSeed !== session.seedText) ||
+          (workspace.simulationRuns !== undefined && workspace.simulationRuns !== session.drawText)) throw Error('Invalid saved run.');
+      simulationRuns(session.drawText);
+      validateSeed(session.seedText);
+    }
+    workspace.simulationRuns ??= session.drawText;
+    if (session.seedText.trim() && /^\d+$/.test(session.seedText.trim()) && Number(session.seedText) <= 0xFFFFFFFF) {
+      workspace.simulationSeed ??= session.seedText;
     }
   }
   return { file, bytes, sheets, workspace, notes, session };

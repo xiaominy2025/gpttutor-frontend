@@ -12,6 +12,7 @@ import { useWorkspaceTooltips } from '../workspace-tooltips.js';
 import IconAction from '../IconAction.jsx';
 import SimulationGroups, { simulationViews } from './SimulationGroups.jsx';
 import DecisionSupport from './DecisionSupport.jsx';
+import { defaultSimulationRuns } from './run-settings.js';
 import '../style.css';
 import '../workspace.css';
 import './review.css';
@@ -23,6 +24,7 @@ function Review() {
   const projectInput = useRef(null);
   const [book, setBook] = useState(null);
   const [restored, setRestored] = useState(null);
+  const [runRequest, setRunRequest] = useState(0);
   const [notes, setNotes] = useState({ context: '', actions: '', advice: null });
   const [project, setProject] = useState(null);
   const [error, setError] = useState('');
@@ -42,6 +44,7 @@ function Review() {
         const loaded = await openSimulation(await file.text());
         setBook({ file: loaded.file, bytes: loaded.bytes, sheets: loaded.sheets, revision: ++revision.current });
         setProject(loaded.workspace);
+        setRunRequest(0);
         setNotes(loaded.notes);
         setRestored(loaded.session);
         return;
@@ -53,6 +56,7 @@ function Review() {
       setRestored(null);
       setNotes({ context: '', actions: '', advice: null });
       setProject({ mapping, edits: [], confirmed: false });
+      setRunRequest(0);
       setBook({ file, bytes, sheets, revision: ++revision.current });
     } catch (failure) {
       setError(failure.message);
@@ -104,13 +108,14 @@ function Review() {
       {!book && <p className="note">Solver add-in formulas need a compatible teaching copy.</p>}
       {error && <p className="configuration-error" role="alert">{error}</p>}
       {book && <MappedWorkspace key={book.revision} {...book} project={project} update={updateProject}
-        onCorrectionPending={setPendingCorrection} upload={fileLine}
+        onCorrectionPending={setPendingCorrection} upload={fileLine} onSimulationRun={() => setRunRequest(count => count + 1)}
         renderSimulationGroups={props => <>
           <SimulationGroups {...props}/>
           {!project.confirmed && <DecisionSupport slots={props.slots} {...{ notes, setNotes, fileToolbar }}/>}
         </>} simulationViews={simulationViews}
         distributionPanel={(props) => <SimulationSession key={JSON.stringify([props.mapping, props.edits])}
-          {...props} sourceSheets={book.sheets} {...{ book, pendingCorrection, restored, notes, setNotes, fileToolbar }} save={session => saveSimulation(book, project, notes, session)}/>}/>}
+          {...props} runRequest={runRequest} drawText={project.simulationRuns ?? defaultSimulationRuns}
+          seedText={project.simulationSeed ?? ''} sourceSheets={book.sheets} {...{ book, pendingCorrection, restored, notes, setNotes, fileToolbar }} save={session => saveSimulation(book, project, notes, session)}/>}/>}
 
     </main>
   </>;

@@ -89,3 +89,4 @@
   .simulation-distribution-table thead tr:nth-child(2) :nth-child(3) { width:24%; }
   .simulation-parameter-summary { font-size:.78rem; }
 }
+.simulation-runs input { max-width:9rem; }

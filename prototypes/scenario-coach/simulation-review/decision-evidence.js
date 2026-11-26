@@ -16,7 +16,7 @@ export function decisionEvidence(result, view, output, labels, decision) {
   }));
   return { output, decision, coverage, direction, target, selected, alternatives,
     draws: result.draws, seed: result.seed, algorithm: result.samplingVersion,
-    matchedDraws: Boolean(decision), independentInputs: true,
+    matchedDraws: Boolean(decision && result.series.length > 1), independentInputs: true,
     sensitivity: result.series[selected].sensitivity.map((rho, i) => ({ label: labels[i], rho }))
       .sort((a,b) => Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0)) };
 }
@@ -43,7 +43,7 @@ export function discoverInsights(evidence, format, alternative, chance) {
     [{ text: strongest ? strongest.label + ' has the strongest observed monotonic association (Spearman ' + strongest.rho.toFixed(3) +
       '). Investigate the assumptions behind this association. Rank correlation cannot establish causality or reliably detect reversals and interactions.' :
       'No nonzero rank association was observed. Reversals and interactions can still matter.' }],
-    comparisonText ? [{ text: comparisonText }] : [{ text: 'Map a decision input and run alternatives to compare trade-offs.' }],
+    comparisonText ? [{ text: comparisonText }] : [{ text: evidence.decision ? 'Run alternatives to compare trade-offs.' : 'Map a decision input to compare trade-offs.' }],
   ] };
 }
 

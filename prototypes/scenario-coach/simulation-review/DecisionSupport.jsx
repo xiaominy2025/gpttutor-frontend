@@ -8,6 +8,7 @@ import { checkWorkbook } from '../workbook-state.js';
 import { downloadWorkbook } from '../workbook-export.js';
 import { advisorEnvelope, discoverInsights, fixturePerspective, questions } from './decision-evidence.js';
 import { simulationWorksheets } from './report-rows.js';
+import { independenceStatement } from './run-settings.js';
 
 const paragraphs = text => text.split(/\n\s*\n/).map((part,i) => <p key={i} className="report-paragraph">{part}</p>);
 
@@ -52,7 +53,7 @@ export default function DecisionSupport({ evidence, notes, setNotes, runKey, ass
           <p>{evidence.target === null ? 'Target unspecified' : 'Target ' + format(evidence.target)} · Central coverage {evidence.coverage}%</p>
           {notes.context.trim() && paragraphs(notes.context)}
         </section>
-        <section><h2>Assumptions</h2><p>{evidence.draws} draws per alternative · Seed {evidence.seed} · Independent inputs</p>
+        <section><h2>Assumptions</h2><p>{evidence.draws} simulation runs · Seed {evidence.seed}. {independenceStatement}</p>
           {assumptions.map(({ label, distributionName, formatted }, i) => <p key={i}>{label} · {distributionName} · {formatted}</p>)}
         </section>
         <section><h2>Simulation results</h2><table><thead><tr>

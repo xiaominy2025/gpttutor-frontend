@@ -31,7 +31,7 @@ const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, 
 
 export default function Configuration({ project, resolve, inspect, editing, focus, choose, chooseColumn, preview,
   applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
-  open, collapseDisabled, togglePanel, configurationOnly, parameterConfig, worksheetSelected }) {
+  open, collapseDisabled, togglePanel, configurationOnly, parameterConfig, worksheetSelected, simulationSettings }) {
   const mapping = project.mapping;
   const registry = new Map();
   const section = useRef(null);
@@ -339,9 +339,16 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       {icon('plus', 'Add output', () => append('secondary', { label: null, cells: [] },
         'outputs:' + (mapping.secondary.length + 1) + ':1'), mapping.secondary.length >= 5)}
     </details>
+    {simulationSettings && <details open><summary>Simulation Settings</summary>
+      <label className="simulation-runs">Simulation runs
+        <input inputMode="numeric" maxLength={20} value={simulationSettings.drawText} onChange={event => simulationSettings.change(event.target.value)}/>
+      </label>
+      <p className="note" tabIndex={0} data-tooltip={simulationSettings.independenceTooltip}>{simulationSettings.independenceStatement}</p>
+    </details>}
     <div className="configuration-confirm">
-      <span role="status">{project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
-      <IconAction data-independent-control icon="check" label="Confirm Configuration" data-confirmed={project.confirmed}
+      <span role="status">{simulationSettings ? 'Confirm & run simulation' : project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
+      <IconAction data-independent-control icon="check" label={simulationSettings ? 'Confirm & run simulation' : 'Confirm Configuration'}
+        data-confirmed={simulationSettings ? simulationSettings.ready && canCalculate && !preview : project.confirmed}
         disabled={!canCalculate || Boolean(preview)} onClick={confirm}/>
     </div>
     </div>

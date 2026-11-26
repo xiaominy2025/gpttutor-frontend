@@ -20,9 +20,9 @@ export function validSimulationAdvisorRequest(value) {
     (facts.target !== null && !finite(facts.target)) || !Number.isInteger(facts.draws) || facts.draws < 2 || facts.draws > 20000 ||
     !Number.isInteger(facts.seed) || facts.seed < 0 || facts.seed > 0xffffffff ||
     facts.algorithm !== 'mulberry32-box-muller-v1' || facts.independentInputs !== true ||
-    facts.matchedDraws !== (facts.decision !== null)) return false;
+    facts.matchedDraws !== (facts.decision !== null && facts.alternatives?.length > 1)) return false;
   const rows = facts.alternatives;
-  if (!Array.isArray(rows) || (facts.decision === null ? rows.length !== 1 : rows.length < 2 || rows.length > 6) ||
+  if (!Array.isArray(rows) || (facts.decision === null ? rows.length !== 1 : rows.length < 1 || rows.length > 6) ||
       !Number.isInteger(facts.selected) || facts.selected < 0 || facts.selected >= rows.length ||
       !rows.every(row => exact(row, ['value', ...metricNames]) &&
         (facts.decision === null ? row.value === null : finite(row.value)) &&

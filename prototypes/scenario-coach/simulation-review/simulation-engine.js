@@ -48,6 +48,12 @@ export function parseAlternatives(text) {
   return values.sort((a, b) => a < b ? -1 : Number(a > b));
 }
 
+export function validateSimulationWorkload(formulas, uncertainties, alternatives, draws) {
+  if (Math.max(formulas, uncertainties, 1) * alternatives * draws > workBudget || alternatives * draws > 1_000_000) {
+    throw Error('This run exceeds the local prototype work budget. Reduce simulation runs or decision alternatives.');
+  }
+}
+
 export function runSimulation({ sheets, uncertainties, decision, alternatives, output, draws, seed }, progress = () => {}) {
   if (!Number.isSafeInteger(draws) || draws < 2) throw Error('Enter a whole number of draws, at least 2.');
   if (draws > 20_000) throw Error('Use at most 20,000 draws per alternative. This run exceeds the local work budget.');
@@ -60,10 +66,7 @@ export function runSimulation({ sheets, uncertainties, decision, alternatives, o
       values.some(value => !Number.isFinite(value)) || new Set(values).size !== values.length)) {
     throw Error('Use 2 to 6 distinct finite decision values.');
   }
-  if (Math.max(engine.formulaKeys.length, uncertainties.length, 1) * values.length * draws > workBudget ||
-      values.length * draws > 1_000_000) {
-    throw Error('This run exceeds the local prototype work budget. Reduce draws or decision alternatives.');
-  }
+  validateSimulationWorkload(engine.formulaKeys.length, uncertainties.length, values.length, draws);
 
   const keys = new Set();
   for (const { sheet, cell } of [...uncertainties.map(({ input }) => input), ...(decision ? [decision] : [])]) {

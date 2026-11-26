@@ -8,16 +8,16 @@ import IconAction from '../IconAction.jsx';
 import { parseAlternatives } from './simulation-engine.js';
 import DecisionSupport from './DecisionSupport.jsx';
 import { parameterFields, distributionNames } from './distributions.js';
+import { simulationRuns } from './run-settings.js';
 
-export default function SimulationSession({ mapping, resolve, inspect, edits, distributions, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, save, book, fileToolbar }) {
+export default function SimulationSession({ mapping, resolve, inspect, edits, distributions, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, save, book, fileToolbar, runRequest, drawText, seedText }) {
   const confirmed = distributions;
-  const [drawText, setDrawText] = useState(restored?.drawText ?? '1000');
-  const [seedText, setSeedText] = useState(restored?.seedText ?? '');
   const [alternativeText, setAlternativeText] = useState(restored?.alternativeText ?? '');
-  const [independent, setIndependent] = useState(restored?.independent ?? false);
+  const [appliedAlternatives, setAppliedAlternatives] = useState('');
   const [status, setStatus] = useState('');
   const [result, setResult] = useState(null);
   const [running, setRunning] = useState(false);
+  const [comparisonAttempt, setComparisonAttempt] = useState(false);
   const [completed, setCompleted] = useState(0);
   const [view, setView] = useState(restored?.view ?? { coverage:80, selected:0, targetText:'', direction: mapping.direction });
   const worker = useRef(null);
@@ -30,30 +30,29 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
 
   useEffect(() => () => worker.current?.terminate(), []);
 
-  function invalidate(message = '') {
+  function cancel() {
     worker.current?.terminate();
     worker.current = null;
     setRunning(false);
-    setResult(null);
-    setStatus(message);
+    setStatus('Simulation canceled.');
   }
 
-  function submit(event) {
-    event?.preventDefault();
-    if (!ready || !independent || pendingCorrection || running) return;
+  function submit(comparisonText = '', replay = false) {
+    if (!ready || pendingCorrection || worker.current) return;
+    if (result && result.series.every(({invalid}) => invalid === 0) && appliedAlternatives === comparisonText) {
+      setStatus('');
+      return;
+    }
+    setComparisonAttempt(Boolean(comparisonText));
     try {
-      if (!/^\d+$/.test(drawText.trim()) || !/^\d+$/.test(seedText.trim())) {
-        throw Error('Enter a whole number for draws and a nonnegative whole number for the seed.');
-      }
-      const alternatives = decision ? parseAlternatives(alternativeText) : [];
+      const alternatives = comparisonText ? parseAlternatives(comparisonText) : [];
       const request = {
         sheets: editedSheets(sourceSheets, edits),
         uncertainties: mapping.variables.map(({ input }) => ({ input, distribution: confirmed[keyOf(input)] })),
-        decision, alternatives, output, draws: Number(drawText), seed: Number(seedText),
+        decision:comparisonText ? decision : undefined, alternatives, output, draws:simulationRuns(drawText), seed:Number(seedText),
       };
       const active = new Worker(new URL('./simulation-worker.js', import.meta.url), { type: 'module' });
       worker.current = active;
-      setResult(null);
       setStatus('');
       setRunning(true);
       setCompleted(0);
@@ -62,7 +61,12 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
         active.terminate();
         worker.current = null;
         setRunning(false);
-        setResult(result ?? null);
+        if (result) {
+          if (decision && !comparisonText) result.series[0].value = resolve(decision);
+          setAppliedAlternatives(comparisonText);
+          setResult(result);
+          if (!replay) setView(prior => ({...prior, selected:0}));
+        }
         setStatus(error ?? '');
       };
       active.onmessage = ({ data }) => {
@@ -73,19 +77,24 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
       active.onerror = () => finish({ error: 'The browser could not run the simulation Worker.' });
       active.postMessage(request);
     } catch (failure) {
-      invalidate(failure.message);
+      worker.current?.terminate();
+      worker.current = null;
+      setRunning(false);
+      setStatus(failure.message);
     }
   }
 
   useEffect(() => {
     if (resume.current) {
       resume.current = false;
-      submit();
-    }
-  }, []);
+      submit(restored.comparison ? restored.alternativeText : '', true);
+    } else if (runRequest) submit();
+  }, [runRequest]);
 
-  const session = { confirmed, drawText, seedText, alternativeText, independent, view, replay: Boolean(result) };
-  const runKey = JSON.stringify([confirmed, drawText, seedText, alternativeText, independent]);
+  const complete = result && result.series.every(({invalid}) => invalid === 0);
+  const session = { confirmed, drawText, seedText, alternativeText:appliedAlternatives || alternativeText,
+    comparison:Boolean(appliedAlternatives), independent:true, view, replay:Boolean(complete) };
+  const runKey = JSON.stringify([confirmed, drawText, seedText, appliedAlternatives, true]);
   const uncertaintyLabels = mapping.variables.map(({ input, label }) => resolve(label) || addressOf(input));
   const assumptions = mapping.variables.flatMap(({ input }, i) => {
     const distribution = confirmed[keyOf(input)];
@@ -102,38 +111,31 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
   const support = { book, edits, notes, setNotes, runKey, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
 
   return <>
-    {slots.simulationAlternatives && createPortal(decision ? <label>Alternatives for {decisionLabel}
-          <textarea rows="2" maxLength={1000} value={alternativeText} onChange={(event) => {
-            setAlternativeText(event.target.value);
-            setView(prior => ({ ...prior, selected: 0 }));
-            invalidate();
-          }} aria-describedby="decision-values-note"/>
-          <small id="decision-values-note">Enter at least two values, separated by commas, in underlying workbook units.
-            {' '}Reference value {formatExcelValue(resolve(decision), inspect(decision)?.format)}.</small>
-        </label> : <p className="note">Map a decision input to compare alternatives.</p>, slots.simulationAlternatives)}
+    {slots.simulationAlternatives && createPortal(decision ? <form onSubmit={event => {
+      event.preventDefault();
+      if (!alternativeText.trim()) { setComparisonAttempt(true); setStatus('Enter at least two numerical decision values, separated by commas.'); return; }
+      submit(alternativeText);
+    }}>
+      <label>Alternatives for {decisionLabel}
+        <textarea rows="2" maxLength={1000} value={alternativeText} onChange={event => setAlternativeText(event.target.value)}
+          aria-describedby="decision-values-note"/>
+      </label>
+      <p id="decision-values-note" className="note">Enter at least two values, separated by commas, in workbook units.
+        {' '}Current value {formatExcelValue(resolve(decision), inspect(decision)?.format)}.</p>
+      <button type="submit" disabled={running || pendingCorrection}>Compare alternatives</button>
+      {running && comparisonAttempt && <button type="button" onClick={cancel}>Cancel comparison</button>}
+      {status && comparisonAttempt && <p role={status === 'Simulation canceled.' ? 'status' : 'alert'}>{status}</p>}
+    </form> : <p className="note">Map a decision input to compare alternatives.</p>, slots.simulationAlternatives)}
     {slots.simulationControls && createPortal(<div className="simulation-run">
-      <p className="note">Primary outcome: {outputLabel} · {addressOf(output)}</p>
-      <form onSubmit={submit}>
-        <div className="simulation-run-fields">
-          <label>Draws per alternative<input inputMode="numeric" maxLength={20} value={drawText}
-            onChange={(event) => { setDrawText(event.target.value); invalidate(); }}/></label>
-          <label>Random seed<input inputMode="numeric" maxLength={20} value={seedText}
-            onChange={(event) => { setSeedText(event.target.value); invalidate(); }}/></label>
-        </div>
-        <label className="independence"><input type="checkbox" checked={independent}
-          onChange={(event) => { setIndependent(event.target.checked); invalidate(); }}/>
-          I confirm the uncertainty inputs can be sampled independently for this run.</label>
-        <p className="note">Normal inputs can draw values beyond the model’s practical range. Alternatives share the same uncertainty draws.</p>
-        <div className="simulation-confirm">
-          <button className="primary" type="submit" disabled={!ready || !independent || pendingCorrection || running}>Run simulation</button>
-          {running && <button type="button" onClick={() => invalidate('Simulation canceled.')}>Cancel</button>}
-          {!ready && <span>Confirm all uncertainty distributions.</span>}
-        </div>
-        {running && <p role="status">{completed === Number(drawText) ? "Summarizing outcomes…" : "Draws completed: " + completed.toLocaleString() + " of " + Number(drawText).toLocaleString()}</p>}
-        {result && <p role="status"><a href="#simulation-results">View simulation results</a></p>}
-        {status && <p role={status === 'Simulation canceled.' ? 'status' : 'alert'}>{status}</p>}
-      </form>
-      <SimulationViewControls {...{view,setView,outputLabel}} outputFormat={inspect(output)?.format}/>
+      {running && <div className="simulation-confirm">
+        <p role="status">{completed === Number(drawText) ? 'Summarizing outcomes…' : 'Simulation running · ' +
+          completed.toLocaleString() + ' of ' + Number(drawText).toLocaleString() + ' runs completed'}</p>
+        <button type="button" onClick={cancel}>Cancel simulation</button>
+      </div>}
+      {status && <p role={status === 'Simulation canceled.' ? 'status' : 'alert'}>{status}</p>}
+      {complete && !pendingCorrection ? <SimulationViewControls {...{view,setView,outputLabel}} outputFormat={inspect(output)?.format}/> :
+        !running && !status && <p className="note">{result ? 'Review invalid trials before exploring outcomes.' :
+          'Confirm & run simulation in Analysis Configuration.'}</p>}
     </div>, slots.simulationControls)}
     {fileToolbar && createPortal(<IconAction icon="save" label="Save Simulation project" disabled={pendingCorrection || running}
       onClick={() => save(session)}/>, fileToolbar)}

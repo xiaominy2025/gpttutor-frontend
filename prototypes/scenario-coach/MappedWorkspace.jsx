@@ -14,6 +14,8 @@ import { decisionValue, resetDecision, suggestedDecision } from './de-risking.js
 import { scenarioRange, staticSensitivity } from './current-sensitivity.js';
 import Configuration from './Configuration.jsx';
 import { parameterFields, resolvedDistribution } from './simulation-review/distributions.js';
+import { defaultSimulationRuns, independenceStatement, independenceTooltip, simulationRuns } from './simulation-review/run-settings.js';
+import { validateSimulationWorkload } from './simulation-review/simulation-engine.js';
 import { carryReview, selectSinglePrimary } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
 import { planRelatedMappings } from './variable-pairing.js';
@@ -46,7 +48,7 @@ function useValidation(sheets, project, configurationOnly) {
   }, [sheets, edits, confirmed, mapping, configurationOnly]);
 }
 
-export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, distributionPanel, renderSimulationGroups, simulationViews }) {
+export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, distributionPanel, renderSimulationGroups, simulationViews, onSimulationRun }) {
   const configurationOnly = Boolean(distributionPanel);
   const [parameterEditor, setParameterEditor] = useState(null);
   const distributions = project.distributions ?? {};
@@ -448,38 +450,53 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       }
     } catch (failure) { setError(failure.message); }
   }
+  function validatedConfiguration() {
+    if (hasPending) throw Error('Confirm or discard worksheet corrections first.');
+    if (!validation.engine) throw Error(validation.workbookError);
+    const mapping = selectSinglePrimary(project.mapping, (ref) => Number.isFinite(resolve(ref)));
+    if (!(mapping.primaryChosen ?? project.confirmed) || !Number.isFinite(resolve(mapping.objective.cells[0]))) {
+      throw Error('Select a valid primary objective in Analysis Configuration.');
+    }
+    if (review.length) throw Error('Resolve the highlighted mapping relationships before confirming.');
+    validateUniqueInputs(mapping);
+    return mapping;
+  }
+
+  function validatedDistributions(mapping) {
+    const draws = simulationRuns(project.simulationRuns ?? defaultSimulationRuns);
+    validateSimulationWorkload(validation.engine.formulaKeys.length, mapping.variables.length, 1, draws);
+    if (mapping.inputs.length > 1) throw Error('Keep at most one decision variable for this prototype.');
+    const inputs = [...mapping.variables, ...mapping.inputs];
+    if (!mapping.variables.length || inputs.some(({ input }) =>
+      !input || !Number.isFinite(resolve(input)) || inspect(input)?.formula !== undefined)) {
+      throw Error('Map uncertainty and decision rows to numeric workbook inputs.');
+    }
+    if (mapping.secondary.some(({ cells }) => !Number.isFinite(resolve(cells[0])))) {
+      throw Error('Map each secondary output to a numeric workbook cell.');
+    }
+    if (parameterEditor) throw Error('Apply or cancel the distribution editor before confirming.');
+    return Object.fromEntries(mapping.variables.map(({input}) => {
+      const key = keyOf(input);
+      const distribution = distributions[key];
+      if (!distribution) throw Error('Apply distribution parameters for ' + addressOf(input) + '.');
+      const units = inspect(input)?.format?.includes('%') ? 'percent' : 'number';
+      if (distribution.units && distribution.units !== units) throw Error('Review the distribution units for ' + addressOf(input) + '.');
+      return [key, {...distribution, ...resolvedDistribution(distribution, resolve), units}];
+    }));
+  }
+
   function confirm() {
     try {
       if (hasPending) return;
-      if (!validation.engine) throw Error(validation.workbookError);
-      const mapping = selectSinglePrimary(project.mapping, (ref) => Number.isFinite(resolve(ref)));
-      if (!(mapping.primaryChosen ?? project.confirmed) || !Number.isFinite(resolve(mapping.objective.cells[0]))) {
-        throw Error('Select a valid primary objective in Analysis Configuration.');
-      }
-      if (review.length) throw Error('Resolve the highlighted mapping relationships before confirming.');
-      validateUniqueInputs(mapping);
+      const mapping = validatedConfiguration();
       if (configurationOnly) {
-        if (mapping.inputs.length > 1) throw Error('Keep at most one decision variable for this prototype.');
-        const inputs = [...mapping.variables, ...mapping.inputs];
-        if (!mapping.variables.length || inputs.some(({ input }) =>
-          !input || !Number.isFinite(resolve(input)) || inspect(input)?.formula !== undefined)) {
-          throw Error('Map uncertainty and decision rows to numeric workbook inputs.');
-        }
-        if (mapping.secondary.some(({ cells }) => !Number.isFinite(resolve(cells[0])))) {
-          throw Error('Map each secondary output to a numeric workbook cell.');
-        }
-        if (parameterEditor) throw Error('Apply or cancel the distribution editor before confirming.');
-        const confirmedDistributions = Object.fromEntries(mapping.variables.map(({input}) => {
-          const key = keyOf(input);
-          const distribution = distributions[key];
-          if (!distribution) throw Error('Apply distribution parameters for ' + addressOf(input) + '.');
-          const units = inspect(input)?.format?.includes('%') ? 'percent' : 'number';
-          if (distribution.units && distribution.units !== units) throw Error('Review the distribution units for ' + addressOf(input) + '.');
-          return [key, {...distribution, ...resolvedDistribution(distribution, resolve), units}];
-        }));
-        update({...project, mapping:{...mapping, primaryChosen:true}, distributions:confirmedDistributions, confirmed:true, review:[]});
+        const confirmedDistributions = validatedDistributions(mapping);
+        const simulationSeed = project.simulationSeed ?? String(crypto.getRandomValues(new Uint32Array(1))[0]);
+        update({...project, mapping:{...mapping, primaryChosen:true}, distributions:confirmedDistributions, confirmed:true,
+          simulationSeed, review:[]});
         setActivePanel(null); clearSelection();
         setGroups({ results:true, decision:true, advisor:true });
+        onSimulationRun();
         return;
       }
       const next = createAnalysis(validation.engine, validation.sheets, mapping);
@@ -538,6 +555,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   });
   function setColumnWidth(i, width) {
     setColumnWidths((prior) => ({ ...prior, [sheetName]: { ...prior[sheetName], [i]: clampWidth(width) } }));
+  }
+
+  let readyToRun = false;
+  if (configurationOnly && !preview && !targets.length) {
+    try { validatedDistributions(validatedConfiguration()); readyToRun = true; }
+    catch { /* Confirmation can show the unmet requirement. */ }
   }
 
   const exportToolbar = document.getElementById('scenario-project-exports');
@@ -601,6 +624,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           try { propose([{ target: targets[0], ref: null }]); } catch (failure) { setError(failure.message); }
         }}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
+        simulationSettings={configurationOnly ? {drawText:project.simulationRuns ?? defaultSimulationRuns,
+          change:simulationRuns => update({...project, simulationRuns, confirmed:false}),
+          independenceStatement, independenceTooltip, ready:readyToRun} : undefined}
         confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={configurationError}/>
       {configurationOnly && project.confirmed && confirmedValidation.engine && distributionPanel({
         mapping: project.mapping, edits: project.edits, resolve, inspect, slots: simulationSlots, distributions,

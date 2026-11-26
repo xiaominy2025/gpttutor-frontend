@@ -5,7 +5,7 @@ export function simulationWorksheets(evidence, assumptions, outputRef, decisionR
       ['Economic outcome', evidence.output], ['Decision input', evidence.decision ?? 'Workbook reference'],
       ['Objective direction', evidence.direction === 'min' ? 'At most' : 'At least'],
       ['Target', cell(evidence.target, outputRef)], ['Central coverage (%)', evidence.coverage],
-      ['Draws per alternative', evidence.draws], ['Random seed', evidence.seed], ['Sampling algorithm', evidence.algorithm],
+      ['Simulation runs', evidence.draws], ['Random seed', evidence.seed], ['Sampling algorithm', evidence.algorithm],
       ['Inputs sampled independently', 'Yes'], ['Matched draws across alternatives', evidence.matchedDraws ? 'Yes' : 'No'],
       [], ['Decision value', 'Expected outcome', 'Lower percentile', 'Upper percentile', 'Target probability (0–1)'],
       ...evidence.alternatives.map(({value,mean,low,high,probability}) =>
