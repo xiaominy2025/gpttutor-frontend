@@ -1,0 +1,28 @@
+.simulation-upload { display: block; margin-block: 1rem; }
+.simulation-distributions { margin-top: .65rem; }
+.simulation-distributions form label { display: grid; gap: .25rem; margin-bottom: .45rem; }
+.simulation-distributions input, .simulation-distributions select { width: 100%; min-width: 0; }
+.simulation-parameters { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: .35rem; }
+.simulation-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.simulation-preview { margin-top: 1rem; }
+.simulation-preview-controls, .simulation-metrics { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: end; }
+.simulation-preview-controls label { display: grid; gap: .25rem; }
+.simulation-metrics div { min-width: 8rem; }
+.simulation-metrics dd { margin: .15rem 0; font-weight: 700; }
+.simulation-plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1rem; }
+.simulation-plots figure { margin: 0; }
+.simulation-plots figcaption { font-weight: 700; }
+.simulation-plots svg { width: 100%; height: auto; }
+.simulation-plots svg text { fill: currentColor; font-size: 12px; }
+.simulation-plots svg .axis { stroke: #829eac; fill: none; }
+.simulation-plots svg .band { fill: #087167; fill-opacity: .18; }
+.simulation-plots svg .mean { fill: none; stroke: #087167; stroke-width: 3; }
+.simulation-plots svg .target { stroke: #295e7d; stroke-dasharray: 4 4; }
+.simulation-plots svg .frequency { fill: #295e7d; }
+
+.simulation-review :is(.workspace-controls, .workspace-output) { grid-template-columns: minmax(0, 1fr); }
+.simulation-distributions th { overflow-wrap: anywhere; }
+.simulation-plots figure { min-width: 0; }
+.simulation-distributions .mapping-table { width: 100%; table-layout: fixed; }
+.simulation-distributions thead th:first-child { width: 35%; }
+.simulation-confirm button { max-width: 100%; }

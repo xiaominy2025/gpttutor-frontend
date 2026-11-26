@@ -28,7 +28,7 @@ const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, 
 
 export default function Configuration({ project, resolve, inspect, editing, focus, choose, chooseColumn, preview,
   applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
-  open, collapseDisabled, togglePanel }) {
+  open, collapseDisabled, togglePanel, configurationOnly }) {
   const mapping = project.mapping;
   const registry = new Map();
   const section = useRef(null);
@@ -124,13 +124,13 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       </div>}
     {preview && <MappingPreview preview={preview} panel={section} apply={applyPreview} cancel={cancelPreview}
       toggle={toggleSuggestion} resolve={resolve} inspect={inspect}/>}
-    <details open><summary>Uncertain Variables &amp; Scenarios</summary>
-      <div className="scenario-table-actions">
+    <details open><summary>{configurationOnly ? "Uncertain Variables" : "Uncertain Variables & Scenarios"}</summary>
+      {!configurationOnly && <div className="scenario-table-actions">
         {icon('plus', 'Add scenario', () => append('scenarios', { name: null, sources: {} },
           'scenarios:0:' + (mapping.scenarios.length + 2)), mapping.scenarios.length >= 20)}
-      </div>
+      </div>}
       {primarySheet && <p className="note mapping-worksheet">Worksheet: {primarySheet}</p>}
-      <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Uncertain Variables and Scenarios">
+      <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label={configurationOnly ? "Uncertain Variables" : "Uncertain Variables and Scenarios"}>
         <thead><tr><th className="mapping-group" scope="colgroup" colSpan={2}>Variables</th>
           {mapping.scenarios.length > 0 && <th scope="colgroup" colSpan={mapping.scenarios.length} className="mapping-group scenario-divider">Scenarios</th>}</tr>
         <tr><th scope="col">Label</th><th scope="col">Input {hasSharedInput && <span tabIndex={0} className="mapping-info"

@@ -28,24 +28,25 @@ import { buildInsights } from './insights.js';
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
   : value === null ? '#DIV/0!' : value ?? '';
 
-function useValidation(sheets, project) {
+function useValidation(sheets, project, configurationOnly) {
   const { edits, confirmed, mapping } = project ?? {};
   return useMemo(() => {
     if (!edits) return null;
     try {
       const workbook = checkWorkbook(sheets, edits);
       let analysis, mappingError, analysisError;
-      try { analysis = confirmed ? createAnalysis(workbook.engine, workbook.sheets, mapping) : null; }
+      try { analysis = confirmed && !configurationOnly ? createAnalysis(workbook.engine, workbook.sheets, mapping) : null; }
       catch (error) {
         if (error instanceof AnalysisEvaluationError) analysisError = error.message;
         else mappingError = error.message;
       }
       return { ...workbook, analysis, mappingError, analysisError };
     } catch (error) { return { sheets: editedSheets(sheets, edits), workbookError: error.message }; }
-  }, [sheets, edits, confirmed, mapping]);
+  }, [sheets, edits, confirmed, mapping, configurationOnly]);
 }
 
-export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload }) {
+export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, distributionPanel }) {
+  const configurationOnly = Boolean(distributionPanel);
   const [groups, setGroups] = useState(() => project.confirmed ? { results: true } : { model: true });
   const showModel = () => setGroups((prior) => ({ ...prior, model: true }));
   const [sheetName, setSheetName] = useState(() => {
@@ -82,8 +83,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const [decisionReset, setDecisionReset] = useState(0);
 
   const [curveKey, setCurveKey] = useState('');
-  const confirmedValidation = useValidation(sheets, project);
-  const draftValidation = useValidation(sheets, pendingEdits ? { ...project, edits: pendingEdits, confirmed: false } : null);
+  const confirmedValidation = useValidation(sheets, project, configurationOnly);
+  const draftValidation = useValidation(sheets, pendingEdits ? { ...project, edits: pendingEdits, confirmed: false } : null, configurationOnly);
   const validation = draftValidation ?? confirmedValidation;
   const { current } = validation;
   const configured = confirmedValidation.analysis;
@@ -346,11 +347,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       if (edits === project.edits) { finishCorrection(); return; }
       const checked = checkWorkbook(sheets, edits);
       let mappingError;
-      if (project.confirmed) {
+      if (project.confirmed && !configurationOnly) {
         try { createAnalysis(checked.engine, checked.sheets, project.mapping); }
         catch (failure) { if (!(failure instanceof AnalysisEvaluationError)) mappingError = failure.message; }
       }
-      update({ ...project, edits, confirmed: project.confirmed && !mappingError });
+      update({ ...project, edits, confirmed: project.confirmed && !configurationOnly && !mappingError });
       setTrial({}); setDecisionEdits({}); setCurveKey('');
       finishCorrection();
       if (mappingError) {
@@ -369,6 +370,19 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       }
       if (review.length) throw Error('Resolve the highlighted mapping relationships before confirming.');
       validateUniqueInputs(mapping);
+      if (configurationOnly) {
+        const inputs = [...mapping.variables, ...mapping.inputs];
+        if (!mapping.variables.length || inputs.some(({ input }) =>
+          !input || !Number.isFinite(resolve(input)) || inspect(input)?.formula !== undefined)) {
+          throw Error('Map uncertainty and decision rows to numeric workbook inputs.');
+        }
+        if (mapping.secondary.some(({ cells }) => !Number.isFinite(resolve(cells[0])))) {
+          throw Error('Map each secondary output to a numeric workbook cell.');
+        }
+        setMapping({ ...mapping, primaryChosen: true }, true);
+        setActivePanel(null); clearSelection();
+        return;
+      }
       const next = createAnalysis(validation.engine, validation.sheets, mapping);
       const variables = next.variables.filter(({ indicator }) => !indicator);
       setTrial((prior) => Object.fromEntries(variables.flatMap(({ key }) => {
@@ -468,11 +482,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
       }}/>
-    <WorkspaceViews visibility={{ model: groups.model, results: inputsOpen || sensitivityOpen, decision: decisionsOpen, advisor: advisorOpen }}
-      available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>
+    {!configurationOnly && <WorkspaceViews visibility={{ model: groups.model, results: inputsOpen || sensitivityOpen, decision: decisionsOpen, advisor: advisorOpen }}
+      available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>}
     <div className="workspace-group" data-group="model">
       <div className="workspace-controls">
-      <Configuration open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
+      <Configuration configurationOnly={configurationOnly} open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
         toggleSuggestion={toggleSuggestion} retainAssumption={() => {
@@ -485,6 +499,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         }}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
+      {configurationOnly && project.confirmed && confirmedValidation.engine && <div hidden={!groups.model || hasPending}>{distributionPanel({ mapping: project.mapping, edits: project.edits, resolve, inspect })}</div>}
       </div>
       <div className="workspace-output">
       <section data-workspace-panel="model">
@@ -556,6 +571,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       </section>
       </div>
     </div>
+    {!configurationOnly && <>
     <div className="workspace-group" data-group="results">
       <div className="workspace-controls">
       <section className="what-if-panel">
@@ -633,5 +649,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       </div>
     </div>
 
+    </>}
   </div>;
 }
