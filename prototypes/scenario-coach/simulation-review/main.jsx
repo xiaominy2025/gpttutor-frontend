@@ -7,13 +7,13 @@ import { readWorkbook } from '../workbook.js';
 import { discover } from '../discovery.js';
 import { proposedMapping } from '../proposed-decision.js';
 import { workbookSizeLimit } from '../model.js';
-import DistributionPanel from './DistributionPanel.jsx';
-import ResultsPreview from './ResultsPreview.jsx';
+import SimulationSession from './SimulationSession.jsx';
 import '../style.css';
 import '../workspace.css';
 import './review.css';
 
 function Review() {
+  const [resultContainer, setResultContainer] = useState(null);
   const [book, setBook] = useState(null);
   const [project, setProject] = useState(null);
   const [error, setError] = useState('');
@@ -47,7 +47,7 @@ function Review() {
     </EngentHeader>
     <main className="simulation-review">
       <h1>Simulation Coach</h1>
-      <p className="note">Configuration prototype. Workbook edits and confirmations last for this session.</p>
+      <p className="note">Local simulation prototype. Workbook corrections and confirmed inputs stay on this page.</p>
       <label className="simulation-upload">Upload an Excel workbook
         <input type="file" accept=".xlsx" disabled={busy || pendingCorrection} onChange={upload}/>
       </label>
@@ -55,8 +55,9 @@ function Review() {
       {error && <p className="configuration-error" role="alert">{error}</p>}
       {book && <MappedWorkspace key={book.revision} {...book} project={project} update={setProject}
         onCorrectionPending={setPendingCorrection} upload={<p className="file-line">{book.file.name}</p>}
-        distributionPanel={(props) => <DistributionPanel key={JSON.stringify([props.mapping, props.edits])} {...props}/>}/>}
-      <ResultsPreview/>
+        distributionPanel={(props) => <SimulationSession key={JSON.stringify([props.mapping, props.edits])}
+          {...props} sourceSheets={book.sheets} resultContainer={resultContainer} pendingCorrection={pendingCorrection}/>}/>}
+      <div ref={setResultContainer}/>
     </main>
   </>;
 }

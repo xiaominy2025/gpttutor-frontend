@@ -177,7 +177,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
         })}</tbody>
       </table></div>
       {icon('plus', 'Add decision variable', () => append('inputs', { input: null, label: null },
-        'decisions:' + mapping.inputs.length + ':1'), mapping.inputs.length >= 12)}
+        'decisions:' + mapping.inputs.length + ':1'), mapping.inputs.length >= (configurationOnly ? 1 : 12))}
     </details>
     <details open><summary>Objectives &amp; Outputs</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Objectives and Outputs">

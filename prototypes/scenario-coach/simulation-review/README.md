@@ -1,5 +1,7 @@
 # Simulation Coach Phase 1
 
+> Historical review. For the working simulation and current instructions, see [Phase 2 acceptance](PHASE-2.md).
+
 Local review under [Issue #26](https://github.com/xiaominy2025/gpttutor-frontend/issues/26). Baseline `a474965ac094d9e58424aec1262879f59bb8c322`, Scenario V0.93 Alpha. Platform direction follows [Playbook v2.3](https://github.com/xiaominy2025/gpttutor-frontend/blob/main/docs/ENGENTLABS_DEVELOPMENT_DEPLOYMENT_PLAYBOOK.md).
 
 ## Review locally

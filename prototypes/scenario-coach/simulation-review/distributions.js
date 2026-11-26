@@ -12,6 +12,14 @@ export function confirmDistribution(kind, draft) {
     }
     return [name, Number(text)];
   }));
+  return validateDistribution({ kind, parameters });
+}
+
+export function validateDistribution({ kind, parameters }) {
+  if (!Object.hasOwn(parameterFields, kind) || !parameters ||
+      parameterFields[kind].some(([name]) => !Number.isFinite(parameters[name]))) {
+    throw Error('Use a supported distribution with finite parameters.');
+  }
   if (kind === 'triangular') {
     const { minimum, mode, maximum } = parameters;
     if (!(minimum < maximum) || mode < minimum || mode > maximum) {

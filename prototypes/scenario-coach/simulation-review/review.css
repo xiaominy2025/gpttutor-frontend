@@ -26,3 +26,13 @@
 .simulation-distributions .mapping-table { width: 100%; table-layout: fixed; }
 .simulation-distributions thead th:first-child { width: 35%; }
 .simulation-confirm button { max-width: 100%; }
+.simulation-run { margin-top: .65rem; }
+.simulation-run-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-block: .6rem; }
+.simulation-run textarea { display: block; width: 100%; font: inherit; padding: .45rem .55rem; resize: vertical; border: 1px solid #829eac; border-radius: 6px; }
+.simulation-run .independence { display: flex; gap: .35rem; align-items: baseline; margin-top: .6rem; }
+.simulation-axis-label { text-align: center; font-size: .85rem; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .simulation-plots svg text { font-size: 15px; }
+  .simulation-preview .mapping-table { width: 100%; min-width: 0; table-layout: fixed; font-size: .79rem; }
+  .simulation-preview .mapping-table :is(th, td) { padding: .4rem .25rem; overflow-wrap: anywhere; }
+}

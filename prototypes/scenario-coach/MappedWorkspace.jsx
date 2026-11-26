@@ -371,6 +371,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       if (review.length) throw Error('Resolve the highlighted mapping relationships before confirming.');
       validateUniqueInputs(mapping);
       if (configurationOnly) {
+        if (mapping.inputs.length > 1) throw Error('Keep at most one decision variable for this prototype.');
         const inputs = [...mapping.variables, ...mapping.inputs];
         if (!mapping.variables.length || inputs.some(({ input }) =>
           !input || !Number.isFinite(resolve(input)) || inspect(input)?.formula !== undefined)) {
