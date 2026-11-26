@@ -28,7 +28,7 @@ const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, 
 
 export default function Configuration({ project, resolve, inspect, editing, focus, choose, chooseColumn, preview,
   applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
-  open, collapseDisabled, togglePanel, configurationOnly }) {
+  open, collapseDisabled, togglePanel, configurationOnly, distributionTarget }) {
   const mapping = project.mapping;
   const registry = new Map();
   const section = useRef(null);
@@ -124,7 +124,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       </div>}
     {preview && <MappingPreview preview={preview} panel={section} apply={applyPreview} cancel={cancelPreview}
       toggle={toggleSuggestion} resolve={resolve} inspect={inspect}/>}
-    <details open><summary>{configurationOnly ? "Uncertain Variables" : "Uncertain Variables & Scenarios"}</summary>
+    <details open><summary>{configurationOnly ? "Uncertain Variables & Distributions" : "Uncertain Variables & Scenarios"}</summary>
       {!configurationOnly && <div className="scenario-table-actions">
         {icon('plus', 'Add scenario', () => append('scenarios', { name: null, sources: {} },
           'scenarios:0:' + (mapping.scenarios.length + 2)), mapping.scenarios.length >= 20)}
@@ -161,6 +161,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       </table></div>
       {icon('plus', 'Add variable', () => append('variables', { input: null, label: null },
         'scenarios:' + (mapping.variables.length + 1) + ':1'), mapping.variables.length >= 12)}
+      {configurationOnly && <div ref={distributionTarget}/>}
     </details>
     <details open><summary>Decision Variables</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Decision Variables">
@@ -181,7 +182,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     </details>
     <details open><summary>Objectives &amp; Outputs</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Objectives and Outputs">
-        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" data-tooltip="Select the economic outcome that matters most to your decision.">Primary</th></tr></thead>
+        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" data-tooltip="Select the economic outcome that matters most to your decision.">{configurationOnly ? 'Primary economic outcome' : 'Primary'}</th></tr></thead>
         <tbody>{measure.map((item, i) => {
           const title = resolve(item.label) || '—';
           if (item.removed) return null;
@@ -204,8 +205,10 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     </details>
     <div className="configuration-confirm">
       <span role="status">{project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
-      <IconAction data-independent-control icon="check" label="Confirm Configuration" data-confirmed={project.confirmed} disabled={!canCalculate || Boolean(preview)}
-        onClick={confirm}/>
+      {configurationOnly ? <button type="button" data-independent-control
+        disabled={!canCalculate || Boolean(preview)} onClick={confirm}>Confirm mappings</button> :
+        <IconAction data-independent-control icon="check" label="Confirm Configuration" data-confirmed={project.confirmed}
+          disabled={!canCalculate || Boolean(preview)} onClick={confirm}/>}
     </div>
     </div>
   </section>;

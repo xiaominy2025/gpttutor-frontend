@@ -45,9 +45,14 @@ function useValidation(sheets, project, configurationOnly) {
   }, [sheets, edits, confirmed, mapping, configurationOnly]);
 }
 
-export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, distributionPanel }) {
+export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, distributionPanel, renderSimulationGroups, simulationViews }) {
   const configurationOnly = Boolean(distributionPanel);
-  const [groups, setGroups] = useState(() => project.confirmed && !configurationOnly ? { results: true } : { model: true });
+  const [simulationSlots, setSimulationSlots] = useState({});
+  const simulationTargets = useMemo(() => Object.fromEntries([
+    'simulationDistributions', 'simulationControls', 'simulationOutcome', 'simulationAlternatives',
+    'simulationDecision', 'simulationInsights', 'simulationAdvisor',
+  ].map(id => [id, node => setSimulationSlots(prior => ({ ...prior, [id]: node }))])), []);
+  const [groups, setGroups] = useState(() => project.confirmed ? (configurationOnly ? { model:true, results:true, decision:true, advisor:true } : { results: true }) : { model: true });
   const showModel = () => setGroups((prior) => ({ ...prior, model: true }));
   const [sheetName, setSheetName] = useState(() => {
     const mappedSheet = project.mapping.variables.find(({ input }) => input)?.input.sheet;
@@ -90,7 +95,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const configured = confirmedValidation.analysis;
   const analysis = hasPending ? null : configured;
   const canDecide = Boolean(configured?.inputs.length);
-  const available = { model: true, results: Boolean(analysis), decision: canDecide && !hasPending, advisor: Boolean(analysis) };
+  const available = configurationOnly ? { model:true, results:project.confirmed, decision:project.confirmed, advisor:true } :
+    { model: true, results: Boolean(analysis), decision: canDecide && !hasPending, advisor: Boolean(analysis) };
   const modelLocked = Boolean(groups.model && (targets.length || preview || hasPending));
   const inputsOpen = available.results && Boolean(groups.results);
   const sensitivityOpen = available.results && Boolean(groups.sensitivity ?? groups.results);
@@ -382,6 +388,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         }
         setMapping({ ...mapping, primaryChosen: true }, true);
         setActivePanel(null); clearSelection();
+        setGroups(prior => ({ ...prior, results:true, decision:true, advisor:true }));
         return;
       }
       const next = createAnalysis(validation.engine, validation.sheets, mapping);
@@ -483,11 +490,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
       }}/>
-    {!configurationOnly && <WorkspaceViews visibility={{ model: groups.model, results: inputsOpen || sensitivityOpen, decision: decisionsOpen, advisor: advisorOpen }}
-      available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>}
+    <WorkspaceViews views={simulationViews}
+      visibility={configurationOnly ? groups : { model: groups.model, results: inputsOpen || sensitivityOpen, decision: decisionsOpen, advisor: advisorOpen }}
+      available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>
     <div className="workspace-group" data-group="model">
       <div className="workspace-controls">
-      <Configuration configurationOnly={configurationOnly} open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
+      <Configuration configurationOnly={configurationOnly} distributionTarget={configurationOnly ? simulationTargets.simulationDistributions : undefined} open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
         toggleSuggestion={toggleSuggestion} retainAssumption={() => {
@@ -500,7 +508,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         }}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
-      {configurationOnly && project.confirmed && confirmedValidation.engine && <div hidden={!groups.model || hasPending}>{distributionPanel({ mapping: project.mapping, edits: project.edits, resolve, inspect })}</div>}
+      {configurationOnly && project.confirmed && confirmedValidation.engine && distributionPanel({
+        mapping: project.mapping, edits: project.edits, resolve, inspect, slots: simulationSlots,
+      })}
       </div>
       <div className="workspace-output">
       <section data-workspace-panel="model">
@@ -572,6 +582,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       </section>
       </div>
     </div>
+    {configurationOnly && renderSimulationGroups?.({ groups, toggleGroup, targets:simulationTargets, slots:simulationSlots })}
     {!configurationOnly && <>
     <div className="workspace-group" data-group="results">
       <div className="workspace-controls">

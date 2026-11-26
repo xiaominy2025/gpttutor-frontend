@@ -17,7 +17,7 @@ test('Insights and exports reflect selected direction, bounds and tied target co
   const findings = discoverInsights(facts, String, String, String).findings;
   assert.match(findings[0][0].text, /at most 0/);
   assert.match(findings[1][0].text, /Demand.*-0.700/);
-  assert.match(findings[2][0].text, /adverse bound of 4.2/);
+  assert.match(findings[2][0].text, /higher expected outcome and a higher upper percentile outcome/);
   const rows = simulationWorksheets(facts, [], {sheet:'Model',cell:'A1'}, null);
   assert.equal(rows[0][1][12][0].value, 0);
   assert.equal(rows[0][1][12][4], .75);

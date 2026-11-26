@@ -45,3 +45,9 @@
 .sensitivity-track .negative { background: #295e7d; }
 .simulation-export { display: flex; flex-wrap: wrap; gap: .5rem; }
 .simulation-print .simulation-plots svg text { font-size: 15px; }
+.simulation-file-actions:empty { display:none; }
+.simulation-review .perspective-context textarea { display:block; width:100%; font:inherit; padding:.55rem; border:1px solid #a1b8b4; border-radius:6px; margin-block:.3rem .55rem; }
+#simulationAlternatives textarea { display:block; width:100%; margin-block:.3rem; padding:.45rem; border:1px solid #829eac; border-radius:6px; font:inherit; }
+#simulationDecision .mapping-table { width:100%; table-layout:fixed; }
+#simulationDecision .mapping-table :is(th,td) { overflow-wrap:anywhere; }
+.simulation-file-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; }

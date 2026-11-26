@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { formatExcelValue } from '../excel-display.js';
 import { decisionEvidence } from './decision-evidence.js';
 import DecisionSupport from './DecisionSupport.jsx';
@@ -78,66 +79,81 @@ function DecisionChart({ comparisons, series, target, outputFormat, decisionForm
       {tickValues.map(({ value }) => <text key={value} x={x(value)} y="170" textAnchor="middle">{tickFormat(value, decisionFormat)}</text>)}
     </svg>
     <div className="simulation-axis-label">{decisionLabel}</div>
-    <p className="note">Vertical scale: {outputLabel}. The line connects evaluated alternatives. Shading shows their percentile ranges.</p>
+    <p className="note">Vertical scale: {outputLabel}. Solid line: expected outcome. Shading: percentile range. Dashed line: target when in view.</p>
   </figure>;
 }
 
+export function SimulationViewControls({ view, setView, outputLabel, outputFormat }) {
+  const update = (field, value) => setView(prior => ({ ...prior, [field]: value }));
+  return <div className="simulation-preview-controls">
+    <label>Confidence level · {view.coverage}%<input type="range" min="50" max="99" value={view.coverage}
+      aria-label="Confidence level" onChange={event => update('coverage', Number(event.target.value))}/></label>
+    <label>Target direction<select aria-label="Objective direction" value={view.direction}
+      onChange={event => update('direction', event.target.value)}>
+      <option value="max">At least (maximize)</option><option value="min">At most (minimize)</option>
+    </select></label>
+    <label>Economic target<input type="number" step="any" value={view.targetText}
+      onChange={event => update('targetText', event.target.value.slice(0,100))}/>
+      <small>{outputFormat?.includes('%') ? 'Decimal for percentage outcomes (0.06 = 6%)' : 'Same units as ' + outputLabel}</small>
+    </label>
+    <p className="note">Confidence level describes central percentile coverage of simulated outcomes. Statistical confidence intervals describe uncertainty in estimated parameters.</p>
+  </div>;
+}
+
 export default function SimulationResults({ result, outputLabel, outputFormat, decisionLabel, decisionFormat, uncertaintyLabels, view, setView, support }) {
-  const { coverage, selected, targetText, direction } = view;
+  const { coverage, selected, direction } = view;
+  const { slots } = support;
   const evidence = useMemo(() => decisionEvidence(result, view, outputLabel, uncertaintyLabels, decisionLabel),
     [result, view, outputLabel, uncertaintyLabels, decisionLabel]);
-  const update = (field, value) => setView(prior => ({ ...prior, [field]: value }));
   const format = value => money(value, outputFormat);
-  const alt = value => value === null ? "Workbook reference" : money(value, decisionFormat);
+  const alt = value => value === null ? 'Workbook reference' : money(value, decisionFormat);
   const chance = value => value === null ? '—' : probability.format(value);
   const runInfo = <p className="note">{result.draws.toLocaleString()} draws per alternative · Seed {result.seed} · {result.samplingVersion}</p>;
 
-  if (!evidence) return <><section className="simulation-preview" aria-labelledby="simulation-results">
-    <h2 id="simulation-results">Simulation incomplete</h2>{runInfo}
-    <p role="alert">Some trials did not produce a finite numerical outcome. Statistics and decision bands are withheld for this run.</p>
-    <ul>{result.series.map(({ value, invalid }) => <li key={value ?? 'reference'}>
-      {decisionLabel ? alt(value) + ' · ' : ''}{invalid.toLocaleString()} of {result.draws.toLocaleString()} trials invalid
-    </li>)}</ul>
-  </section><DecisionSupport {...support}/></>;
+  if (!evidence) return <>
+    {slots.simulationOutcome && createPortal(<div id="simulation-results">
+      <h3>Simulation incomplete</h3>{runInfo}
+      <p role="alert">Some trials did not produce a finite numerical outcome. Statistics and decision bands are withheld for this run.</p>
+      <ul>{result.series.map(({ value, invalid }) => <li key={value ?? 'reference'}>
+        {decisionLabel ? alt(value) + ' · ' : ''}{invalid.toLocaleString()} of {result.draws.toLocaleString()} trials invalid
+      </li>)}</ul>
+    </div>, slots.simulationOutcome)}
+    <DecisionSupport {...support}/>
+  </>;
 
   const { alternatives: comparisons, target } = evidence;
   const { mean, low, high, probability: achieved } = comparisons[selected];
-  const charts = <div className="simulation-plots">
-    <DistributionChart outcomes={result.series[selected].outcomes} bounds={{ low, high }} mean={mean} target={target}
-      format={outputFormat} label={outputLabel}/>
-    {decisionLabel && <DecisionChart series={result.series} {...{ comparisons, target, outputFormat, decisionFormat, decisionLabel, outputLabel }}/>}
-  </div>;
-  return <><section className="simulation-preview" aria-labelledby="simulation-results">
-    <h2 id="simulation-results">Simulation results · {outputLabel}</h2>{runInfo}
-    <p className="note">Confidence level is central percentile coverage of outcomes under the confirmed assumptions.
-      Statistical confidence intervals describe uncertainty in estimated parameters.</p>
-    <div className="simulation-preview-controls">
-      <label>Confidence level · {coverage}%<input type="range" min="50" max="99" value={coverage}
-        aria-label="Confidence level" onChange={(event) => update('coverage', Number(event.target.value))}/></label>
-      <label>Objective<select aria-label="Objective direction" value={direction} onChange={(event) => update('direction', event.target.value)}>
-        <option value="max">At least (maximize)</option><option value="min">At most (minimize)</option>
-      </select></label>
-      <label>Economic target<input type="number" step="any" value={targetText} onChange={(event) => update('targetText', event.target.value.slice(0,100))}/>
-        <small>Underlying workbook units</small></label>
-      {decisionLabel && <label>{decisionLabel}<select aria-label="Displayed decision alternative" value={selected}
-        onChange={(event) => update('selected', Number(event.target.value))}>
+  const distribution = <DistributionChart outcomes={result.series[selected].outcomes} bounds={{ low, high }} mean={mean} target={target}
+    format={outputFormat} label={outputLabel}/>;
+  const decisionChart = decisionLabel && <DecisionChart series={result.series} {...{ comparisons, target, outputFormat, decisionFormat, decisionLabel, outputLabel }}/>;
+  const charts = <div className="simulation-plots">{distribution}{decisionChart}</div>;
+
+  return <>
+    {slots.simulationOutcome && createPortal(<div id="simulation-results" className="simulation-preview">
+      <h3>{outputLabel}</h3>{runInfo}
+      {decisionLabel && <label>Displayed decision · {decisionLabel}<select aria-label="Displayed decision alternative" value={selected}
+        onChange={event => { const next = Number(event.target.value); setView(prior => ({ ...prior, selected: next })); }}>
         {comparisons.map(({ value }, index) => <option key={value} value={index}>{alt(value)}</option>)}
       </select></label>}
-    </div>
-    <dl className="simulation-metrics">
-      <div><dt>Expected outcome</dt><dd>{format(mean)}</dd></div>
-      <div><dt>{coverage}% percentile range</dt><dd>{format(low)} to {format(high)}</dd></div>
-      <div><dt>Chance of meeting target</dt><dd>{chance(achieved)}</dd></div>
-    </dl>
-    {charts}
-    {decisionLabel && <div className="table-wrap"><table className="mapping-table compact-mapping">
-      <caption>Decision trade-offs</caption>
-      <thead><tr><th scope="col">{decisionLabel}</th><th scope="col">Expected outcome</th>
-        <th scope="col">{coverage}% lower to upper outcome</th><th scope="col">Chance of meeting target</th></tr></thead>
-      <tbody>{comparisons.map(({ value, mean, low, high, probability: reached }) => <tr key={value}>
-        <th scope="row">{alt(value)}</th><td>{format(mean)}</td><td>{direction === "max" ? <strong>{format(low)}</strong> : format(low)} to {direction === "min" ? <strong>{format(high)}</strong> : format(high)}</td><td>{chance(reached)}</td>
-      </tr>)}</tbody>
-    </table><p className="note">The emphasized endpoint is the adverse outcome bound for the selected objective direction.</p></div>}
-    <SensitivityRanking scores={result.series[selected].sensitivity} labels={uncertaintyLabels}/>
-  </section><DecisionSupport {...support} {...{ evidence, format, chance, charts }} alternative={alt}/></>;
+      <dl className="simulation-metrics">
+        <div><dt>Expected outcome</dt><dd>{format(mean)}</dd></div>
+        <div><dt>{coverage}% percentile range</dt><dd>{format(low)} to {format(high)}</dd></div>
+        <div><dt>Chance of meeting target</dt><dd>{chance(achieved)}</dd></div>
+      </dl>
+      <div className="simulation-plots">{distribution}</div>
+      <SensitivityRanking scores={result.series[selected].sensitivity} labels={uncertaintyLabels}/>
+    </div>, slots.simulationOutcome)}
+    {slots.simulationDecision && createPortal(decisionLabel ? <div className="simulation-preview">
+      <div className="simulation-plots">{decisionChart}</div>
+      <div className="table-wrap"><table className="mapping-table compact-mapping">
+        <caption>Decision trade-offs</caption>
+        <thead><tr><th scope="col">{decisionLabel}</th><th scope="col">Expected outcome</th>
+          <th scope="col">{coverage}% lower to upper outcome</th><th scope="col">Chance of meeting target</th></tr></thead>
+        <tbody>{comparisons.map(({ value, mean, low, high, probability: reached }) => <tr key={value}>
+          <th scope="row">{alt(value)}</th><td>{format(mean)}</td><td>{direction === 'max' ? <strong>{format(low)}</strong> : format(low)} to {direction === 'min' ? <strong>{format(high)}</strong> : format(high)}</td><td>{chance(reached)}</td>
+        </tr>)}</tbody>
+      </table><p className="note">The emphasized endpoint is the adverse outcome bound for the selected objective direction.</p></div>
+    </div> : <p className="note">Compare mapped decision alternatives here.</p>, slots.simulationDecision)}
+    <DecisionSupport {...support} {...{ evidence, format, chance, charts }} alternative={alt}/>
+  </>;
 }

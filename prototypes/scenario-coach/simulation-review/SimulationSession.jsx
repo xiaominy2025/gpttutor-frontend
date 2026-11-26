@@ -4,12 +4,13 @@ import { addressOf, keyOf } from '../mapped-analysis.js';
 import { editedSheets } from '../workbook-state.js';
 import { formatExcelValue } from '../excel-display.js';
 import DistributionPanel from './DistributionPanel.jsx';
-import SimulationResults from './SimulationResults.jsx';
+import SimulationResults, { SimulationViewControls } from './SimulationResults.jsx';
+import IconAction from '../IconAction.jsx';
 import { parseAlternatives } from './simulation-engine.js';
 import DecisionSupport from './DecisionSupport.jsx';
 import { parameterFields } from './distributions.js';
 
-export default function SimulationSession({ mapping, resolve, inspect, edits, sourceSheets, resultContainer, pendingCorrection, restored, notes, setNotes, save, book }) {
+export default function SimulationSession({ mapping, resolve, inspect, edits, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, save, book, fileToolbar }) {
   const [confirmed, setConfirmed] = useState(restored?.confirmed ?? {});
   const [drawText, setDrawText] = useState(restored?.drawText ?? '1000');
   const [seedText, setSeedText] = useState(restored?.seedText ?? '');
@@ -103,15 +104,11 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
       title + ' ' + printParameter(distribution.parameters[key])).join(' · ');
     return [{ input, label: uncertaintyLabels[i], distribution, formatted }];
   });
-  const support = { book, edits, notes, setNotes, runKey, assumptions, outputRef: output, decisionRef: decision };
+  const support = { book, edits, notes, setNotes, runKey, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
 
   return <>
-    <DistributionPanel {...{ mapping, resolve, inspect, confirmed }} onConfirm={confirm}/>
-    <section className="simulation-run" aria-labelledby="run-heading">
-      <h2 id="run-heading">Run simulation</h2>
-      <p className="note">Primary outcome: {outputLabel} · {addressOf(output)}</p>
-      <form onSubmit={submit}>
-        {decision && <label>Alternatives for {decisionLabel}
+    {slots.simulationDistributions && createPortal(<DistributionPanel {...{ mapping, resolve, inspect, confirmed }} onConfirm={confirm}/>, slots.simulationDistributions)}
+    {slots.simulationAlternatives && createPortal(decision ? <label>Alternatives for {decisionLabel}
           <textarea rows="2" maxLength={1000} value={alternativeText} onChange={(event) => {
             setAlternativeText(event.target.value);
             setView(prior => ({ ...prior, selected: 0 }));
@@ -119,7 +116,10 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
           }} aria-describedby="decision-values-note"/>
           <small id="decision-values-note">Enter at least two values, separated by commas, in underlying workbook units.
             {' '}Reference value {formatExcelValue(resolve(decision), inspect(decision)?.format)}.</small>
-        </label>}
+        </label> : <p className="note">Map a decision input to compare alternatives.</p>, slots.simulationAlternatives)}
+    {slots.simulationControls && createPortal(<div className="simulation-run">
+      <p className="note">Primary outcome: {outputLabel} · {addressOf(output)}</p>
+      <form onSubmit={submit}>
         <div className="simulation-run-fields">
           <label>Draws per alternative<input inputMode="numeric" maxLength={20} value={drawText}
             onChange={(event) => { setDrawText(event.target.value); invalidate(); }}/></label>
@@ -139,11 +139,13 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, so
         {result && <p role="status"><a href="#simulation-results">View simulation results</a></p>}
         {status && <p role={status === 'Simulation canceled.' ? 'status' : 'alert'}>{status}</p>}
       </form>
-    </section>
-    <button type="button" disabled={pendingCorrection || running} onClick={() => save(session)}>Save Simulation project</button>
-    {resultContainer && !pendingCorrection && createPortal(result ?
+      <SimulationViewControls {...{view,setView,outputLabel}} outputFormat={inspect(output)?.format}/>
+    </div>, slots.simulationControls)}
+    {fileToolbar && createPortal(<IconAction icon="save" label="Save Simulation project" disabled={pendingCorrection || running}
+      onClick={() => save(session)}/>, fileToolbar)}
+    {!pendingCorrection && (result ?
       <SimulationResults {...{ result, view, setView, support, uncertaintyLabels, outputLabel, decisionLabel }}
         outputFormat={inspect(output)?.format} decisionFormat={inspect(decision)?.format}/> :
-      <DecisionSupport {...support}/>, resultContainer)}
+      <DecisionSupport {...support}/> )}
   </>;
 }

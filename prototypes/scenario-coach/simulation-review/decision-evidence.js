@@ -2,9 +2,9 @@ import { advisorMessages } from '../advisor-baseline.mjs';
 import { expectedOutcome, summarize } from './outcomes.js';
 
 export const questions = [
-  'How does the proposed decision perform under uncertainty?',
-  'Which uncertain variables deserve management attention?',
-  'How do alternative decisions change economic performance and risk?',
+  'How does my decision perform under uncertainty?',
+  'Which uncertainties deserve the most attention?',
+  'How could I de-risk my decision?',
 ];
 
 export function decisionEvidence(result, view, output, labels, decision) {
@@ -22,20 +22,28 @@ export function decisionEvidence(result, view, output, labels, decision) {
 }
 
 export function discoverInsights(evidence, format, alternative, chance) {
-  const { alternatives, coverage, direction, selected, target, sensitivity } = evidence;
+  const { alternatives, direction, selected, target, sensitivity } = evidence;
   const row = alternatives[selected];
   const strongest = sensitivity.find(({ rho }) => rho !== null && rho !== 0);
-  const descriptions = alternatives.map(({ value, mean, low, high, probability }) =>
-    alternative(value) + ' has an expected outcome of ' + format(mean) + ', an adverse bound of ' +
-    format(direction === 'min' ? high : low) + (probability === null ? '.' : ', and a ' + chance(probability) + ' chance of meeting the target.'));
+  const bound = entry => direction === 'min' ? entry.high : entry.low;
+  const tradesOff = entry => Math.sign(entry.mean - row.mean) * Math.sign(bound(entry) - bound(row)) < 0;
+  const comparison = alternatives.filter(entry => entry !== row).sort((a,b) =>
+    Number(tradesOff(b)) - Number(tradesOff(a)) || Math.abs(b.mean - row.mean) - Math.abs(a.mean - row.mean))[0];
+  const relative = (a, b) => a === b ? 'the same' : a > b ? 'a higher' : 'a lower';
+  const comparisonText = comparison && 'For ' + evidence.decision + ', ' + alternative(comparison.value) + ' versus ' +
+    alternative(row.value) + ' has ' + relative(comparison.mean, row.mean) + ' expected outcome and ' +
+    relative(bound(comparison), bound(row)) + (direction === 'min' ? ' upper percentile outcome' : ' lower percentile outcome') + (target === null ? '.' :
+      ', with ' + relative(comparison.probability, row.probability) + ' chance of meeting the target.');
+  const atRisk = direction === 'min' ? bound(row) > target : bound(row) < target;
   return { findings: [
-    [{ text: 'For ' + (evidence.decision ? evidence.decision + ' ' + alternative(row.value) : 'the workbook reference') + ', expected outcome is ' + format(row.mean) + '. The central ' + coverage + '% range is ' + format(row.low) +
-      ' to ' + format(row.high) + (target === null ? '. Enter a target to estimate attainment.' :
-        '. ' + chance(row.probability) + ' of trials reached ' + (direction === 'min' ? 'at most ' : 'at least ') + format(target) + '.') }],
+    [{ text: 'For ' + (evidence.decision ? evidence.decision + ' ' + alternative(row.value) : 'the workbook reference') +
+      ', expected outcome is ' + format(row.mean) + '. ' + (target === null ? 'Enter a target to estimate attainment.' :
+        chance(row.probability) + ' of trials reached ' + (direction === 'min' ? 'at most ' : 'at least ') + format(target) +
+        (atRisk ? '. The adverse percentile bound misses that target.' : '. The adverse percentile bound meets that target.')) }],
     [{ text: strongest ? strongest.label + ' has the strongest observed monotonic association (Spearman ' + strongest.rho.toFixed(3) +
       '). Investigate the assumptions behind this association. Rank correlation cannot establish causality or reliably detect reversals and interactions.' :
       'No nonzero rank association was observed. Reversals and interactions can still matter.' }],
-    alternatives.length > 1 ? descriptions.map(text => ({text})) : [{ text: 'Map a decision input and run alternatives to compare trade-offs.' }],
+    comparisonText ? [{ text: comparisonText }] : [{ text: 'Map a decision input and run alternatives to compare trade-offs.' }],
   ] };
 }
 

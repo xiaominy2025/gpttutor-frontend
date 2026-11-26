@@ -8,6 +8,7 @@ function DistributionRow({ input, label, reference, format, confirmed, onConfirm
   const [draft, setDraft] = useState(() => Object.fromEntries(Object.entries(confirmed?.parameters ?? {}).map(([key, value]) => [key, String(value)])));
 
   const [error, setError] = useState('');
+  const percent = format?.includes('%');
   const address = addressOf(input);
   const rowName = label ? label + ' (' + address + ')' : address;
   function resetConfirmation() {
@@ -39,25 +40,27 @@ function DistributionRow({ input, label, reference, format, confirmed, onConfirm
               setDraft({ ...draft, [name]: event.target.value });
               resetConfirmation();
             }}/>
+          {percent && draft[name]?.trim() && Number.isFinite(Number(draft[name])) &&
+            <small>{new Intl.NumberFormat('en-US', {style:'percent', maximumFractionDigits:8}).format(Number(draft[name]))}</small>}
         </label>)}
       </div>
       {error && <p className="configuration-error" role="alert">{error}</p>}
       <div className="simulation-confirm">
         <button type="submit" aria-label={'Confirm parameters for ' + rowName} disabled={Boolean(confirmed)}>Confirm parameters</button>
-        <span role="status">{confirmed ? 'Confirmed' : 'Unconfirmed'}</span>
+        <span role="status">{confirmed ? 'Confirmed' : 'Needs confirmation'}</span>
       </div>
     </form></td>
   </tr>;
 }
 
 export default function DistributionPanel({ mapping, resolve, inspect, confirmed, onConfirm }) {
-  return <section className="simulation-distributions" aria-labelledby="distribution-heading">
-    <h2 id="distribution-heading">Uncertainty distributions</h2>
-    <p className="note">Enter parameters in the workbook’s underlying units. Use 0.06 for a cell displayed as 6%.</p>
+  return <div className="simulation-distributions" aria-labelledby="distribution-heading">
+    <h3 id="distribution-heading">Distribution parameters</h3>
+    <p className="note">Enter parameters in workbook units. For percentage cells, enter a decimal. For example, 0.06 = 6%.</p>
     <div className="table-wrap"><table className="mapping-table compact-mapping">
       <thead><tr><th scope="col">Variable</th><th scope="col">Distribution and parameters</th></tr></thead>
       <tbody>{mapping.variables.map(({ input, label }) => <DistributionRow key={keyOf(input)}
         input={input} confirmed={confirmed[keyOf(input)]} onConfirm={(value) => onConfirm(keyOf(input), value)} label={resolve(label)} reference={resolve(input)} format={inspect(input)?.format}/>)}</tbody>
     </table></div>
-  </section>;
+  </div>;
 }

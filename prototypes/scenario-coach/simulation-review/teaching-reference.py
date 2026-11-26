@@ -81,9 +81,22 @@ def prepare_model(src, dst, expected_hash, decision_values, target, use_normal):
                 cell = cells[address]
                 if any("_xll." in node.firstChild.data.lower() for node in cell.getElementsByTagName("f")):
                     cell.parentNode.removeChild(cell)
+        # Solver formula removal invalidates the original Excel dependency chain.
+        # Excel can rebuild it from the preserved formulas on normal open.
+        updates = {sheet_path: sheet.toxml(encoding="utf-8")}
+        for filename, tag, attribute in (
+            ("[Content_Types].xml", "Override", "PartName"),
+            ("xl/_rels/workbook.xml.rels", "Relationship", "Target"),
+        ):
+            doc = minidom.parseString(original.read(filename))
+            for node in list(doc.getElementsByTagName(tag)):
+                if node.getAttribute(attribute).rsplit("/", 1)[-1] == "calcChain.xml":
+                    node.parentNode.removeChild(node)
+            updates[filename] = doc.toxml(encoding="utf-8")
         with ZipFile(dst, "x") as copy:
             for part in original.infolist():
-                copy.writestr(part, sheet.toxml(encoding="utf-8") if part.filename == sheet_path else original.read(part))
+                if part.filename != "xl/calcChain.xml":
+                    copy.writestr(part, updates.get(part.filename, original.read(part)))
 
         year_demand, year_price, year_material = (value(addr) for addr in ("B16", "B18", "B29"))
         baseline_machines, capacity = (value(addr) for addr in ("B22", "B23"))
