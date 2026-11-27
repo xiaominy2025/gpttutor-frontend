@@ -156,9 +156,4 @@
 @media(max-width:480px) { .simulation-decision-chart svg text { font-size:14px; } }
 #simulationAlternatives .simulation-dial-touch-tooltip { position:absolute; top:.25rem; right:0; }
 .decision-range-caps { fill:none; stroke:currentColor; stroke-width:1.25; }
-.simulation-save-controls { display:flex; align-items:center; gap:.2rem; }
-.simulation-save-controls details { position:relative; }
-.simulation-save-controls summary { list-style:none; cursor:pointer; min-height:44px; min-width:26px; display:grid; place-items:center; }
-.simulation-save-controls summary::-webkit-details-marker { display:none; }
-.simulation-save-controls details > button { position:absolute; top:100%; right:0; z-index:12; white-space:nowrap; }
 .simulation-project-status { margin:.25rem 0 .6rem; text-align:right; }

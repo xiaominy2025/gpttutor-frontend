@@ -157,16 +157,10 @@ function Review() {
         <div className="toolbar project-toolbar" role="group" aria-label="Project files">
           <IconAction icon="plus" label="New project" onClick={newProject} disabled={busy || saving || pendingCorrection}/>
           <IconAction icon="folderOpen" label="Open project" onClick={() => projectInput.current.click()} disabled={busy || saving || pendingCorrection}/>
-          <div className="simulation-save-controls">
-            <IconAction icon="save" label="Save Simulation project" disabled={!book || busy || saving || pendingCorrection}
-              onClick={() => saveProject()}/>
-            {book && <details><summary aria-label="Project save options">⋯</summary>
-              <button type="button" disabled={busy || saving || pendingCorrection} onClick={event=>{
-                event.currentTarget.closest('details').open=false;
-                saveProject(true);
-              }}>Save As…</button>
-            </details>}
-          </div>
+          <IconAction icon="save" label="Save Simulation project" disabled={!book || busy || saving || pendingCorrection}
+            onClick={() => saveProject()}/>
+          {book && <IconAction icon="saveAs" label="Save As" disabled={busy || saving || pendingCorrection}
+            onClick={() => saveProject(true)}/>}
           <div className="simulation-file-actions" ref={setFileToolbar}/>
           {!book && <><IconAction icon="spreadsheet" label="Export Excel" disabled/><IconAction icon="document" label="Print PDF Decision Report" disabled/></>}
         </div>
