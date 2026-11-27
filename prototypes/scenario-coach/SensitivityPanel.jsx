@@ -15,7 +15,9 @@ function ChartHeading({ title, caption }) {
   </div>;
 }
 
-export function Tornado({ curves, current, active, choose, format, exact, direction }) {
+export function Tornado({ curves, current, active, choose, format, exact, direction,
+  caption = 'Other inputs at baseline values', referenceLabel = 'Baseline', detail }) {
+  const Row = choose ? 'button' : 'div';
   const minimum = Math.min(current, ...curves.map(({ min }) => min));
   const maximum = Math.max(current, ...curves.map(({ max }) => max));
   const position = (value) => fraction(value, minimum, maximum);
@@ -37,13 +39,16 @@ export function Tornado({ curves, current, active, choose, format, exact, direct
   const shade = (value) => performanceColor(value, current, direction, '#E9B5B5', '#9ACBBD', '#AAB8B7');
   return <div className="tornado" role="region" aria-label="Tornado chart" data-baseline={current}
     style={{ '--baseline-x': baselinePosition }}>
-    <ChartHeading title="Tornado Chart" caption="Other inputs at baseline values"/>
+    <ChartHeading title="Tornado Chart" caption={caption}/>
     <div ref={rows} className="tornado-rows" style={{ '--plot-gutter': gutter + 'px' }}>
-      {curves.map(({ variable, min, max, spread }) => {
+      {curves.map(curve => {
+        const {variable, min, max, spread} = curve;
         const split = Math.min(max, Math.max(min, current));
-        return <button type="button" className="tornado-row" key={variable.key} aria-pressed={active === variable.key}
+        const interaction = choose ? {type:'button', 'aria-pressed':active === variable.key, onClick:() => choose(variable.key)} :
+          {tabIndex:0, 'data-tooltip':detail?.(curve)};
+        return <Row {...interaction} className="tornado-row" key={variable.key}
           aria-label={variable.title + ': ' + exact(min) + ' to ' + exact(max)}
-          data-variable={variable.key} data-min={min} data-max={max} data-spread={spread} onClick={() => choose(variable.key)}>
+          data-variable={variable.key} data-min={min} data-max={max} data-spread={spread}>
           <span className="tornado-label">{variable.title}</span>
           <span className="tornado-plot" aria-hidden="true">
             <span className="tornado-track">
@@ -54,10 +59,10 @@ export function Tornado({ curves, current, active, choose, format, exact, direct
             <span className="tornado-low" style={{ left: pct(position(min)) }} data-tooltip={exact(min)}>{format(min)}</span>
             {min !== max && <span className="tornado-high" style={{ left: pct(position(max)) }} data-tooltip={exact(max)}>{format(max)}</span>}
           </span>
-        </button>;
+        </Row>;
       })}
     </div>
-    <p className="tornado-baseline" tabIndex={0}>Baseline {format(current)}
+    <p className="tornado-baseline" tabIndex={0}>{referenceLabel} {format(current)}
       <span className="analytical-tooltip" aria-hidden="true">{exact(current)}</span></p>
   </div>;
 }
@@ -136,12 +141,12 @@ function DetailCurve({ curve, input, confirmed, current, inputFormat, inputExact
           data-plot-x={sx} fill={scenarioColor(i)} d={'M'+(sx-5)+' '+(sy-9)+'h10l-5 7z'} aria-label={detail} data-tooltip={detail}/>;
       })}
       {crossings.map((value, i) => <g className="sensitivity-crossing" key={value} tabIndex="0"
-        aria-label={'Approximate zero crossing ' + inputExact(value)} data-tooltip={'Approximate zero crossing · ' + inputExact(value)}>
+        aria-label={'Approximate zero crossing ' + inputExact(value)} data-tooltip={'Approximate zero crossing ï¿½ ' + inputExact(value)}>
 
         <circle cx={x(value)} cy={y(0)} r="3"/>
         <text {...crossingLabel(value, i)} textAnchor="middle">{inputFormat(value)}</text>
       </g>)}
-      <g className="sensitivity-trial" tabIndex="0" aria-label={'Current trial Â· ' + inputExact(input) + ' Â· ' + exact(current)} data-tooltip={'Current trial · ' + inputExact(input) + ' · ' + exact(current)}>
+      <g className="sensitivity-trial" tabIndex="0" aria-label={'Current trial Â· ' + inputExact(input) + ' Â· ' + exact(current)} data-tooltip={'Current trial ï¿½ ' + inputExact(input) + ' ï¿½ ' + exact(current)}>
 
         <line x1={cx} y1={cy} x2={labelPosition.x - labelPosition.side * 3} y2={labelPosition.y - 4}/>
         <circle className="sensitivity-current" cx={cx} cy={cy} r="5" data-value={current}/>

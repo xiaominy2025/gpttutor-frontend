@@ -151,7 +151,7 @@ export default function SimulationResults({ result, outputLabel, outputFormat, d
     </div>, slots.simulationOutcome)}
     {slots.simulationSensitivity && createPortal(<>
       <p className="note">Independent of selected confidence level and target.</p>
-      <SensitivityRanking scores={result.series[selected].sensitivity} labels={uncertaintyLabels}/>
+      {support.sensitivityPreview ?? <SensitivityRanking scores={result.series[selected].sensitivity} labels={uncertaintyLabels}/>}
     </>, slots.simulationSensitivity)}
     {slots.simulationDecision && createPortal(decisionChart ? <div className="simulation-preview">
       <div className="simulation-plots">{decisionChart}</div>
