@@ -3,9 +3,9 @@ import React from 'react';
 export default function SensitivityRanking({ scores, labels }) {
   const rows = scores.map((score, i) => ({ score, label: labels[i], i }))
     .sort((a, b) => Math.abs(b.score ?? -0) - Math.abs(a.score ?? -0));
-  return <section aria-labelledby="sensitivity-heading" className="simulation-ranking">
-    <h3 id="sensitivity-heading">Sensitivity Analysis <span className="mapping-info" tabIndex={0}
-      data-tooltip="Signed Spearman rank association. Near-zero scores can miss reversals and interactions. Association does not establish causation.">ⓘ</span></h3>
+  return <section aria-label="Signed Spearman sensitivity" className="simulation-ranking">
+    <span className="mapping-info" tabIndex={0} aria-label="About rank association"
+      data-tooltip="Signed Spearman rank association. Near-zero scores can miss reversals and interactions. Association does not establish causation.">ⓘ</span>
     <ul>{rows.map(({ label, score, i }) => <li key={i}>
       <span>{label}</span>
       <span className="sensitivity-track" aria-hidden="true">
