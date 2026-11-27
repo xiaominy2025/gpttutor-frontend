@@ -1,14 +1,14 @@
 import { probabilityDisplay } from './presentation.js';
 
-export function managementInsights({evidence,format,alternative,curves,comparisonSelection,targetCustom,targetLikelihood}) {
+export function managementInsights({evidence,format,alternative,curves,comparisonSelection,targetCustom,targetLikelihood,performanceReferences}) {
   const {output,decision,coverage,target}=evidence;
   const row=evidence.alternatives[evidence.selected];
-  const original=decision ? 'With '+decision+' set to '+alternative(row.value)+', expected ' : 'For the configured model, expected ';
-  const targetSentence=target===null ? '' : ' The estimated chance of reaching at least '+
+  const original=decision ? 'With '+decision+' set to '+(performanceReferences?.decision??alternative(row.value))+', expected ' : 'For the configured model, expected ';
+  const targetSentence=target===null ? '' : performanceReferences?.target ? ' '+performanceReferences.target : ' The estimated chance of reaching at least '+
     (targetCustom ? 'the '+format(target)+' target' : 'the expected '+output+' of '+format(target))+
     ' is '+probabilityDisplay(targetLikelihood)+'.';
-  const performance=original+output+' is '+format(row.mean)+'.'+targetSentence+
-    ' The central '+coverage+'% of outcomes ranges from '+format(row.low)+' to '+format(row.high)+'.';
+  const performance=original+output+' is '+(performanceReferences?.mean??format(row.mean))+'.'+targetSentence+
+    ' The central '+(performanceReferences?.coverage??coverage+'%')+' of outcomes ranges from '+(performanceReferences?.low??format(row.low))+' to '+(performanceReferences?.high??format(row.high))+'.';
   const strongest=curves?.[0], second=curves?.[1];
   let uncertainties='Economic-impact sensitivity is unavailable for the current model.';
   if(strongest){

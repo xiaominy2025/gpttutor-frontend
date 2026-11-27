@@ -29,6 +29,20 @@ test('builds bounded current evidence and keeps business context out of system i
   assert.equal(validLiveRequest({...request,evidence:{...evidence,rawSamples:[1]}}),false);
   assert.doesNotMatch(liveMessages(request)[0].content,/Risk averse/);
   assert.match(liveMessages(request)[1].content,/Risk averse/);
+  const generation=JSON.parse(liveMessages(request)[1].content);
+  assert.deepEqual(Object.keys(generation).slice(0,3),['objective','discoverInsights','userProvidedBusinessContext']);
+  assert.match(generation.discoverInsights.performance,/central \{\{baselineCoverage\}\}/);
+  assert.match(generation.discoverInsights.criticalUncertainties,/Demand.*largest economic spread/);
+  assert.match(generation.discoverInsights.decisionComparison,/selected alternative’s mean is higher/);
+  assert.equal(generation.supportingEvidence.decision.evaluated.length,2);
+  assert.ok(!JSON.stringify(generation).includes('parameters')&&!JSON.stringify(generation).includes('rawSamples'));
+  const staged=JSON.parse(liveMessages({...request,context:'Can we stage the investment?'})[1].content);
+  assert.deepEqual(staged.allowedReferences,['originalVsSelected']);
+  assert.deepEqual(staged.discoverInsights,generation.discoverInsights);
+  assert.equal(staged.supportingEvidence,undefined);
+  const b=JSON.parse(liveMessages({...request,context:'Risk taking'})[1].content);
+  assert.deepEqual(b.discoverInsights,generation.discoverInsights);
+  assert.deepEqual(b.supportingEvidence,generation.supportingEvidence);
 });
 
 test('validates active request and replaces only verified economic and decision references',()=>{
@@ -46,7 +60,7 @@ test('accepts repeated valid references and keeps unsupported numbers and sensit
   assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','The mean is {{mean0}} versus {{mean1}}, implying higher average return for the smaller commitment. Compare that plan'),evidence),null);
   assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','Its lower outcome is {{lower1}} versus {{lower0}}, making it the more conservative choice. Compare that plan'),evidence),null);
   assert.ok(renderLiveNarrative(narrative.replace('Compare that plan','These are scenarios, not guarantees. Compare that plan'),evidence));
-  assert.deepEqual(JSON.parse(liveMessages(request)[1].content).comparisonFacts.bestDownsideFirst,[0,1]);
+  assert.deepEqual(JSON.parse(liveMessages(request)[1].content).supportingEvidence.decision.bestDownsideFirst,[0,1]);
   assert.equal(renderLiveNarrative('What should I prioritize?\n'+narrative,evidence),renderLiveNarrative(narrative,evidence));
   assert.ok(renderLiveNarrative(narrative.replace('Compare that plan','Use this as evidence, not as a guarantee. Compare that plan'),evidence));
   assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','It has the highest upper outcome, {{upper0}}. Compare that plan'),evidence),null);
@@ -65,8 +79,8 @@ test('accepts repeated valid references and keeps unsupported numbers and sensit
 
 test('renders grounded target and decision comparisons as complete statements',()=>{
   const facts=JSON.parse(liveMessages(request)[1].content);
-  assert.equal(facts.comparisonFacts.originalRow,0);
-  assert.equal(facts.comparisonFacts.selectedRow,1);
+  assert.equal(facts.supportingEvidence.decision.originalRow,0);
+  assert.equal(facts.supportingEvidence.decision.selectedRow,1);
   const withComparison=narrative.replace('{{original}} machines','the existing commitment').replace('The larger commitment offers higher expected profit, but its lower range boundary also declines.','{{originalVsSelected}}');
   assert.match(renderLiveNarrative(withComparison,evidence),/original decision \(3\).*selected alternative \(4\)/);
   assert.equal(renderLiveNarrative(withComparison,{...evidence,comparison:{...evidence.comparison,selected:3}}),null);
