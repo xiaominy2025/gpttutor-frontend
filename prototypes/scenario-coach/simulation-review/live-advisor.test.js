@@ -63,6 +63,22 @@ test('accepts repeated valid references and keeps unsupported numbers and sensit
   assert.equal(renderLiveNarrative(narrative.replace('agree on the downside','the plan guarantees a profit and requires agreement on the downside'),evidence),null);
 });
 
+test('renders grounded target and decision comparisons as complete statements',()=>{
+  const facts=JSON.parse(liveMessages(request)[1].content);
+  assert.equal(facts.comparisonFacts.originalRow,0);
+  assert.equal(facts.comparisonFacts.selectedRow,1);
+  const withComparison=narrative.replace('{{original}} machines','the existing commitment').replace('The larger commitment offers higher expected profit, but its lower range boundary also declines.','{{originalVsSelected}}');
+  assert.match(renderLiveNarrative(withComparison,evidence),/original decision \(3\).*selected alternative \(4\)/);
+  assert.equal(renderLiveNarrative(withComparison,{...evidence,comparison:{...evidence.comparison,selected:3}}),null);
+  assert.equal(renderLiveNarrative(withComparison.replace('Demand merits attention','The machine count is {{decision1}}. Demand merits attention'),evidence),null);
+  assert.ok(renderLiveNarrative(withComparison.replace('Demand merits attention','The comparison does not quantify that timing trade-off or guarantee a safer staged outcome. Demand merits attention'),evidence));
+  assert.ok(renderLiveNarrative(withComparison.replace('Demand merits attention','The workbook spread is {{spread0}}, not a forecast of simulated outcomes. Demand merits attention'),evidence));
+  assert.equal(renderLiveNarrative(withComparison.replace('Demand merits attention','Staging is feasible as a management approach. Demand merits attention'),evidence),null);
+  assert.ok(renderLiveNarrative(withComparison.replace('Demand merits attention','If staging is feasible, confirm lead times. Demand merits attention'),evidence));
+  const withTarget=narrative.replace('The larger commitment offers higher expected profit, but its lower range boundary also declines.','{{originalTargetSummary}}');
+  assert.match(renderLiveNarrative(withTarget,evidence),/60% of simulated outcomes reach or exceed the expected outcome of \$5/);
+});
+
 test('local middleware checks session, origin, request shape and replay before provider dispatch',async t=>{
   let calls=0;
   let middleware;
@@ -70,7 +86,7 @@ test('local middleware checks session, origin, request shape and replay before p
     calls++;
     assert.equal(JSON.parse(options.body).model,'gpt-6-luna');
     return Response.json({status:'completed',usage:{input_tokens:100,output_tokens:99},output:[
-      {type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(Object.fromEntries(narrative.split('\n\n').map((paragraph,i)=>[['answer','tradeoff','action'][i],paragraph])))}]},
+      {type:'message',role:'assistant',content:[{type:'output_text',text:calls===1?JSON.stringify(Object.fromEntries(narrative.split('\n\n').map((paragraph,i)=>[['answer','tradeoff','action'][i],paragraph]))):'{"answer":"Draft"} }\n{"answer":"Another draft"}'}]},
     ]});
   }}).configureServer({middlewares:{use:handler=>{middleware=handler;}}});
   const server=createServer((req,res)=>middleware(req,res,()=>res.end('app')));
@@ -89,4 +105,8 @@ test('local middleware checks session, origin, request shape and replay before p
   assert.match(verifiedLiveResponse(await response.json(),request),/3 machines/);
   assert.equal((await send(request)).status,429);
   assert.equal(calls,1);
+  const malformed=await send({...request,requestId:'scenario-test-2'});
+  assert.equal(malformed.status,502);
+  assert.equal((await malformed.json()).narrative,undefined);
+  assert.equal(calls,2);
 });

@@ -41,8 +41,7 @@ function readDraft(draft) {
 export function simulationAdvisorPlugin({
   enabled=process.env.SIMULATION_LOCAL_AI==='1',
   credential=()=>process.env.OPENAI_API_KEY,
-  variant='baseline',
-  maxCalls=12, fetcher=fetch, receipt=enabled ? entry=>console.info('Simulation Advisor',JSON.stringify(entry)) : ()=>{},
+  fetcher=fetch, receipt=enabled ? entry=>console.info('Simulation Advisor',JSON.stringify(entry)) : ()=>{},
 }={}) {
   const session=randomBytes(32).toString('hex');
   const available=()=>enabled && Boolean(credential()?.trim());
@@ -82,7 +81,7 @@ export function simulationAdvisorPlugin({
         if (!validLiveRequest(value)) return send(400,{error:'Review the simulation and shorten the business context before trying again.'});
         const messages=liveMessages(value);
         if (boundAdvisorInputTokens({input:messages})>8192) return send(413,{error:'This request contains too much analytical context.'});
-        if (inFlight || used.has(value.requestId) || used.size>=maxCalls) return send(429,{error:'The local evaluation is busy or has reached its request limit.'});
+        if (inFlight || used.has(value.requestId)) return send(429,{error:'The local Advisor is busy or has already received that request.'});
         inFlight=true;
         used.add(value.requestId);
         const time=performance.now();
@@ -105,7 +104,7 @@ export function simulationAdvisorPlugin({
           return send(status,{error:'The local AI provider could not complete the request.'});
         } finally {
           inFlight=false;
-          receipt({variant,attempt:used.size,status,ms:Math.round(performance.now()-time),...usage});
+          receipt({attempt:used.size,status,ms:Math.round(performance.now()-time),...usage});
         }
       });
     },
