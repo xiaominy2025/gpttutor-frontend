@@ -57,3 +57,4 @@ li { overflow-wrap: anywhere; }
 .project-tooltip { display: none; position: absolute; top: calc(100% + 5px); left: 0; z-index: 1; padding: 4px 7px; border: 1px solid #bac7bd; border-radius: 4px; background: white; white-space: nowrap; }
 .project-action:enabled:is(:hover, :focus-visible) .project-tooltip { display: block; }
 .chart-zero { position: absolute; width: 1px; height: 100%; background: #425a68; }
+.project-filename { margin: 0 0 .75rem; color: #425a68; font-size: .875rem; overflow-wrap: anywhere; }

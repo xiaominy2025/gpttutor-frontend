@@ -18,6 +18,25 @@ function validMapping(mapping, version, confirmed) {
     && output(mapping.objective) && (version === 2 || !Object.hasOwn(mapping, 'alternatives'));
 }
 
+// Optional v3 state. Earlier v3 files without it still open with workspace defaults.
+function validSession(session, mapping) {
+  if (session == null) return true;
+  const keys = entries => new Set(entries.filter(({ input }) => input)
+    .map(({ input }) => JSON.stringify([input.sheet, input.cell])));
+  const variables = keys(mapping.variables), decisions = keys(mapping.inputs);
+  const validValues = (values, allowed, check) => values && typeof values === 'object' && !Array.isArray(values)
+    && Object.entries(values).every(([key, value]) => allowed.has(key) && check(value));
+  const decision = value => value && Number.isFinite(value.value) &&
+    (value.min === null || Number.isFinite(value.min)) && (value.max === null || Number.isFinite(value.max)) &&
+    (value.step === null || Number.isFinite(value.step) && value.step > 0);
+  const advice = session.advisorResult;
+  return validValues(session.trial, variables, Number.isFinite) &&
+    validValues(session.decisionEdits, decisions, decision) &&
+    (session.curveKey === '' || variables.has(session.curveKey)) &&
+    (advice == null || typeof advice.key === 'string' && advice.key.length <= 7200 &&
+      typeof advice.narrative === 'string' && advice.narrative.length <= 2400);
+}
+
 export function serializeProject(file, settings) {
   validateSettings(settings);
   return JSON.stringify({ application: 'engent-labs-scenario-coach', version: 1, file, settings });
@@ -46,6 +65,7 @@ export async function openProject(text) {
       (workspace.businessContext !== undefined && (typeof workspace.businessContext !== 'string' ||
         workspace.businessContext.length > businessContextLimit)) ||
       !validMapping(mapping, project.version, workspace.confirmed) ||
+      (project.version === 3 && !validSession(project.session, mapping)) ||
       (workspace.review !== undefined && (!Array.isArray(workspace.review) || workspace.review.length > 300 ||
         workspace.review.some((id) => typeof id !== 'string' ||
           !/^(scenarios:\d{1,2}:\d{1,2}|(decisions|outputs):\d{1,2}:[01])$/.test(id)))) ||

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { columnName } from './workbook.js';
 import { addressOf, AnalysisEvaluationError, createAnalysis, keyOf } from './mapped-analysis.js';
@@ -45,7 +45,7 @@ function useValidation(sheets, project) {
   }, [sheets, edits, confirmed, mapping]);
 }
 
-export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload }) {
+export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, restoredSession, sessionRef, onSessionChange }) {
   const [groups, setGroups] = useState(() => project.confirmed ? { results: true } : { model: true });
   const showModel = () => setGroups((prior) => ({ ...prior, model: true }));
   const [sheetName, setSheetName] = useState(() => {
@@ -77,11 +77,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     return () => { window.removeEventListener('beforeunload', warn); onCorrectionPending(false); };
   }, [hasPending, onCorrectionPending]);
   const reference = project.reference ?? 0;
-  const [trial, setTrial] = useState({});
-  const [decisionEdits, setDecisionEdits] = useState({});
+  const [trial, setTrial] = useState(() => restoredSession?.trial ?? {});
+  const [decisionEdits, setDecisionEdits] = useState(() => restoredSession?.decisionEdits ?? {});
   const [decisionReset, setDecisionReset] = useState(0);
 
-  const [curveKey, setCurveKey] = useState('');
+  const [curveKey, setCurveKey] = useState(() => restoredSession?.curveKey ?? '');
   const confirmedValidation = useValidation(sheets, project);
   const draftValidation = useValidation(sheets, pendingEdits ? { ...project, edits: pendingEdits, confirmed: false } : null);
   const validation = draftValidation ?? confirmedValidation;
@@ -121,7 +121,25 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     [key, suggestedDecision(originals[key], title, confirmedValidation.sheets.find(({ name }) => name === input.sheet)?.cells[input.cell]?.format)])),
   [configured, originals, confirmedValidation.sheets]);
   const decisions = useMemo(() => ({ ...defaults, ...decisionEdits }), [defaults, decisionEdits]);
-  const [advisorResult, setAdvisorResult] = useState(null);
+  const [advisorResult, setAdvisorResult] = useState(() => restoredSession?.advisorResult ?? null);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useLayoutEffect(() => {
+    if (!sessionRef) return;
+    const within = (values, entries) => {
+      const keys = new Set(entries.map(({ input }) => keyOf(input)));
+      return Object.fromEntries(Object.entries(values).filter(([key]) => keys.has(key)));
+    };
+    sessionRef.current = {
+      trial: within(trial, project.mapping.variables),
+      decisionEdits: within(decisionEdits, project.mapping.inputs),
+      curveKey: project.mapping.variables.some(({ input }) => keyOf(input) === curveKey) ? curveKey : '',
+      advisorResult,
+    };
+  }, [sessionRef, project.mapping, trial, decisionEdits, curveKey, advisorResult]);
   const insights = useMemo(() => analysis ? buildInsights(analysis, staticResult, decisions,
     ({ sheet, cell }) => confirmedValidation.sheets.find(({ name }) => name === sheet)?.cells[cell]) : null,
   [analysis, staticResult, decisions, confirmedValidation.sheets]);
@@ -562,8 +580,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         <PanelHeading title="What-If Analysis" id="what-if-content" disabled={!available.results} open={inputsOpen} toggle={() => toggleResultsPanel('results')}/>
         <div id="what-if-content" hidden={!inputsOpen}>
           {configured && <WhatIfInputs analysis={configured} trial={trial} baseline={baseline} inspect={inspect} selected={sensitivityVariable?.key}
-            change={(key, value) => { setTrial((prior) => ({ ...prior, [key]: value })); setCurveKey(key); }}
-            reset={() => setTrial({})}/>}
+            change={(key, value) => { setTrial((prior) => ({ ...prior, [key]: value })); setCurveKey(key); onSessionChange?.(); }}
+            reset={() => { setTrial({}); onSessionChange?.(); }}/>}
         </div>
       </section>
       </div>
@@ -580,7 +598,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           toggle={() => toggleResultsPanel('sensitivity')}/>
         <div id="sensitivity-content" hidden={!sensitivityOpen}>
           {analysis && <SensitivityPanel analysis={analysis} baseline={baseline} live={live} variable={sensitivityVariable} staticResult={staticResult}
-            choose={setCurveKey} inspect={inspect} open={sensitivityOpen}/>}
+            choose={(key) => { setCurveKey(key); onSessionChange?.(); }} inspect={inspect} open={sensitivityOpen}/>}
         </div>
       </section>
       </div>
@@ -594,11 +612,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
             setDecisionEdits(Object.fromEntries(Object.entries(decisions).map(([key, decision]) =>
               [key, resetDecision(decision, originals[key])])));
             setDecisionReset((prior) => prior + 1);
+            onSessionChange?.();
           }}/>}
         </PanelHeading>
         <div id="decision-input-content" hidden={!decisionsOpen}>
           {canDecide && <DecisionAlternatives analysis={configured} decisions={decisions} inspect={inspect}
-            resetToken={decisionReset} change={(key, value) => setDecisionEdits((prior) => ({ ...prior, [key]: value }))}/>}
+            resetToken={decisionReset} change={(key, value) => { setDecisionEdits((prior) => ({ ...prior, [key]: value })); onSessionChange?.(); }}/>}
         </div>
       </section>
       </div>
@@ -624,7 +643,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       <section>
         <PanelHeading title="AI Management Advisor" id="management-perspective-content" open={advisorOpen} disabled={!available.advisor}
           toggle={() => toggleGroup('advisor')}/>
-        <div id="management-perspective-content" hidden={!advisorOpen}><ManagementPerspective insights={insights} result={advisorResult} setResult={setAdvisorResult}
+        <div id="management-perspective-content" hidden={!advisorOpen}><ManagementPerspective insights={insights} result={advisorResult} setResult={(next) => {
+          if (!mounted.current) return;
+          setAdvisorResult(next);
+          if (next || advisorResult) onSessionChange?.();
+        }}
           businessContext={project.businessContext ?? ''}
           onBusinessContext={(businessContext) => update({ ...project, businessContext })}
           managementActions={project.managementActions ?? ''}

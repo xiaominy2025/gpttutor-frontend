@@ -14,6 +14,7 @@ const paths = {
   folderOpen: 'M3 19V6h7l2 2h7v4M3 19l3-7h15l-3 7Z',
   spreadsheet: 'M6 3h8l4 4v14H6Zm8 0v5h4M9 11h6v6H9Zm0 3h6m-3-3v6',
   document: 'M6 3h8l4 4v14H6Zm8 0v5h4M9 12h6m-6 3h6m-6 3h4',
+  saveAs: 'M12 3H4v18h16v-8M8 21v-7h6m0-6 5-5 2 2-5 5h-2z',
   save: 'M5 4h12l3 3v13H4V4Zm3 0v6h8V4M8 20v-6h8v6',
   reset: 'M4 11a8 8 0 1 1 2 6M4 4v7h7',
   play: 'm8 5 11 7-11 7Z',

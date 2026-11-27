@@ -5,6 +5,7 @@ import EngentHeader from './EngentHeader.jsx';
 import HostedHeader from './HostedHeader.jsx';
 import logo from './engent-logo.png';
 import { analyze, calculate, initialSettings, outputs, validateWorkbook, variables, workbookSizeLimit } from './model.js';
+import { downloadProject, writeLocalProject } from './local-project-save.js';
 import { encodeWorkbook, openProject, serializeProject } from './project.js';
 import { constants, editableFormula } from './edits.js';
 import { explore, scenarioRange } from './exploration.js';
@@ -35,7 +36,7 @@ const inputNumber = (event) => event.target.value === '' ? '' : Number(event.tar
 const scenarioInputs = (scenario) => Object.fromEntries(keys.map((key) => [key, scenario[key]]));
 
 function ProjectAction({ kind, name, disabled, onClick }) {
-  return <IconAction icon={{ new: 'plus', open: 'folderOpen', save: 'save' }[kind]} label={name} disabled={disabled} onClick={onClick}/>;
+  return <IconAction icon={{ new: 'plus', open: 'folderOpen', save: 'save', saveAs: 'saveAs' }[kind]} label={name} disabled={disabled} onClick={onClick}/>;
 }
 
 function App() {
@@ -63,6 +64,14 @@ function App() {
   const [pendingCorrection, setPendingCorrection] = useState(false);
   const [originalBytes, setOriginalBytes] = useState(null);
   const [workspaceKey, setWorkspaceKey] = useState(0);
+  const projectHandle = useRef(null);
+  const projectSession = useRef(null);
+  const [restoredSession, setRestoredSession] = useState(null);
+  const [projectName, setProjectName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const fileOperation = useRef(false);
+  const revision = useRef(0);
+  const markDirty = () => { revision.current++; setDirty(true); setStatus('Unsaved changes'); };
   const projectPicker = useRef(null);
   const workbookPicker = useRef(null);
   const canReplace = () => !dirty || window.confirm('Discard unsaved project changes?');
@@ -90,11 +99,15 @@ function App() {
   function edit(next) {
     setSettings(next);
     setAdvisor(false);
-    setDirty(true);
+    markDirty();
     setError('');
-    setStatus('Unsaved changes');
   }
   function replace(nextFile, nextSheets, next, unsaved, message) {
+    projectHandle.current = null;
+    projectSession.current = null;
+    setRestoredSession(null);
+    setProjectName('');
+    revision.current++;
     setFile(nextFile);
     setSheets(nextSheets);
     setSettings(next);
@@ -120,7 +133,32 @@ function App() {
   async function load(event, project) {
     const chosen = event.target.files[0];
     event.target.value = '';
-    if (!chosen || !canReplace()) return;
+    if (chosen && !fileOperation.current && canReplace()) await readFile(chosen, project);
+  }
+
+  async function openLocalProject() {
+    if (fileOperation.current) return;
+    if (typeof window.showOpenFilePicker !== 'function') {
+      projectPicker.current.click();
+      return;
+    }
+    fileOperation.current = true;
+    setBusy(true);
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        multiple: false, types: [{ description: 'Scenario Analysis Coach project', accept: { 'application/json': ['.json'] } }],
+      });
+      if (handle && canReplace()) await readFile(await handle.getFile(), true, handle);
+    } catch (failure) {
+      if (failure.name !== 'AbortError') setError('Could not open the project. ' + failure.message);
+    } finally {
+      fileOperation.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function readFile(chosen, project, handle = null) {
+    fileOperation.current = true;
     setBusy(true);
     setError('');
     try {
@@ -145,6 +183,9 @@ function App() {
           } else setMapped(saved.workspace);
           setOriginalBytes(bytes);
         } else replace(saved.file, tabs, saved.settings, false, 'Project opened');
+        projectHandle.current = handle;
+        setProjectName(chosen.name);
+        setRestoredSession(saved.session ?? null);
       } else {
         if (chosen.size > workbookSizeLimit) throw Error('Workbook exceeds the 2 MB local limit.');
         const bytes = new Uint8Array(await chosen.arrayBuffer());
@@ -165,23 +206,36 @@ function App() {
         setSelected(suggested.variables[0]?.cell ?? 'A1');
       }
     } catch (failure) { setError(failure.message); }
-    finally { setBusy(false); }
+    finally { fileOperation.current = false; setBusy(false); }
   }
-  function save() {
+  async function save(saveAs = false) {
+    if (fileOperation.current || !file || draft || pendingCorrection || mapped?.migration) return;
+    fileOperation.current = true;
+    setSaving(true);
+    const atSave = revision.current;
     try {
       const text = mapped
-        ? JSON.stringify({ application: 'engent-labs-scenario-coach', version: 3, file, workspace: mapped })
+        ? JSON.stringify({ application: 'engent-labs-scenario-coach', version: 3, file, workspace: mapped, session: projectSession.current })
         : serializeProject(file, settings);
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.name.replace(/\.xlsx$/i, '') + '.scenario.json';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setDirty(false);
-      setStatus('Project download started');
+      const picker = typeof window.showSaveFilePicker === 'function' ? window.showSaveFilePicker.bind(window) : null;
+      const written = await writeLocalProject({ text, name: projectName || file.name.replace(/\.xlsx$/i, '') + '.scenario.json',
+        handle: projectHandle.current, saveAs, picker, download: downloadProject });
+      if (!written) return;
+      projectHandle.current = written.handle;
+      if (written.downloaded) setStatus('Project download started');
+      else {
+        setProjectName(written.name);
+        const clean = revision.current === atSave;
+        setDirty(!clean);
+        setStatus(clean ? 'Project saved' : 'Unsaved changes');
+      }
       setError('');
-    } catch (failure) { setError(failure.message); }
+    } catch (failure) {
+      setError('Could not save the project. ' + (failure.name === 'NotAllowedError' ? 'Check file permissions or try Save As.' : failure.message));
+    } finally {
+      fileOperation.current = false;
+      setSaving(false);
+    }
   }
   function modelEdit(value) {
     const modelEdits = { ...settings.modelEdits };
@@ -221,7 +275,7 @@ function App() {
   const upload = <div className="file-line">
     <input hidden ref={workbookPicker} aria-label="Excel economic model" disabled={busy}
       type="file" accept=".xlsx" onChange={(event) => load(event, false)}/>
-    <IconAction icon="upload" label={file ? 'Replace Economic Model' : 'Upload Economic Model'} disabled={busy || pendingCorrection}
+    <IconAction icon="upload" label={file ? 'Replace Economic Model' : 'Upload Economic Model'} disabled={busy || saving || pendingCorrection}
       onClick={() => workbookPicker.current.click()}/>
     <div><span>{file?.name ?? 'Upload Economic Model'}</span>
       <p role="status">{busy ? 'Reading local file…' : file ? status : 'Excel workbook (.xlsx)'}</p></div>
@@ -235,14 +289,16 @@ function App() {
       <div className="workbench-top">
         <h1>Scenario Analysis Coach</h1>
         <div className="toolbar" role="group" aria-label="Project controls">
-          <ProjectAction kind="new" name="New Project" disabled={busy || pendingCorrection} onClick={() =>
+          <ProjectAction kind="new" name="New Project" disabled={busy || saving || pendingCorrection} onClick={() =>
             canReplace() && replace(null, [], structuredClone(initialSettings), false, 'New project')}/>
-          <ProjectAction kind="open" name="Open Project (.json)" disabled={busy || pendingCorrection} onClick={() => projectPicker.current.click()}/>
-          <ProjectAction kind="save" name="Save Project (.json)" disabled={busy || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={save}/>
+          <ProjectAction kind="open" name="Open Project (.json)" disabled={busy || saving || pendingCorrection} onClick={openLocalProject}/>
+          <ProjectAction kind="save" name="Save Project (.json)" disabled={busy || saving || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={() => save()}/>
+          <ProjectAction kind="saveAs" name="Save As" disabled={busy || saving || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={() => save(true)}/>
           <input hidden ref={projectPicker} type="file" accept=".json" onChange={(event) => load(event, true)}/>
           <div id="scenario-project-exports">{!mappedWorkspace && <ExportActions/>}</div>
         </div>
       </div>
+      {projectName && <p className="project-filename" role="status">{projectName} · {status}</p>}
       {!mappedWorkspace && <div className="workbench mapped-workspace">
         {upload}
         <WorkspaceViews/>
@@ -270,19 +326,19 @@ function App() {
         <p>Choose which prior alternative to carry forward. Review its input values in Excel before confirming. The original project and its alternative mappings are preserved.</p>
         {mapped.legacyMapping.alternatives.map((item, index) => <button key={index} onClick={() => {
           setMapped({ ...mapped, mapping: migrateDecision(mapped.legacyMapping, index), migration: false });
-          setDirty(true); setStatus('Review migrated mappings');
+          markDirty(); setStatus('Review migrated mappings');
         }}>{(item.name && sheets.find(({ name }) => name === item.name.sheet)?.cells[item.name.cell]?.value) || 'Alternative ' + (index + 1)}
           {' · '}{Object.values(item.sources).filter(Boolean).map(({ sheet, cell }) => sheet + '!' + cell).join(', ')}</button>)}
         {!mapped.legacyMapping.alternatives.length && <button onClick={() => {
           const { alternatives, ...mapping } = mapped.legacyMapping;
           setMapped({ ...mapped, mapping: { ...mapping, objective: { ...mapping.objective, paired: false, cells: mapping.objective.cells.slice(0, 1) },
             secondary: mapping.secondary.map((item) => ({ ...item, paired: false, cells: item.cells.slice(0, 1) })) }, migration: false });
-          setDirty(true);
+          markDirty();
         }}>Review mappings</button>}
       </section>}
       {mappedWorkspace && <MappedWorkspace key={workspaceKey} sheets={sheets} project={mapped} file={file} upload={upload}
-        bytes={originalBytes} onCorrectionPending={setPendingCorrection} update={(next) => {
-          setMapped(next); setDirty(true); setStatus('Unsaved changes');
+        bytes={originalBytes} restoredSession={restoredSession} sessionRef={projectSession} onSessionChange={markDirty} onCorrectionPending={setPendingCorrection} update={(next) => {
+          setMapped(next); markDirty();
         }}/>}
       {file && !mapped && <div className="workbench" aria-busy={busy}>
         {draft ? <DiscoveryReview draft={draft} selected={selected} worksheet={chosenSheet} verify={verified}
