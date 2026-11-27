@@ -59,17 +59,21 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     setEditorAnchor(event.currentTarget.closest('tr')?.querySelector('.simulation-parameter-summary'));
     clearHover();
     setDirect(null);
-    parameterConfig.openParameters(input, label, kind);
+    if (parameterConfig.openParameters(input, label, kind)) {
+      pendingSelection.current = ['parameters:1:0', 'parameters:1:' + (parameterFields[kind].length - 1)];
+    }
   }
   const pendingSelection = useRef(null);
   useLayoutEffect(() => {
     if (!pendingSelection.current) return;
-    const id = pendingSelection.current;
+    const [firstId, lastId] = pendingSelection.current;
     pendingSelection.current = null;
-    const target = registry.get(id);
-    if (!target) return;
-    choose(target);
-    section.current.querySelector('[data-mapping-id="' + id + '"]')?.focus();
+    const first = registry.get(firstId);
+    const last = lastId && registry.get(lastId);
+    if (!first) return;
+    if (last) choose(last, { shiftKey:true }, registry, first);
+    else choose(first);
+    section.current.querySelector('[data-mapping-id="' + firstId + '"]')?.focus();
   });
   const drag = useGridDrag('[data-mapping-id]', (first, last) => {
     const anchor = registry.get(first.dataset.mappingId), target = registry.get(last.dataset.mappingId);
@@ -127,7 +131,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
   const icon = (kind, label, action, disabled = false) =>
     <IconAction icon={kind} label={label} onClick={action} disabled={disabled || Boolean(preview)}/>;
   function append(category, item, selection) {
-    pendingSelection.current = selection;
+    pendingSelection.current = [selection];
     change({ ...mapping, [category]: [...mapping[category], item] });
   }
   const changeMeasure = (i, action) => (prior, value) => i === 0

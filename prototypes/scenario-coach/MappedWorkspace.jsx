@@ -63,6 +63,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     clearSelection();
     setParameterEditor({ key, label, kind, units:inspect(input)?.format?.includes('%') ? 'percent' : 'number',
       parameters: compatible ? {...current.parameters} : {}, sources: compatible ? {...current.sources} : {}, history:[] });
+    return !compatible;
   }
   function changeParameters(parameters, sources) {
     setParameterEditor(prior => ({ ...prior, parameters, sources,
