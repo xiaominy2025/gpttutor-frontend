@@ -3,11 +3,10 @@ import assert from 'node:assert/strict';
 import { histogram, likelihood, outcomeDomain, probabilityTicks, updateTarget } from './result-exploration.js';
 import { economicDisplay, probabilityDisplay } from './presentation.js';
 
-test('histogram preserves counts and splits outcomes at the expected value', () => {
-  const bins = histogram([-2,-1,0,0,1,2], 0);
-  assert.equal(bins.reduce((n,bin) => n+bin.below,0),2);
-  assert.equal(bins.reduce((n,bin) => n+bin.count-bin.below,0),4);
-  assert.deepEqual(histogram([4,4,4],4).map(bin => bin.count),[3]);
+test('histogram preserves counts in equal-width bins', () => {
+  const bins = histogram([-2,-1,0,0,1,2]);
+  assert.equal(bins.reduce((n,bin) => n+bin.count,0),6);
+  assert.deepEqual(histogram([4,4,4]).map(bin => bin.count),[3]);
   assert.equal(outcomeDomain(4,4).position(4),.5);
   assert.equal(outcomeDomain(-1e308,1e308).value(.5),0);
 });
@@ -29,13 +28,9 @@ test('automatic target updates while a custom target survives only for the same 
 
 test('equal-width histogram probabilities and scales stay fixed as reference changes', () => {
   const outcomes=[0,1,1,2,3,4,4];
-  const expected=histogram(outcomes,1).map(({start,end,count})=>[start,end,count]);
-  for (const target of [1,2.75,4,5]) {
-    const bins=histogram(outcomes,target);
-    assert.deepEqual(bins.map(({start,end,count})=>[start,end,count]),expected);
-    assert.equal(bins.reduce((sum,bin)=>sum+bin.count,0),outcomes.length);
-    assert.equal(bins.reduce((sum,bin)=>sum+bin.below,0),outcomes.filter(value=>value<target).length);
-  }
+  const bins=histogram(outcomes);
+  assert.equal(bins.reduce((sum,bin)=>sum+bin.count,0),outcomes.length);
+  assert.ok(bins.every(({start,end})=>Math.abs(end-start-1/bins.length)<1e-12));
   for (const peak of [7.3,30,60,100]) {
     const ticks=probabilityTicks(peak);
     assert.ok(ticks.length>=3 && ticks.length<=5 && ticks[0]===0 && ticks.at(-1)>=peak);

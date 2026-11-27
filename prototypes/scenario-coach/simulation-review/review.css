@@ -36,13 +36,6 @@
   .simulation-preview .mapping-table { width: 100%; min-width: 0; table-layout: fixed; font-size: .79rem; }
   .simulation-preview .mapping-table :is(th, td) { padding: .4rem .25rem; overflow-wrap: anywhere; }
 }
-.simulation-ranking ul { list-style: none; padding: 0; }
-.simulation-ranking li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(3rem, 2fr) 5rem; gap: .5rem; align-items: center; margin-block: .5rem; }
-.simulation-ranking output { text-align: right; font-variant-numeric: tabular-nums; }
-.sensitivity-track { position: relative; height: .7rem; background: #eff5f7; }
-.sensitivity-track::after { content: ''; position: absolute; height: 100%; left: 50%; border-left: 1px solid #829eac; }
-.sensitivity-track span { position: absolute; height: 100%; background: #087167; }
-.sensitivity-track .negative { background: #295e7d; }
 .simulation-export { display: flex; flex-wrap: wrap; gap: .5rem; }
 .simulation-print .simulation-plots svg text { font-size: 15px; }
 .simulation-file-actions:empty { display:none; }
@@ -116,8 +109,6 @@
 .outcome-color-key { justify-content:flex-start; }
 .outcome-color-key span::before { content:''; display:inline-block; width:.65rem; height:.65rem; margin-inline-end:.35rem; background:#ac6266; border-radius:2px; }
 .outcome-color-key span+span::before { background:#087b70; }
-.simulation-ranking .sensitivity-track { border-radius:3px; background:#edf1f2; }
-.simulation-ranking .sensitivity-track span { border-radius:3px; }
 @media(max-width:480px) {
   .simulation-exploration { gap:.5rem .3rem; font-size:.81rem; }
   .confidence-input button { padding:.2rem .3rem; }
@@ -134,6 +125,3 @@
 .outcome-histogram svg .outcome-probability-above { fill:#087b70; font-weight:700; }
 .outcome-bracket { fill:none; stroke:#166f62; }
 .simulation-sensitivity-panel > .workspace-panel-header { justify-content:flex-start; }
-@media (max-width:480px) {
-  .simulation-ranking li { grid-template-columns:minmax(6rem,1fr) minmax(2rem,1.4fr) 2.7rem; }
-}

@@ -15,14 +15,13 @@ export function outcomeDomain(min, max) {
   };
 }
 
-export function histogram(outcomes, reference) {
+export function histogram(outcomes) {
   const axis = outcomeDomain(outcomes[0], outcomes.at(-1));
   const size = axis.constant ? 1 : Math.min(14, Math.max(4, Math.ceil(Math.sqrt(outcomes.length))));
-  const bins = Array.from({length:size}, (_, i) => ({start:i/size,end:(i+1)/size,count:0,below:0}));
+  const bins = Array.from({length:size}, (_, i) => ({start:i/size,end:(i+1)/size,count:0}));
   for (const value of outcomes) {
     const index = Math.min(size-1, Math.floor(axis.position(value)*size));
     bins[index].count++;
-    if (value < reference) bins[index].below++;
   }
   return bins;
 }

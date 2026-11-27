@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { formatExcelValue } from '../excel-display.js';
 import { decisionEvidence } from './decision-evidence.js';
 import DecisionSupport from './DecisionSupport.jsx';
-import SensitivityRanking from './SensitivityRanking.jsx';
 import { likelihood, outcomeDomain } from './result-exploration.js';
 import { economicDisplay } from './presentation.js';
 import { OutcomeHistogram } from './OutcomeHistogram.jsx';
@@ -151,7 +150,7 @@ export default function SimulationResults({ result, outputLabel, outputFormat, d
     </div>, slots.simulationOutcome)}
     {slots.simulationSensitivity && createPortal(<>
       <p className="note">Independent of selected confidence level and target.</p>
-      {support.sensitivityPreview ?? <SensitivityRanking scores={result.series[selected].sensitivity} labels={uncertaintyLabels}/>}
+      {support.sensitivityChart}
     </>, slots.simulationSensitivity)}
     {slots.simulationDecision && createPortal(decisionChart ? <div className="simulation-preview">
       <div className="simulation-plots">{decisionChart}</div>

@@ -10,7 +10,7 @@ import DecisionSupport from './DecisionSupport.jsx';
 import { parameterFields, distributionNames } from './distributions.js';
 import { simulationRuns } from './run-settings.js';
 import { updateTarget } from './result-exploration.js';
-import EconomicSensitivityPreview from './EconomicSensitivityPreview.jsx';
+import EconomicSensitivity from './EconomicSensitivity.jsx';
 
 export default function SimulationSession({ mapping, resolve, inspect, edits, distributions, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, save, book, fileToolbar, runRequest, drawText, seedText, exploration, setExploration }) {
   const confirmed = distributions;
@@ -119,11 +119,10 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
         (distribution.sources?.[key] ? ' (' + addressOf(distribution.sources[key]) + ')' : '')).join(' · ');
     return [{ input, label: uncertaintyLabels[i], distribution, distributionName:distributionNames[distribution.kind], formatted }];
   });
-  const preview = complete && new URLSearchParams(location.search).get('sensitivity-preview') === '1';
-  const displayed = result?.series[view.selected];
-  const sensitivityPreview = preview ? <EconomicSensitivityPreview {...{sourceSheets,edits,mapping,distributions}}
-    scores={(!decision || displayed?.value === resolve(decision)) ? displayed?.sensitivity : undefined}/> : null;
-  const support = { sensitivityPreview, book, edits, notes, setNotes, runKey, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
+  const referenceDecision = decision ? resolve(decision) : null;
+  const referenceScores = result?.series.find(({value}) => value === referenceDecision)?.sensitivity;
+  const sensitivityChart = <EconomicSensitivity {...{sourceSheets,edits,mapping,distributions}} scores={referenceScores}/>;
+  const support = { sensitivityChart, book, edits, notes, setNotes, runKey, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
 
   return <>
     {slots.simulationAlternatives && createPortal(decision ? <form onSubmit={event => {

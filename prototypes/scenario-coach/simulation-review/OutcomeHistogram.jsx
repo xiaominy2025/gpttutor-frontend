@@ -10,7 +10,7 @@ export function OutcomeHistogram({outcomes, mean, low, high, target, mode, cover
   const minimum = outcomes[0], maximum = outcomes.at(-1);
   const axis = outcomeDomain(minimum, maximum);
   const reference = confidence || target === null ? mean : target;
-  const bins = useMemo(() => histogram(outcomes, reference), [outcomes, reference]);
+  const bins = useMemo(() => histogram(outcomes), [outcomes]);
   const ticksY = probabilityTicks(Math.max(...bins.map(({count}) => 100*count/outcomes.length)));
   const left = 67, right = 435, top = 32, bottom = 150;
   const x = position => left + position * (right-left);
@@ -18,16 +18,13 @@ export function OutcomeHistogram({outcomes, mean, low, high, target, mode, cover
   const locate = value => x(axis.position(value));
   const inRange = target !== null && target >= minimum && target <= maximum;
   const probabilities = !confidence && target !== null ? likelihood(outcomes, target) : null;
-  const bars = bins.map(({start,end,count,below}, i) => {
+  const bars = bins.map(({start,end,count}, i) => {
     const startX = x(axis.constant ? .44 : start);
     const width = x(axis.constant ? .56 : end) - startX;
     return <g key={i} data-bin={i} data-count={count} data-probability={count/outcomes.length}>
       <title>{axis.constant ? format(minimum) : format(axis.value(start)) + ' to ' + format(axis.value(end))}
-        {' · '}{exactProbability.format(count/outcomes.length)} of outcomes
-        {' · '}{exactProbability.format(below/outcomes.length)} below reference
-        {' · '}{exactProbability.format((count-below)/outcomes.length)} at or above reference</title>
-      <rect className="outcome-below" x={startX} y={y(below)} width={width} height={bottom-y(below)}/>
-      <rect className="outcome-above" x={startX} y={y(count)} width={width} height={y(below)-y(count)}/>
+        {' · '}{exactProbability.format(count/outcomes.length)} of outcomes</title>
+      <rect x={startX} y={y(count)} width={width} height={bottom-y(count)}/>
     </g>;
   });
   const line = (value, className) => <line className={className} x1={locate(value)} x2={locate(value)} y1={top} y2={bottom}/>;
@@ -35,14 +32,23 @@ export function OutcomeHistogram({outcomes, mean, low, high, target, mode, cover
   const rangeStart = axis.constant ? locate(minimum) : left;
   const rangeEnd = axis.constant ? locate(maximum) : right;
   const split = inRange ? locate(target) : target < minimum ? rangeStart : rangeEnd;
-  const detail = draws.toLocaleString() + ' runs. Each bar shows the share of outcomes in an equal-width bin. Mixed bins stack the actual shares below and at or above the reference.';
+  const colorSplit = reference < minimum ? left : reference > maximum ? right : locate(reference);
+  const coloredBars = <>
+    <g className="outcome-below" clipPath={'url(#'+id+'-below)'}>{bars}</g>
+    <g className="outcome-above" clipPath={'url(#'+id+'-above)'}>{bars}</g>
+  </>;
+  const detail = draws.toLocaleString() + ' runs. Each bar shows the share of outcomes in an equal-width bin. Color changes at the reference line; it does not measure shares within a bin.';
   return <figure className="outcome-histogram" data-mode={confidence ? 'confidence' : 'likelihood'}>
     <figcaption>{label} <span className="mapping-info" tabIndex={0} data-tooltip={detail} aria-label={detail}>ⓘ</span></figcaption>
     {decision && <p className="outcome-subtitle">{decision}</p>}
     <svg viewBox="0 0 490 248" role="img" aria-label={label + ' empirical probability histogram'}>
-      <defs><clipPath id={id}><rect x={lowerX} y={top} width={Math.max(0,upperX-lowerX)} height={bottom-top}/></clipPath></defs>
-      <g className="histogram-bins" opacity={confidence && !axis.constant ? '.32' : '1'}>{bars}</g>
-      {confidence && !axis.constant && <g clipPath={'url(#'+id+')'} aria-hidden="true">{bars}</g>}
+      <defs>
+        <clipPath id={id}><rect x={lowerX} y={top} width={Math.max(0,upperX-lowerX)} height={bottom-top}/></clipPath>
+        <clipPath id={id+'-below'}><rect x={left} y={top} width={colorSplit-left} height={bottom-top}/></clipPath>
+        <clipPath id={id+'-above'}><rect x={colorSplit} y={top} width={right-colorSplit} height={bottom-top}/></clipPath>
+      </defs>
+      <g className="histogram-bins" opacity={confidence && !axis.constant ? '.32' : '1'}>{coloredBars}</g>
+      {confidence && !axis.constant && <g clipPath={'url(#'+id+')'} aria-hidden="true">{coloredBars}</g>}
       <path className="axis" d={`M${left} ${top}V${bottom}H${right}`}/>
       {ticksY.map(tick => {
         const height = bottom-(bottom-top)*tick/ticksY.at(-1);

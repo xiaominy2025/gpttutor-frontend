@@ -25,8 +25,8 @@ export default function SimulationGroups({ groups, toggleGroup, targets }) {
       {group === 'results' && i === 1 && <section className="simulation-sensitivity-panel">
         <PanelHeading title="Sensitivity Analysis" id="simulationSensitivity" open={Boolean(groups.results && sensitivityOpen)}
           toggle={() => groups.results ? setSensitivityOpen(open => !open) : (setSensitivityOpen(true), toggleGroup('results'))}>
-          <span className="mapping-info" tabIndex={0} aria-label="About rank association"
-            data-tooltip="Signed Spearman rank association. Near-zero scores can miss reversals and interactions. Association does not establish causation.">ⓘ</span>
+          <span className="mapping-info" tabIndex={0} aria-label="About economic-impact sensitivity"
+            data-tooltip="Other uncertain inputs stay at their expected values. Decisions stay at workbook values. Endpoint differences can miss interior extremes and interactions. Spearman, when available, is monotonic association.">ⓘ</span>
         </PanelHeading>
         <div id="simulationSensitivity" hidden={!groups.results || !sensitivityOpen} ref={targets.simulationSensitivity}/>
       </section>}
