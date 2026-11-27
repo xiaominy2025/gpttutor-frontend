@@ -7,21 +7,25 @@ import { printReport } from '../DecisionReport.jsx';
 import { checkWorkbook } from '../workbook-state.js';
 import { downloadWorkbook } from '../workbook-export.js';
 import { advisorEnvelope, fixturePerspective, questions } from './decision-evidence.js';
+import { liveEvidence } from './live-advisor.js';
+import { useLiveAdvisor } from './useLiveAdvisor.js';
 import { simulationWorksheets } from './report-rows.js';
 import { managementInsights } from './management-insights.js';
 import { independenceStatement } from './run-settings.js';
 
 const paragraphs = text => text.split(/\n\s*\n/).map((part,i) => <p key={i} className="report-paragraph">{part}</p>);
 
-export default function DecisionSupport({ evidence, notes, setNotes, runKey, assumptions, outputRef, decisionRef,
-  book, edits, format, alternative, chance, charts, analysis, comparison, comparisonEvidence, economicCurves, comparisonSelection, insightFormat, targetCustom, targetLikelihood, fileToolbar, slots }) {
+export default function DecisionSupport({ evidence, notes, setNotes, assumptions, outputRef, decisionRef,
+  book, edits, format, alternative, chance, charts, analysis, comparison, economicCurves, economicModel, outputFormat, decisionFormat, comparisonSelection, insightFormat, targetCustom, targetLikelihood, fileToolbar, slots }) {
   const [error, setError] = useState('');
   const insights = evidence ? managementInsights({evidence,format:insightFormat,alternative,curves:economicCurves,
     comparisonSelection,targetCustom,targetLikelihood}) : null;
-  const advisorEvidence = comparisonEvidence ?? evidence;
-  const envelope = advisorEvidence ? advisorEnvelope(advisorEvidence, notes.context) : null;
-  const key = envelope && JSON.stringify([runKey, envelope.evidence, envelope.context]);
-  const current = key && notes.advice?.key === key && notes.advice.text === fixturePerspective(envelope) ? notes.advice : null;
+  const advisorEvidence=evidence ? liveEvidence({evidence,assumptions,comparisonSelection,economicModel,
+    outputFormat,decisionFormat,targetCustom,targetLikelihood}) : null;
+  const advisor=useLiveAdvisor(advisorEvidence,notes.context);
+  const preview=(!advisor.available && evidence) ? advisorEnvelope(evidence,notes.context) : null;
+  const previewKey=preview && JSON.stringify([advisorEvidence,notes.context]);
+  const currentPreview=previewKey && notes.advice?.key===previewKey && notes.advice.text===fixturePerspective(preview) ? notes.advice.text : null;
   const update = (field, value) => setNotes(prior => ({ ...prior, [field]: value }));
   async function action(task) {
     setError('');
@@ -33,15 +37,19 @@ export default function DecisionSupport({ evidence, notes, setNotes, runKey, ass
       <DiscoverInsights {...{ insights }} prompts={questions}/>
     </div> : <p className="note">Run a complete simulation to discover insights.</p>, slots.simulationInsights)}
     {slots?.simulationAdvisor && createPortal(<div role="region" aria-label="AI Management Advisor">
-      <p className="note">Live AI is unavailable in this local build. The provider-free preview demonstrates the Advisor’s management framing.</p>
+      {!advisor.available && <p className="note">Live AI is unavailable in this local session. You can continue with Discover Insights and record your Management Actions.</p>}
       <div className="perspective-form"><label className="perspective-context">Strategic objectives or business context (optional)
         <textarea rows="2" maxLength={businessContextLimit} value={notes.context} onChange={event => update('context', event.target.value)}/>
       </label>
-      <IconAction icon="sparkle" label="Preview Advisor considerations" disabled={!envelope} onClick={() => update('advice', {
-        key, source: 'local-fixture', text: fixturePerspective(envelope) })}/></div>
-      {notes.advice && <div className="perspective-narrative" aria-live="polite">
-        <p className="note">{current ? 'Provider-free preview' : 'Stale preview from earlier inputs'}</p>
-        {paragraphs(notes.advice.text)}
+      {advisor.available ? <IconAction icon={advisor.loading?'loading':'sparkle'} label="Generate Advisor considerations"
+        disabled={!advisorEvidence || advisor.loading} onClick={advisor.generate}/> :
+        <IconAction icon="sparkle" label="Preview Advisor considerations" disabled={!preview}
+          onClick={()=>update('advice',{key:previewKey, source:'local-fixture', text:fixturePerspective(preview)})}/>}</div>
+      {advisor.loading && <p className="note" role="status">Preparing management considerations…</p>}
+      {advisor.error && <p role="alert">{advisor.error}</p>}
+      {(advisor.narrative || currentPreview) && <div className="perspective-narrative" aria-live="polite">
+        {currentPreview && <p className="note">Provider-free preview</p>}
+        {paragraphs(advisor.narrative || currentPreview)}
       </div>}
       <ManagementActions value={notes.actions} onChange={value => update('actions', value)}/>
     </div>, slots.simulationAdvisor)}
@@ -69,7 +77,8 @@ export default function DecisionSupport({ evidence, notes, setNotes, runKey, ass
             <td>{format(mean)}</td><td>{format(low)}</td><td>{format(high)}</td></tr>)}</tbody></table></section>}
         <section className="report-charts"><h2>{analysis?.mode ?? 'Outcome and decision charts'}</h2>{charts}</section>
         <section><h2>Discover Insights</h2><DiscoverInsights {...{ insights }} prompts={questions}/></section>
-        {current && <section><h2>Advisor considerations</h2><p>Provider-free preview</p>{paragraphs(current.text)}</section>}
+        {advisor.narrative && <section><h2>AI Management Advisor considerations</h2>{paragraphs(advisor.narrative)}</section>}
+        {currentPreview && <section><h2>Advisor considerations</h2><p>Provider-free preview</p>{paragraphs(currentPreview)}</section>}
         {notes.actions.trim() && <section><h2>Your Management Actions</h2><p>Recorded by the decision maker.</p>{paragraphs(notes.actions)}</section>}
       </main>, 'Simulation Decision Report'))}/>
     </div>, fileToolbar)}

@@ -15,7 +15,6 @@ import { parameterFields, distributionNames } from './distributions.js';
 import { simulationRuns } from './run-settings.js';
 import { updateTarget } from './result-exploration.js';
 import EconomicSensitivity, { useEconomicSensitivity } from './EconomicSensitivity.jsx';
-import { decisionEvidence } from './decision-evidence.js';
 
 export default function SimulationSession({ mapping, resolve, inspect, edits, distributions, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, reportSession, markDirty, book, fileToolbar, runRequest, drawText, seedText, exploration, setExploration }) {
   const confirmed = distributions;
@@ -116,7 +115,6 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
     decisionSettings:dial, replay:Boolean(complete) };
   const snapshot = JSON.stringify(session);
   useEffect(() => { reportSession({revision:book.revision, snapshot}); }, [reportSession, book.revision, snapshot]);
-  const runKey = JSON.stringify([confirmed, drawText, seedText, true]);
   const uncertaintyLabels = mapping.variables.map(({ input, label }) => resolve(label) || addressOf(input));
   const assumptions = mapping.variables.flatMap(({ input }, i) => {
     const distribution = confirmed[keyOf(input)];
@@ -128,16 +126,14 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
     const formatted = parameterFields[distribution.kind].map(([key, title]) =>
       title + ' ' + printParameter(distribution.parameters[key]) +
         (distribution.sources?.[key] ? ' (' + addressOf(distribution.sources[key]) + ')' : '')).join(' · ');
-    return [{ input, label: uncertaintyLabels[i], distribution, distributionName:distributionNames[distribution.kind], formatted }];
+    return [{ input, key:keyOf(input), format, label: uncertaintyLabels[i], distribution, distributionName:distributionNames[distribution.kind], formatted }];
   });
   const referenceScores = result?.series.find(({value}) => value === referenceDecision)?.sensitivity;
   const economicModel = useEconomicSensitivity({sourceSheets,edits,mapping,distributions,active:complete});
   const sensitivityChart = <EconomicSensitivity model={economicModel} scores={referenceScores}/>;
-  const comparisonEvidence = rows ? decisionEvidence(comparison.result, {coverage:dial.coverage, direction:view.direction,
-    selected:rows.findIndex(row=>row.value===dial.value),targetText:''},outputLabel,uncertaintyLabels,decisionLabel) : null;
-  const support = { sensitivityChart, economicCurves:economicModel.curves,
+  const support = { sensitivityChart, economicCurves:economicModel.curves, economicModel, outputFormat, decisionFormat,
     comparisonSelection:dial ? {original:referenceDecision, selected:dial.value, coverage:dial.coverage, rows, pending:!rows&&!comparison.result&&!comparison.status} : null,
-    decisionChart, comparisonEvidence, comparison:rows ? {rows,coverage:dial.coverage,original:referenceDecision,selected:dial.value} : null, book, edits, notes, setNotes, runKey, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
+    decisionChart, comparison:rows ? {rows,coverage:dial.coverage,original:referenceDecision,selected:dial.value} : null, book, edits, notes, setNotes, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
 
   return <>
     {slots.simulationDecisionReset && dial && createPortal(<IconAction icon="reset" label="Reset to original decision."

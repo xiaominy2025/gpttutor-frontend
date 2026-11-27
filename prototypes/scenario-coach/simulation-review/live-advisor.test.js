@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { advisorRoute, liveEvidence, liveMessages, renderLiveNarrative, validLiveRequest, verifiedLiveResponse } from './live-advisor.js';
+import { simulationAdvisorPlugin } from './live-advisor-server.mjs';
+
+const evidence=liveEvidence({
+  evidence:{output:'Profit',direction:'max',decision:'Machines',selected:0,coverage:80,target:5,
+    alternatives:[{value:3,mean:5,low:-4,high:10}]},
+  targetCustom:false,targetLikelihood:.6,outputFormat:'$',
+  assumptions:[{label:'Demand',key:'demand',format:'0%',distribution:{kind:'uniform',parameters:{minimum:0,maximum:.2}}}],
+  economicModel:{reference:8,curves:[{variable:{key:'demand'},p10:.02,p90:.18,lowInput:2,highInput:10,spread:8}]},
+  comparisonSelection:{selected:4,coverage:90,rows:[{value:3,mean:5,low:-6,high:12},{value:4,mean:7,low:-9,high:16}]},
+});
+const request={version:2,requestId:'scenario-test-1',evidence,context:'Risk averse'};
+const narrative=[
+  'If limiting downside matters most, start with {{original}} machines. Compare that plan with the larger evaluated commitment and agree on the downside the organization can absorb.',
+  'The larger commitment offers higher expected profit, but its lower range boundary also declines. Demand merits attention because sales volumes can materially affect profit across the tested endpoints.',
+  'Confirm orders with sales before raising capacity. Revisit the choice once signed orders consistently support the higher commitment, and verify that a staged purchase is feasible with suppliers.',
+].join('\n\n');
+
+test('builds bounded current evidence and keeps business context out of system instructions',()=>{
+  assert.equal(validLiveRequest(request),true);
+  assert.equal(evidence.target.kind,'expected');
+  assert.equal(evidence.target.below,.4);
+  assert.equal(evidence.sensitivity.reference,8);
+  assert.equal(evidence.comparison.coverage,90);
+  assert.equal(validLiveRequest({...request,evidence:{...evidence,target:{...evidence.target,below:.7}}}),false);
+  assert.equal(validLiveRequest({...request,evidence:{...evidence,rawSamples:[1]}}),false);
+  assert.doesNotMatch(liveMessages(request)[0].content,/Risk averse/);
+  assert.match(liveMessages(request)[1].content,/Risk averse/);
+});
+
+test('validates active request and replaces only verified economic and decision references',()=>{
+  assert.match(renderLiveNarrative(narrative,evidence),/3 machines/);
+  assert.equal(renderLiveNarrative(narrative.replace('{{original}}','{{decision5}}'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('{{original}}','27'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('{{original}}','five'),evidence),null);
+  assert.equal(verifiedLiveResponse({version:2,requestId:'stale-request',narrative},request),null);
+});
+
+test('local middleware checks session, origin, request shape and replay before provider dispatch',async t=>{
+  let calls=0;
+  let middleware;
+  simulationAdvisorPlugin({enabled:true,credential:()=>'fixture',receipt:()=>{},fetcher:async (_url,options)=>{
+    calls++;
+    assert.equal(JSON.parse(options.body).model,'gpt-6-luna');
+    return Response.json({status:'completed',usage:{input_tokens:100,output_tokens:99},output:[
+      {type:'message',role:'assistant',content:[{type:'output_text',text:narrative}]},
+    ]});
+  }}).configureServer({middlewares:{use:handler=>{middleware=handler;}}});
+  const server=createServer((req,res)=>middleware(req,res,()=>res.end('app')));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const page=await fetch(origin+'/simulation-review.html',{headers:{Accept:'text/html'}});
+  const cookie=page.headers.get('set-cookie').split(';')[0];
+  const send=(body,headers={})=>fetch(origin+advisorRoute,{method:'POST',headers:{cookie,origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+  assert.equal((await send(request,{cookie:''})).status,403);
+  assert.equal((await send(request,{origin:'http://wrong.example'})).status,403);
+  assert.equal((await send({...request,evidence:{}})).status,400);
+  assert.equal(calls,0);
+  const response=await send(request);
+  assert.equal(response.status,200);
+  assert.match(verifiedLiveResponse(await response.json(),request),/3 machines/);
+  assert.equal((await send(request)).status,429);
+  assert.equal(calls,1);
+});
