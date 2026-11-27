@@ -13,3 +13,11 @@ The independent Python reconstruction and Edge agree for every sampled output ac
 For the teaching files at 5,000 draws, single misses took about 0.17–1.15 seconds and completed multi-value comparisons about 0.34–3.36 seconds across local Edge reruns. These are observed Worker request timings on one machine. They are not product latency guarantees. Guardrail limits were retained.
 
 The local evidence folder .artifacts/simulation-phase52a contains phase54a2-browser-check.cjs, phase54a2-independent.py, phase54a2-presentation-check.cjs and desktop/mobile screenshots. Run from prototypes/scenario-coach. Restart the preview with `npx vite --config simulation-review/vite.config.js --port 46364 --strictPort` and open `/simulation-review.html`.
+
+## Final Group 3 presentation
+
+Reset is an icon in the Decision Alternatives heading. The dial indicators provide direct tooltips. Touch can inspect a marker without moving the dial. Pointer focus hides the dial outline while keyboard focus retains a subtle border. Confidence controls share a row below the dial.
+
+The upper and lower confidence fills mean above and below expected. Their polygons stop at the empirical interval even when the mean is outside it. The chart inserts visual crossings where the mean line enters or leaves that interval. Intermediate lines and fill are guides, as explained in the heading tooltip. Original and Alternative summaries remain visible.
+
+The local phase54a2-final-ui-check.cjs harness verified both teaching projects in Edge at desktop and touch-enabled emulated mobile sizes. It checked reset placement, pointer and keyboard focus, dial tooltips, touch inspection, aligned controls and the final charts. A synthetic browser fixture rendered means outside opposite sides of the range and verified both fills stayed inside the interval.

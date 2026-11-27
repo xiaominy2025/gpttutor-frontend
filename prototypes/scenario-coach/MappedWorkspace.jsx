@@ -89,7 +89,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   const [simulationSlots, setSimulationSlots] = useState({});
   const simulationTargets = useMemo(() => Object.fromEntries([
-    'simulationControls', 'simulationOutcome', 'simulationAlternatives',
+    'simulationControls', 'simulationOutcome', 'simulationAlternatives', 'simulationDecisionReset',
     'simulationDecision', 'simulationSensitivity', 'simulationInsights', 'simulationAdvisor',
   ].map(id => [id, node => setSimulationSlots(prior => ({ ...prior, [id]: node }))])), []);
   const [groups, setGroups] = useState(() => project.confirmed ? (configurationOnly ? { results:true, decision:true, advisor:true } : { results: true }) : { model: true });

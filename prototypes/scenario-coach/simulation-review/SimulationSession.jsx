@@ -134,10 +134,11 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
   const support = { sensitivityChart, decisionChart, comparisonEvidence, comparison:rows ? {rows,coverage:dial.coverage,original:referenceDecision,selected:dial.value} : null, book, edits, notes, setNotes, runKey, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
 
   return <>
+    {slots.simulationDecisionReset && dial && createPortal(<IconAction icon="reset" label="Reset to original decision."
+      onClick={()=>setDial(prior=>resetDecision(prior,referenceDecision))}/>, slots.simulationDecisionReset)}
     {slots.simulationAlternatives && createPortal(decision && dial ? <>
       <DecisionDial input={{title:decisionLabel}} original={referenceDecision} decision={dial} change={setDial}
-        format={decisionFormat} showLegend/>
-      <button type="button" onClick={()=>setDial(prior=>resetDecision(prior,referenceDecision))}>Reset to original</button>
+        format={decisionFormat} indicatorTooltips/>
       <div className="decision-confidence-controls">
         <label htmlFor="decision-confidence">Confidence level</label>
         <ConfidenceInput id="decision-confidence" label="De-risking confidence level" coverage={dial.coverage}

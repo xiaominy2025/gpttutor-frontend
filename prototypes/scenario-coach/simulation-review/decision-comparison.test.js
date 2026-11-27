@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comparisonValues, decisionSettings } from './decision-comparison.js';
+import { bandRegions, comparisonValues, decisionSettings } from './decision-comparison.js';
 
 test('teaching-style integer decisions preserve feasible increments and explicit endpoints', () => {
   const initial=decisionSettings(3,'General');
@@ -20,4 +20,11 @@ test('continuous comparisons keep original and endpoints, changing only one repr
   for(const required of [0,.25,.91,1]) assert.ok(selected.includes(required));
   assert.equal(selected.filter(value=>!baseline.includes(value)).length,1);
   assert.deepEqual(comparisonValues(decisionSettings(0,'0'),0),[0]);
+});
+
+test('confidence fill is clipped at crossings when the mean leaves either side of the band', () => {
+  const regions=bandRegions([{value:0,low:0,high:4,mean:-2},{value:4,low:0,high:4,mean:6}]);
+  assert.deepEqual(regions.map(({value,split})=>[value,split]),[[0,0],[1,0],[3,4],[4,4]]);
+  assert.ok(regions.every(({split,low,high})=>split>=low && split<=high));
+  assert.deepEqual(bandRegions([{value:0,low:5,high:5,mean:8}]).map(({split})=>split),[5]);
 });

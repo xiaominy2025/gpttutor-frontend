@@ -3,6 +3,7 @@ import { formatExcelValue } from '../excel-display.js';
 import { expectedOutcome, summarize } from './outcomes.js';
 import { outcomeDomain } from './result-exploration.js';
 import { economicDisplay } from './presentation.js';
+import { bandRegions } from './decision-comparison.js';
 
 export function ConfidenceInput({coverage,onChange,disabled=false,id,label='Confidence level'}) {
   const [draft,setDraft]=useState(null);
@@ -36,15 +37,21 @@ export function DecisionConfidenceChart({rows,original,selected,coverage,outputL
   const decision=value=>Number.isInteger(value) && Math.abs(value)<1000 && !/[%$€£¥]/.test(decisionFormat??'')
     ? String(value) : economicDisplay(value,decisionFormat);
   const coordinate=(row,key)=>x(row.value)+','+y(row[key]);
-  const band=[...rows.map(row=>coordinate(row,'high')),...rows.slice().reverse().map(row=>coordinate(row,'low'))];
+  const regions=bandRegions(rows);
+  const band=(top,bottom)=>[...regions.map(row=>coordinate(row,top)), ...regions.slice().reverse().map(row=>coordinate(row,bottom))].join(' ');
   const highlights=original===selected?[original]:[original,selected];
-  const label=value=>value===original && value===selected ? 'Original and selected' : value===original ? 'Original' : 'Selected';
+  const label=value=>value===original && value===selected ? 'Original and alternative' : value===original ? 'Original' : 'Alternative';
   const otherTicks=rows.filter(row=>!highlights.includes(row.value)&&highlights.every(value=>Math.abs(x(row.value)-x(value))>36))
     .filter((row,i,all)=>!i || x(row.value)-x(all[i-1].value)>36);
+  const stagger = highlights.length===2 && Math.abs(x(selected)-x(original))<58;
+  const axisTitleY = stagger ? 217 : 202;
+  const methodology = 'Connecting lines and shaded bands guide comparison between evaluated decisions. Intermediate values have not been verified.';
   return <figure className="simulation-decision-chart">
-    <figcaption>{outputLabel} · {coverage}% central range</figcaption>
-    <svg viewBox="0 0 490 236" role="img" aria-label="Expected outcomes and central percentile ranges at evaluated decisions">
-      <polygon className="decision-comparison-band" points={band.join(' ')}/>
+    <figcaption>{outputLabel} · {coverage}% central range <span className="mapping-info" tabIndex={0}
+      aria-label={methodology} data-tooltip={methodology}>ⓘ</span></figcaption>
+    <svg viewBox={'0 20 490 '+(axisTitleY-10)} role="img" aria-label="Expected outcomes and central percentile ranges at evaluated decisions">
+      <polygon className="decision-comparison-band upper" points={band('high','split')}/>
+      <polygon className="decision-comparison-band lower" points={band('split','low')}/>
       {min<=0&&max>=0&&<line className="decision-comparison-zero" x1="74" x2="424" y1={y(0)} y2={y(0)}/>}
       <path className="axis" fill="none" stroke="#829eac" d="M74 45V163H424"/>
       <polyline className="decision-comparison-mean" points={rows.map(row=>coordinate(row,'mean')).join(' ')}/>
@@ -62,8 +69,8 @@ export function DecisionConfidenceChart({rows,original,selected,coverage,outputL
         </g>;
       })}
       {highlights.map((value,i)=><text key={value} className={'decision-tick '+(i?'selected':'original')}
-        x={x(value)} y={i&&Math.abs(x(value)-x(original))<58?204:183} textAnchor="middle">{decision(value)}</text>)}
-      <text x="249" y="228" textAnchor="middle">{decisionLabel}</text>
+        x={x(value)} y={i&&stagger?198:183} textAnchor="middle">{decision(value)}</text>)}
+      <text x="249" y={axisTitleY} textAnchor="middle">{decisionLabel}</text>
     </svg>
     <div className="decision-comparison-highlights">{highlights.map(value=>{
       const row=rows.find(item=>item.value===value);
@@ -73,6 +80,5 @@ export function DecisionConfidenceChart({rows,original,selected,coverage,outputL
         <span>{outcome(row.low)} to {outcome(row.high)}</span>
       </div>;
     })}</div>
-    <p className="note">Lines and shading guide comparison between evaluated decisions.</p>
   </figure>;
 }

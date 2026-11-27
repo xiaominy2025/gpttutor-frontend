@@ -47,3 +47,21 @@ export function comparisonValues(settings, original) {
   }
   return [...values].sort((a,b)=>a-b);
 }
+
+export function bandRegions(rows) {
+  const clamp = row => ({...row, split:Math.max(row.low,Math.min(row.mean,row.high))});
+  const points = [clamp(rows[0])];
+  for (let i=1;i<rows.length;i++) {
+    const a=rows[i-1], b=rows[i];
+    const crossings = ['low','high'].flatMap(edge=>{
+      const from=a.mean-a[edge], to=b.mean-b[edge];
+      return (from<0 && to>0) || (from>0 && to<0) ? [from/(from-to)] : [];
+    }).sort((x,y)=>x-y);
+    for (const t of crossings) {
+      const blend=key=>a[key]*(1-t)+b[key]*t;
+      points.push(clamp({value:blend('value'),mean:blend('mean'),low:blend('low'),high:blend('high')}));
+    }
+    points.push(clamp(b));
+  }
+  return points;
+}

@@ -19,7 +19,9 @@ export default function SimulationGroups({ groups, toggleGroup, targets }) {
   return layout.map(([group, ...columns]) => <div className="workspace-group" data-group={group} key={group}>
     {columns.map(([title, id], i) => <div className={i ? 'workspace-output' : 'workspace-controls'} key={id}>
       <section>
-        <PanelHeading {...{ title, id }} open={Boolean(groups[group])} toggle={() => toggleGroup(group)}/>
+        <PanelHeading {...{ title, id }} open={Boolean(groups[group])} toggle={() => toggleGroup(group)}>
+          {id === 'simulationAlternatives' && <div ref={targets.simulationDecisionReset}/>}
+        </PanelHeading>
         <div {...{id}} hidden={!groups[group]} ref={targets[id]}/>
       </section>
       {group === 'results' && i === 1 && <section className="simulation-sensitivity-panel">

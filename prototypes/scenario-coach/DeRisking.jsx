@@ -31,9 +31,16 @@ function colorRuns(points, region) {
   return runs;
 }
 
-export function DecisionDial({ input, original, decision, change, format, showLegend }) {
+export function DecisionDial({ input, original, decision, change, format, showLegend, indicatorTooltips = false }) {
   const [draft, setDraft] = useState({});
   const [invalid, setInvalid] = useState(null);
+  const [touchTip, setTouchTip] = useState(null);
+  useEffect(() => {
+    if (!touchTip) return;
+    const close = event => { if (!event.target.closest?.('[data-dial-indicator]')) setTouchTip(null); };
+    document.addEventListener('pointerdown',close);
+    return () => document.removeEventListener('pointerdown',close);
+  }, [touchTip]);
   const display = (value) => compactValue(value, format, Number.isInteger(decision.step) && Number.isInteger(original) ? 'integer' : 'continuous');
   const range = [decision.min, decision.max];
   const ready = range.every(Number.isFinite);
@@ -54,6 +61,15 @@ export function DecisionDial({ input, original, decision, change, format, showLe
   let labelPoint = ready && dialPoint(fraction, labelRadius);
   const originalText = display(original);
   const alternativeText = display(decision.value);
+  const alternativeTooltip = 'Alternative decision: ' + exactValue(decision.value, format);
+  const originalTooltip = 'Original decision: ' + exactValue(original, format) + (included ? '' : ' (outside range)');
+  function inspectIndicator(event) {
+    if (event.pointerType !== 'touch') return;
+    event.stopPropagation();
+    event.preventDefault();
+    const text = event.currentTarget.getAttribute('data-tooltip');
+    setTouchTip(prior => prior===text ? null : text);
+  }
   // Move along the same radius until the two text boxes have clearance.
   while (originalPoint && labelRadius < 126 &&
     Math.abs(labelPoint[0] - originalPoint[0]) < 43 && Math.abs(labelPoint[1] - (squareY - 13)) < 18) {
@@ -97,11 +113,18 @@ export function DecisionDial({ input, original, decision, change, format, showLe
       <svg viewBox={`0 ${dialTop} ${dialWidth} ${dialHeight}`} role="slider" tabIndex={ready ? 0 : -1}
         aria-label={input.title + ' alternative dial'} aria-disabled={!ready} aria-describedby={originalDescription}
         aria-valuemin={decision.min ?? undefined} aria-valuemax={decision.max ?? undefined}
-        aria-valuenow={ready ? decision.value : undefined} aria-valuetext={exactValue(decision.value, format)}
-        data-tooltip={ready ? exactValue(decision.value, format) : undefined}
-        onKeyDown={adjustKey} onPointerDown={(event) => {
+        aria-valuenow={ready ? decision.value : undefined} aria-valuetext={indicatorTooltips ? alternativeTooltip : exactValue(decision.value, format)}
+        data-tooltip={ready ? indicatorTooltips ? alternativeTooltip : exactValue(decision.value, format) : undefined}
+        onKeyDown={event => {
+          if (indicatorTooltips) delete event.currentTarget.dataset.pointerFocus;
+          adjustKey(event);
+        }} onBlur={indicatorTooltips ? event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) delete event.currentTarget.dataset.pointerFocus;
+        } : undefined}
+        onPointerDown={(event) => {
           if (!ready || event.button !== 0 || pointer.current !== null) return;
           pointer.current = event.pointerId;
+          if (indicatorTooltips) event.currentTarget.dataset.pointerFocus = 'true';
           event.currentTarget.focus({ preventScroll: true });
           event.currentTarget.setPointerCapture(event.pointerId);
           adjustPointer(event);
@@ -122,17 +145,20 @@ export function DecisionDial({ input, original, decision, change, format, showLe
           <circle className="decision-dial-pivot" cx={dialWidth / 2} cy={dialCenter} r="3"/>
         </g>
         {originalPoint && <>
-          <rect className="decision-original-marker" x={originalPoint[0] - 4} y={squareY - 4} width="8" height="8"
-            data-tooltip={'Original � ' + exactValue(original, format) + (included ? '' : ' (outside range)')}/>
+          <rect {...(indicatorTooltips ? {tabIndex:0, role:'img', 'aria-label':originalTooltip, 'data-dial-indicator':true, onPointerDown:inspectIndicator} : {})} className="decision-original-marker" x={originalPoint[0] - 4} y={squareY - 4} width="8" height="8"
+            data-tooltip={indicatorTooltips ? originalTooltip : 'Original � ' + exactValue(original, format) + (included ? '' : ' (outside range)')}/>
           <text className="decision-dial-original-value" x={originalPoint[0]} y={squareY - 13}
-            fontSize={Math.min(13, 70 / originalText.length)}>{originalText}</text>
+            fontSize={Math.min(13, 70 / originalText.length)} data-tooltip={indicatorTooltips ? originalTooltip : undefined}>{originalText}</text>
         </>}
-        {marker && different && <circle className="decision-dial-pointer decision-dial-marker" aria-hidden="true" cx={marker[0]} cy={marker[1]} r="3"/>}
+        {marker && different && <circle className="decision-dial-pointer decision-dial-marker"
+          {...(indicatorTooltips ? {tabIndex:0, role:'img', 'aria-label':alternativeTooltip, 'data-tooltip':alternativeTooltip, 'data-dial-indicator':true, onPointerDown:inspectIndicator} : {'aria-hidden':true})}
+          cx={marker[0]} cy={marker[1]} r="3"/>}
         {labelPoint && different && <text className="decision-dial-alternative-value" x={labelPoint[0]} y={labelPoint[1]}
-          fontSize={Math.min(16, 56 / alternativeText.length)} data-value={decision.value}>
+          fontSize={Math.min(16, 56 / alternativeText.length)} data-value={decision.value} data-tooltip={indicatorTooltips ? alternativeTooltip : undefined}>
           {alternativeText}
         </text>}
       </svg>
+      {touchTip && <span className="workspace-tooltip simulation-dial-touch-tooltip" role="status">{touchTip}</span>}
       {endpoint('min', 'Minimum')}
       {endpoint('max', 'Maximum')}
     </div>
