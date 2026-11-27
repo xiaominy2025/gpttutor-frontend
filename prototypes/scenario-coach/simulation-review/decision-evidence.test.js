@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decisionEvidence, discoverInsights, advisorEnvelope, fixturePerspective } from './decision-evidence.js';
+import { decisionEvidence, advisorEnvelope, fixturePerspective } from './decision-evidence.js';
 import { simulationWorksheets } from './report-rows.js';
 
 const model = { seed: 7, draws: 4, samplingVersion: 'example', series: [
@@ -10,14 +10,10 @@ const model = { seed: 7, draws: 4, samplingVersion: 'example', series: [
 const view = { coverage:80, selected:0, direction:'min', targetText:'0' };
 const evidence = () => decisionEvidence(model, view, 'Cost', ['Demand','Price'], 'Machines');
 
-test('Insights and exports reflect selected direction, bounds and tied target counts', () => {
+test('Export evidence reflects selected direction, bounds and tied target counts', () => {
   const facts = evidence();
   assert.equal(facts.alternatives[0].probability, .75);
   assert.equal(facts.alternatives[0].mean, 1);
-  const findings = discoverInsights(facts, String, String, String).findings;
-  assert.match(findings[0][0].text, /at most 0/);
-  assert.match(findings[1][0].text, /Demand.*-0.700/);
-  assert.match(findings[2][0].text, /higher expected outcome and a higher upper percentile outcome/);
   const rows = simulationWorksheets(facts, [], {sheet:'Model',cell:'A1'}, null);
   assert.equal(rows[0][1][12][0].value, 0);
   assert.equal(rows[0][1][12][4], .75);

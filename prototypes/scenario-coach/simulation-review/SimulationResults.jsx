@@ -88,6 +88,8 @@ export default function SimulationResults({ result, outputLabel, outputFormat, d
       <p className="note">Independent of selected confidence level and target.</p>
       {support.sensitivityChart}
     </>, slots.simulationSensitivity)}
-    <DecisionSupport {...support} {...{ evidence, format, chance, charts, analysis }} alternative={alt}/>
+    <DecisionSupport {...support} {...{ evidence, format, chance, charts, analysis }}
+      insightFormat={value=>economicDisplay(value,outputFormat)} targetCustom={view.targetCustom}
+      targetLikelihood={target===null ? null : likelihood(result.series[selected].outcomes,target).atOrAbove} alternative={alt}/>
   </>;
 }

@@ -14,10 +14,10 @@ import DecisionSupport from './DecisionSupport.jsx';
 import { parameterFields, distributionNames } from './distributions.js';
 import { simulationRuns } from './run-settings.js';
 import { updateTarget } from './result-exploration.js';
-import EconomicSensitivity from './EconomicSensitivity.jsx';
+import EconomicSensitivity, { useEconomicSensitivity } from './EconomicSensitivity.jsx';
 import { decisionEvidence } from './decision-evidence.js';
 
-export default function SimulationSession({ mapping, resolve, inspect, edits, distributions, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, save, book, fileToolbar, runRequest, drawText, seedText, exploration, setExploration }) {
+export default function SimulationSession({ mapping, resolve, inspect, edits, distributions, sourceSheets, slots, pendingCorrection, restored, notes, setNotes, reportSession, markDirty, book, fileToolbar, runRequest, drawText, seedText, exploration, setExploration }) {
   const confirmed = distributions;
   const [status, setStatus] = useState('');
   const [result, setResult] = useState(null);
@@ -35,8 +35,9 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
   const outputFormat = inspect(output)?.format;
   const decisionFormat = inspect(decision)?.format;
   const referenceDecision = decision ? resolve(decision) : null;
-  const [dial,setDial] = useState(() => decision ? decisionSettings(referenceDecision,decisionFormat,restored?.decisionSettings,
+  const [dial,updateDial] = useState(() => decision ? decisionSettings(referenceDecision,decisionFormat,restored?.decisionSettings,
     restored?.replay && restored.comparison ? parseAlternatives(restored.alternativeText) : [],restored?.view?.selected) : null);
+  const setDial = next => { markDirty(); updateDial(next); };
   const request = useMemo(()=>({sheets:editedSheets(sourceSheets,edits),
     uncertainties:mapping.variables.map(({input})=>({input,distribution:confirmed[keyOf(input)]})),
     output,draws:Number(drawText),seed:Number(seedText)}),[sourceSheets,edits,mapping,confirmed,output,drawText,seedText]);
@@ -113,6 +114,8 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
     original={referenceDecision} selected={dial.value} coverage={dial.coverage}/>;
   const session = { confirmed, drawText, seedText, alternativeText:'', comparison:false, independent:true, view,
     decisionSettings:dial, replay:Boolean(complete) };
+  const snapshot = JSON.stringify(session);
+  useEffect(() => { reportSession({revision:book.revision, snapshot}); }, [reportSession, book.revision, snapshot]);
   const runKey = JSON.stringify([confirmed, drawText, seedText, true]);
   const uncertaintyLabels = mapping.variables.map(({ input, label }) => resolve(label) || addressOf(input));
   const assumptions = mapping.variables.flatMap(({ input }, i) => {
@@ -128,10 +131,13 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
     return [{ input, label: uncertaintyLabels[i], distribution, distributionName:distributionNames[distribution.kind], formatted }];
   });
   const referenceScores = result?.series.find(({value}) => value === referenceDecision)?.sensitivity;
-  const sensitivityChart = <EconomicSensitivity {...{sourceSheets,edits,mapping,distributions}} scores={referenceScores}/>;
+  const economicModel = useEconomicSensitivity({sourceSheets,edits,mapping,distributions,active:complete});
+  const sensitivityChart = <EconomicSensitivity model={economicModel} scores={referenceScores}/>;
   const comparisonEvidence = rows ? decisionEvidence(comparison.result, {coverage:dial.coverage, direction:view.direction,
     selected:rows.findIndex(row=>row.value===dial.value),targetText:''},outputLabel,uncertaintyLabels,decisionLabel) : null;
-  const support = { sensitivityChart, decisionChart, comparisonEvidence, comparison:rows ? {rows,coverage:dial.coverage,original:referenceDecision,selected:dial.value} : null, book, edits, notes, setNotes, runKey, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
+  const support = { sensitivityChart, economicCurves:economicModel.curves,
+    comparisonSelection:dial ? {original:referenceDecision, selected:dial.value, coverage:dial.coverage, rows, pending:!rows&&!comparison.result&&!comparison.status} : null,
+    decisionChart, comparisonEvidence, comparison:rows ? {rows,coverage:dial.coverage,original:referenceDecision,selected:dial.value} : null, book, edits, notes, setNotes, runKey, assumptions, slots, fileToolbar, outputRef: output, decisionRef: decision };
 
   return <>
     {slots.simulationDecisionReset && dial && createPortal(<IconAction icon="reset" label="Reset to original decision."
@@ -166,12 +172,10 @@ export default function SimulationSession({ mapping, resolve, inspect, edits, di
         <button type="button" onClick={cancel}>Cancel simulation</button>
       </div>}
       {status && <p role={status === 'Simulation canceled.' ? 'status' : 'alert'}>{status}</p>}
-      {complete && !pendingCorrection ? <SimulationViewControls {...{view,setView,outputLabel}} outputFormat={inspect(output)?.format} outcomes={result.series[view.selected]?.outcomes ?? result.series[0].outcomes}/> :
+      {complete && !pendingCorrection ? <SimulationViewControls view={view} setView={update=>{markDirty();setView(update);}} outputLabel={outputLabel} outputFormat={inspect(output)?.format} outcomes={result.series[view.selected]?.outcomes ?? result.series[0].outcomes}/> :
         !running && !status && <p className="note">{result ? 'Review invalid trials before exploring outcomes.' :
           'Confirm & run simulation in Analysis Configuration.'}</p>}
     </div>, slots.simulationControls)}
-    {fileToolbar && createPortal(<IconAction icon="save" label="Save Simulation project" disabled={pendingCorrection || running}
-      onClick={() => save(session)}/>, fileToolbar)}
     {!pendingCorrection && (result ?
       <SimulationResults {...{ result, view, support, uncertaintyLabels, outputLabel, decisionLabel }}
         outputFormat={inspect(output)?.format} decisionFormat={inspect(decision)?.format}/> :

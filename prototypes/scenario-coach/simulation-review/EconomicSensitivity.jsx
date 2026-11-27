@@ -5,8 +5,9 @@ import { addressOf, keyOf } from '../mapped-analysis.js';
 import { economicSensitivity } from './economic-sensitivity.js';
 import { economicDisplay } from './presentation.js';
 
-export default function EconomicSensitivity({sourceSheets, edits, mapping, distributions, scores}) {
-  const model = useMemo(() => {
+export function useEconomicSensitivity({sourceSheets, edits, mapping, distributions, active}) {
+  return useMemo(() => {
+    if (!active) return {};
     try {
       const {current, engine, sheets} = checkWorkbook(sourceSheets, edits);
       const output = mapping.objective.cells[0];
@@ -16,7 +17,10 @@ export default function EconomicSensitivity({sourceSheets, edits, mapping, distr
       }));
       return {...economicSensitivity(engine, inputs, output), format:value=>economicDisplay(value, format), inputs};
     } catch (error) { return {error:error.message}; }
-  }, [sourceSheets, edits, mapping, distributions]);
+  }, [sourceSheets, edits, mapping, distributions, active]);
+}
+
+export default function EconomicSensitivity({model, scores}) {
   if (model.error) return <p role="alert">{model.error}</p>;
   const scoreByKey = new Map(model.inputs.map(({key},i)=>[key,scores?.[i]]));
   return <div className="simulation-economic-sensitivity">

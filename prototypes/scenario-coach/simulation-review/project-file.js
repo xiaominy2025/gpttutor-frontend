@@ -125,12 +125,3 @@ export async function openSimulation(text) {
   }
   return { file, bytes, sheets, workspace, notes, session };
 }
-
-export function saveSimulation(book, workspace, notes, session) {
-  const url = URL.createObjectURL(new Blob([serializeSimulation(book, workspace, notes, session)], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = book.file.name.replace(/\.xlsx$/i, '') + '.simulation.json';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

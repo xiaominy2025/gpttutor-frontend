@@ -6,17 +6,18 @@ import { businessContextLimit } from '../project.js';
 import { printReport } from '../DecisionReport.jsx';
 import { checkWorkbook } from '../workbook-state.js';
 import { downloadWorkbook } from '../workbook-export.js';
-import { advisorEnvelope, discoverInsights, fixturePerspective, questions } from './decision-evidence.js';
+import { advisorEnvelope, fixturePerspective, questions } from './decision-evidence.js';
 import { simulationWorksheets } from './report-rows.js';
+import { managementInsights } from './management-insights.js';
 import { independenceStatement } from './run-settings.js';
 
 const paragraphs = text => text.split(/\n\s*\n/).map((part,i) => <p key={i} className="report-paragraph">{part}</p>);
 
 export default function DecisionSupport({ evidence, notes, setNotes, runKey, assumptions, outputRef, decisionRef,
-  book, edits, format, alternative, chance, charts, analysis, comparison, comparisonEvidence, fileToolbar, slots }) {
+  book, edits, format, alternative, chance, charts, analysis, comparison, comparisonEvidence, economicCurves, comparisonSelection, insightFormat, targetCustom, targetLikelihood, fileToolbar, slots }) {
   const [error, setError] = useState('');
-  const insights = evidence ? discoverInsights(evidence, format, alternative, chance) : null;
-  if (insights && comparisonEvidence) insights.findings[2] = discoverInsights(comparisonEvidence,format,alternative,chance).findings[2];
+  const insights = evidence ? managementInsights({evidence,format:insightFormat,alternative,curves:economicCurves,
+    comparisonSelection,targetCustom,targetLikelihood}) : null;
   const advisorEvidence = comparisonEvidence ?? evidence;
   const envelope = advisorEvidence ? advisorEnvelope(advisorEvidence, notes.context) : null;
   const key = envelope && JSON.stringify([runKey, envelope.evidence, envelope.context]);
@@ -29,7 +30,6 @@ export default function DecisionSupport({ evidence, notes, setNotes, runKey, ass
 
   return <>
     {slots?.simulationInsights && createPortal(insights ? <div role="region" aria-label="Discover Insights">
-      <p className="note">These empirical findings use the confirmed model and independently sampled inputs.</p>
       <DiscoverInsights {...{ insights }} prompts={questions}/>
     </div> : <p className="note">Run a complete simulation to discover insights.</p>, slots.simulationInsights)}
     {slots?.simulationAdvisor && createPortal(<div role="region" aria-label="AI Management Advisor">
