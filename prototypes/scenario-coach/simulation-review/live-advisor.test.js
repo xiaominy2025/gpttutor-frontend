@@ -39,6 +39,20 @@ test('validates active request and replaces only verified economic and decision 
   assert.equal(verifiedLiveResponse({version:2,requestId:'stale-request',narrative},request),null);
 });
 
+test('accepts repeated valid references and keeps unsupported numbers and sensitivity claims out',()=>{
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','The alternative raises profit from {{mean1}} to {{mean0}}. Compare that plan'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','The alternative raises profit by {{mean1}}. Compare that plan'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','Compare.\nCompare that plan'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','The mean is {{mean0}} versus {{mean1}}, implying higher average return for the smaller commitment. Compare that plan'),evidence),null);
+  const repeated=narrative.replace('{{original}}',Array(9).fill('{{original}}').join(' '));
+  assert.ok(renderLiveNarrative(repeated,evidence));
+  assert.equal(renderLiveNarrative(narrative.replace('{{original}} machines','a five-machine purchase'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('Demand merits attention','The simulated impact was {{spread0}}. Demand merits attention'),evidence),null);
+  assert.ok(renderLiveNarrative(narrative.replace('Demand merits attention','The workbook endpoints were {{endpointLowInput0}} and {{endpointHighInput0}}. Demand merits attention'),evidence));
+  assert.ok(renderLiveNarrative(narrative.replace('agree on the downside','remember the range is not a guarantee and agree on the downside'),evidence));
+  assert.equal(renderLiveNarrative(narrative.replace('agree on the downside','the plan guarantees a profit and requires agreement on the downside'),evidence),null);
+});
+
 test('local middleware checks session, origin, request shape and replay before provider dispatch',async t=>{
   let calls=0;
   let middleware;

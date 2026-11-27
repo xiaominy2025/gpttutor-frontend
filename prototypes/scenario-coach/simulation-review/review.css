@@ -156,4 +156,18 @@
 @media(max-width:480px) { .simulation-decision-chart svg text { font-size:14px; } }
 #simulationAlternatives .simulation-dial-touch-tooltip { position:absolute; top:.25rem; right:0; }
 .decision-range-caps { fill:none; stroke:currentColor; stroke-width:1.25; }
+@media (min-width: 811px) {
+  .simulation-review .workspace-group[data-group="decision"]:has(#simulationAlternatives:not([hidden])):has(#simulationDecision:not([hidden]))
+    > :is(.workspace-controls, .workspace-output) {
+    align-self: stretch;
+    align-content: stretch;
+  }
+  .simulation-review .workspace-group[data-group="decision"] > :is(.workspace-controls, .workspace-output) > section {
+    display: flex;
+    flex-direction: column;
+  }
+  .simulation-review :is(#simulationAlternatives, #simulationDecision):not([hidden]) {
+    margin-block: auto;
+  }
+}
 .simulation-project-status { margin:.25rem 0 .6rem; text-align:right; }
