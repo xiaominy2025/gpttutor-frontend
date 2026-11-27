@@ -130,3 +130,10 @@
   .confidence-input button { min-width:0; width:1.6rem; }
   .confidence-input input[type=number] { padding-inline:.25rem .9rem; }
 }
+.outcome-histogram svg .outcome-probability-below { fill:#934b50; font-weight:700; }
+.outcome-histogram svg .outcome-probability-above { fill:#087b70; font-weight:700; }
+.outcome-bracket { fill:none; stroke:#166f62; }
+.simulation-sensitivity-panel > .workspace-panel-header { justify-content:flex-start; }
+@media (max-width:480px) {
+  .simulation-ranking li { grid-template-columns:minmax(6rem,1fr) minmax(2rem,1.4fr) 2.7rem; }
+}

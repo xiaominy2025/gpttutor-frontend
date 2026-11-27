@@ -3,7 +3,8 @@ export function economicDisplay(value, format = '', chart = true) {
   const percent = format.includes('%');
   const symbol = percent ? '' : format.match(/[$€£¥]/)?.[0] ?? '';
   const n = Math.abs(value) * (percent ? 100 : 1);
-  const suffix = chart && !percent ? n >= 1e6 ? 'M' : n >= 1e3 ? 'K' : '' : '';
+  const suffix = chart && !percent ? n >= 1e6 || (n >= 1e3 && Number((n/1000).toPrecision(3)) >= 1000)
+    ? 'M' : n >= 1e3 ? 'K' : '' : '';
   const divisor = suffix === 'M' ? 1e6 : suffix === 'K' ? 1e3 : 1;
   const options = !chart && n >= 100 ? {maximumFractionDigits:0} : precision;
   const text = new Intl.NumberFormat('en-US', options).format(n/divisor);

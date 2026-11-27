@@ -22,9 +22,12 @@ export default function SimulationGroups({ groups, toggleGroup, targets }) {
         <PanelHeading {...{ title, id }} open={Boolean(groups[group])} toggle={() => toggleGroup(group)}/>
         <div {...{id}} hidden={!groups[group]} ref={targets[id]}/>
       </section>
-      {group === 'results' && i === 1 && <section>
+      {group === 'results' && i === 1 && <section className="simulation-sensitivity-panel">
         <PanelHeading title="Sensitivity Analysis" id="simulationSensitivity" open={Boolean(groups.results && sensitivityOpen)}
-          toggle={() => groups.results ? setSensitivityOpen(open => !open) : (setSensitivityOpen(true), toggleGroup('results'))}/>
+          toggle={() => groups.results ? setSensitivityOpen(open => !open) : (setSensitivityOpen(true), toggleGroup('results'))}>
+          <span className="mapping-info" tabIndex={0} aria-label="About rank association"
+            data-tooltip="Signed Spearman rank association. Near-zero scores can miss reversals and interactions. Association does not establish causation.">ⓘ</span>
+        </PanelHeading>
         <div id="simulationSensitivity" hidden={!groups.results || !sensitivityOpen} ref={targets.simulationSensitivity}/>
       </section>}
     </div>)}

@@ -17,27 +17,22 @@ export function outcomeDomain(min, max) {
 
 export function histogram(outcomes, reference) {
   const axis = outcomeDomain(outcomes[0], outcomes.at(-1));
-  if (axis.constant) return [{start:.44, end:.56, count:outcomes.length, below:outcomes[0] < reference, density:null}];
-  const count = Math.min(14, Math.max(4, Math.ceil(Math.sqrt(outcomes.length))));
-  const split = Math.min(1, Math.max(0, axis.position(reference)));
-  const edges = [...new Set([...Array.from({length:count+1}, (_,i) => i/count), split])].sort((a,b) => a-b);
-  const bins = edges.slice(1).map((end,i) => ({start:edges[i], end, count:0, below:end <= split}));
-  let i = 0;
+  const size = axis.constant ? 1 : Math.min(14, Math.max(4, Math.ceil(Math.sqrt(outcomes.length))));
+  const bins = Array.from({length:size}, (_, i) => ({start:i/size,end:(i+1)/size,count:0,below:0}));
   for (const value of outcomes) {
-    const x = axis.position(value);
-    while (i < bins.length-1 && x >= bins[i].end) i++;
-    bins[i].count++;
+    const index = Math.min(size-1, Math.floor(axis.position(value)*size));
+    bins[index].count++;
+    if (value < reference) bins[index].below++;
   }
-  if (reference === outcomes.at(-1)) {
-    let equal = 0;
-    for (let j = outcomes.length-1; j >= 0 && outcomes[j] === reference; j--) equal++;
-    bins.at(-1).count -= equal;
-    bins.push({start:1, end:1, count:equal, below:false, density:null});
-  }
-  const scale = Math.max(Math.abs(outcomes[0]), Math.abs(outcomes.at(-1)));
-  const width = outcomes.at(-1)/scale - outcomes[0]/scale;
-  return bins.map(bin => ({...bin, density:bin.start === bin.end ? null :
-    bin.count / outcomes.length / ((bin.end-bin.start)*width) / scale }));
+  return bins;
+}
+
+export function probabilityTicks(peak) {
+  const raw = peak / 4;
+  const order = 10 ** Math.floor(Math.log10(raw));
+  const step = [1,2,2.5,5,10].map(value=>value*order).find(value=>value>=raw);
+  const intervals = Math.max(2,Math.ceil(peak/step-1e-10));
+  return Array.from({length:intervals+1}, (_,i)=>i*step);
 }
 
 export function likelihood(outcomes, target) {
