@@ -62,9 +62,9 @@ export function runSimulation({ sheets, uncertainties, decision, alternatives, o
   const samplers = uncertainties.map(({ distribution }) => createSampler(distribution, random));
   const engine = createWorkbookEngine(sheets);
   const values = decision ? alternatives : [null];
-  if (decision && (!Array.isArray(values) || values.length < 2 || values.length > maximumAlternatives ||
+  if (decision && (!Array.isArray(values) || values.length < 1 || values.length > maximumAlternatives ||
       values.some(value => !Number.isFinite(value)) || new Set(values).size !== values.length)) {
-    throw Error('Use 2 to 6 distinct finite decision values.');
+    throw Error('Use 1 to 6 distinct finite decision values.');
   }
   validateSimulationWorkload(engine.formulaKeys.length, uncertainties.length, values.length, draws);
 

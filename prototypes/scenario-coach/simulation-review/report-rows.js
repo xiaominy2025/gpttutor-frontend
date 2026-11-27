@@ -1,4 +1,4 @@
-export function simulationWorksheets(evidence, assumptions, outputRef, decisionRef, analysis) {
+export function simulationWorksheets(evidence, assumptions, outputRef, decisionRef, analysis, comparison) {
   const cell = (value, ref) => value === null || value === undefined ? undefined : { value, ref };
   return [
     ['Simulation Results', [
@@ -14,6 +14,11 @@ export function simulationWorksheets(evidence, assumptions, outputRef, decisionR
         ['Below target (0–1)', analysis.below], ['At or above target (0–1)', analysis.atOrAbove],
       ])] : []),
     ]],
+    ...(comparison ? [['Decision Comparisons', [
+      ['Central coverage (%)',comparison.coverage], ['Original',cell(comparison.original,decisionRef)], ['Selected',cell(comparison.selected,decisionRef)],
+      ['Decision value','Expected outcome','Lower percentile','Upper percentile'],
+      ...comparison.rows.map(({value,mean,low,high})=>[cell(value,decisionRef),cell(mean,outputRef),cell(low,outputRef),cell(high,outputRef)]),
+    ]]] : []),
     ['Simulation Assumptions', [
       ['Input', 'Worksheet', 'Cell', 'Distribution', 'Minimum (workbook units)', 'Most likely', 'Maximum', 'Mean', 'Standard deviation', 'Units', 'Parameter source cells'],
       ...assumptions.map(({ label, input, distributionName, distribution: { kind, parameters:p, units, sources } }) =>

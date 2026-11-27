@@ -100,6 +100,11 @@ export async function openSimulation(text) {
       if (value !== null) validateDistribution(value);
       if (session.replay && JSON.stringify(distributions[key]) !== JSON.stringify(value)) throw Error('Saved run assumptions differ from the confirmed configuration.');
     }
+    const settings=session.decisionSettings;
+    if (settings != null && (!workspace.mapping.inputs.length || !Number.isFinite(settings.value) ||
+      !Number.isInteger(settings.coverage) || settings.coverage<50 || settings.coverage>99 ||
+      !((settings.min===null && settings.max===null) || (Number.isFinite(settings.min) && Number.isFinite(settings.max) &&
+        settings.min<settings.max && settings.value>=settings.min && settings.value<=settings.max)))) throw Error('Invalid saved decision settings.');
     const view = session.view;
     validateView(view);
     if (session.comparison !== undefined && typeof session.comparison !== 'boolean') throw Error('Invalid saved comparison mode.');

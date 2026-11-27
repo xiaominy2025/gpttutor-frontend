@@ -40,7 +40,6 @@
 .simulation-print .simulation-plots svg text { font-size: 15px; }
 .simulation-file-actions:empty { display:none; }
 .simulation-review .perspective-context textarea { display:block; width:100%; font:inherit; padding:.55rem; border:1px solid #a1b8b4; border-radius:6px; margin-block:.3rem .55rem; }
-#simulationAlternatives textarea { display:block; width:100%; margin-block:.3rem; padding:.45rem; border:1px solid #829eac; border-radius:6px; font:inherit; }
 #simulationDecision .mapping-table { width:100%; table-layout:fixed; }
 #simulationDecision .mapping-table :is(th,td) { overflow-wrap:anywhere; }
 .simulation-file-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; }
@@ -125,3 +124,26 @@
 .outcome-histogram svg .outcome-probability-above { fill:#087b70; font-weight:700; }
 .outcome-bracket { fill:none; stroke:#166f62; }
 .simulation-sensitivity-panel > .workspace-panel-header { justify-content:flex-start; }
+
+.decision-confidence-controls { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:.65rem; }
+.decision-confidence-controls .confidence-input { width:11rem; }
+.simulation-decision-chart { margin:0; }
+.simulation-decision-chart svg { display:block; width:100%; }
+.simulation-decision-chart svg text { font-size:12px; fill:#172b3c; }
+.decision-comparison-band { fill:#166f62; fill-opacity:.12; }
+.decision-comparison-zero { stroke:#829eac; stroke-dasharray:4 3; }
+.decision-comparison-mean { fill:none; stroke:#344b5e; stroke-width:1.6; }
+.decision-point line { stroke:currentColor; stroke-width:1.5; }
+.decision-point circle { fill:currentColor; }
+.decision-point.other { color:#75838b; }
+.decision-point.original,.decision-point.coincident { color:#465f73; }
+.decision-point.selected { color:#087b70; }
+.decision-point.coincident circle { stroke:#087b70; stroke-width:2; }
+.decision-point:is(.selected,.original,.coincident) line { stroke-width:3; }
+.simulation-decision-chart .decision-tick { font-weight:700; }
+.simulation-decision-chart .decision-tick.original { fill:#465f73; }
+.simulation-decision-chart .decision-tick.selected { fill:#087b70; }
+.decision-comparison-highlights { display:flex; flex-wrap:wrap; gap:.55rem 1.2rem; }
+.decision-comparison-highlights > div { display:flex; flex-direction:column; border-inline-start:3px solid #465f73; padding-inline-start:.55rem; }
+.decision-comparison-highlights .selected { border-color:#087b70; }
+@media(max-width:480px) { .simulation-decision-chart svg text { font-size:14px; } }

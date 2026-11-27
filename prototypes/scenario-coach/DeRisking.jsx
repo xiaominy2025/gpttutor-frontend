@@ -31,7 +31,7 @@ function colorRuns(points, region) {
   return runs;
 }
 
-function DecisionDial({ input, original, decision, change, format, showLegend }) {
+export function DecisionDial({ input, original, decision, change, format, showLegend }) {
   const [draft, setDraft] = useState({});
   const [invalid, setInvalid] = useState(null);
   const display = (value) => compactValue(value, format, Number.isInteger(decision.step) && Number.isInteger(original) ? 'integer' : 'continuous');
@@ -123,7 +123,7 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
         </g>
         {originalPoint && <>
           <rect className="decision-original-marker" x={originalPoint[0] - 4} y={squareY - 4} width="8" height="8"
-            data-tooltip={'Original · ' + exactValue(original, format) + (included ? '' : ' (outside range)')}/>
+            data-tooltip={'Original ï¿½ ' + exactValue(original, format) + (included ? '' : ' (outside range)')}/>
           <text className="decision-dial-original-value" x={originalPoint[0]} y={squareY - 13}
             fontSize={Math.min(13, 70 / originalText.length)}>{originalText}</text>
         </>}
@@ -216,8 +216,8 @@ function Comparison({ curves, regions, xFormat, format, exact, zero, measureTitl
           </g>;
         })}
         {zero && zeroCrossings(curve.points).map((value) => <g key={value} tabIndex="0"
-          aria-label={(matching ? 'Both decisions' : name) + ' approximate zero crossing · ' + value}
-          data-tooltip={(matching ? 'Both decisions' : name) + ' approximate zero crossing · ' + value}>
+          aria-label={(matching ? 'Both decisions' : name) + ' approximate zero crossing ï¿½ ' + value}
+          data-tooltip={(matching ? 'Both decisions' : name) + ' approximate zero crossing ï¿½ ' + value}>
           <circle cx={x(value)} cy={y(0)} r={index === 0 ? 4 : 3} stroke="#425a68" fill="white"/>
           <text x={Math.max(66, Math.min(width - 72, x(value)))} y={y(0) + (index === 0 ? -9 : 17)}
             textAnchor="middle">{matching ? '' : index === 0 ? 'Original ' : 'Alt. '}{xFormat(value)}</text>
