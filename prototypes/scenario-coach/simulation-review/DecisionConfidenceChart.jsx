@@ -3,7 +3,7 @@ import { formatExcelValue } from '../excel-display.js';
 import { expectedOutcome, summarize } from './outcomes.js';
 import { outcomeDomain } from './result-exploration.js';
 import { economicDisplay } from './presentation.js';
-import { bandRegions } from './decision-comparison.js';
+import { bandRegions, economicTicks } from './decision-comparison.js';
 
 export function ConfidenceInput({coverage,onChange,disabled=false,id,label='Confidence level'}) {
   const [draft,setDraft]=useState(null);
@@ -52,18 +52,21 @@ export function DecisionConfidenceChart({rows,original,selected,coverage,outputL
     <svg viewBox={'0 20 490 '+(axisTitleY-10)} role="img" aria-label="Expected outcomes and central percentile ranges at evaluated decisions">
       <polygon className="decision-comparison-band upper" points={band('high','split')}/>
       <polygon className="decision-comparison-band lower" points={band('split','low')}/>
-      {min<=0&&max>=0&&<line className="decision-comparison-zero" x1="74" x2="424" y1={y(0)} y2={y(0)}/>}
+      {min<=0&&max>=0&&<g><line className="decision-comparison-zero" x1="74" x2="424" y1={y(0)} y2={y(0)}/>
+        <text x="430" y={y(0)+4}>Zero</text></g>}
       <path className="axis" fill="none" stroke="#829eac" d="M74 45V163H424"/>
       <polyline className="decision-comparison-mean" points={rows.map(row=>coordinate(row,'mean')).join(' ')}/>
-      {[...new Set([min,min/2+max/2,max])].map(value=><text key={value} x="67" y={y(value)+4} textAnchor="end">{outcome(value)}</text>)}
+      {economicTicks(min,max).map(value=><text key={value} x="67" y={y(value)+4} textAnchor="end">{outcome(value)}</text>)}
       {rows.map(row=>{
+        const center=x(row.value), lowY=y(row.low), highY=y(row.high);
         const style=row.value===original ? row.value===selected?'coincident':'original' : row.value===selected?'selected':'other';
         const labelText=decision(row.value)+': expected '+formatExcelValue(row.mean,outputFormat)+', lower '+
           formatExcelValue(row.low,outputFormat)+', upper '+formatExcelValue(row.high,outputFormat);
         return <g key={row.value} className={'decision-point '+style} tabIndex={0} aria-label={labelText} data-tooltip={labelText}
           data-value={row.value} data-mean={row.mean} data-low={row.low} data-high={row.high}>
           <title>{labelText}</title>
-          <line x1={x(row.value)} x2={x(row.value)} y1={y(row.low)} y2={y(row.high)}/>
+          <line x1={center} x2={center} y1={lowY} y2={highY}/>
+          <path className="decision-range-caps" d={`M${center-3} ${lowY}h6${highY===lowY ? '' : `M${center-3} ${highY}h6`}`} />
           <circle cx={x(row.value)} cy={y(row.mean)} r={style==='other'?3:5}/>
           {otherTicks.includes(row)&&<text x={x(row.value)} y="183" textAnchor="middle">{decision(row.value)}</text>}
         </g>;

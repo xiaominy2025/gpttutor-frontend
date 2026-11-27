@@ -322,7 +322,9 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     </details>
     <details open><summary>Objectives &amp; Outputs</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Objectives and Outputs">
-        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" data-tooltip="Select the economic outcome that matters most to your decision.">Primary</th></tr></thead>
+        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" tabIndex={configurationOnly ? 0 : undefined}
+          data-tooltip={configurationOnly ? 'Select one economic output for simulation.' : 'Select the economic outcome that matters most to your decision.'}>
+          {configurationOnly ? 'Simulate' : 'Primary'}</th></tr></thead>
         <tbody>{measure.map((item, i) => {
           const title = resolve(item.label) || '—';
           if (item.removed) return null;
@@ -332,7 +334,9 @@ export default function Configuration({ project, resolve, inspect, editing, focu
           {cell('outputs', i, 1, 'Map output cell', item.cells[0], mapOutput(i), { context: resolve(item.label) || 'Output row ' + (i + 1), pairing: pair('outputs', i, 0, 'outputs', i, 'output',
             changeMeasure(i, (output, label) => ({ ...output, label }))) })}
           <td><div className="mapping-slot objective-controls"><label className="objective-radio"><input type="radio" name="primary-output" aria-label={'Make ' + title + ' primary'}
-            checked={singlePrimary >= 0 ? i === singlePrimary : i === 0 && primaryChosen} disabled={singlePrimary === i || !item.cells[0]} onChange={() => change(i === 0
+            checked={singlePrimary >= 0 ? i === singlePrimary : i === 0 && primaryChosen &&
+              (!configurationOnly || Number.isFinite(resolve(item.cells[0])))}
+            disabled={singlePrimary === i || !item.cells[0] || (configurationOnly && !Number.isFinite(resolve(item.cells[0])))} onChange={() => change(i === 0
               ? { ...mapping, primaryChosen: true } : promoteObjective(mapping, i - 1))}/></label>
             {icon('minus', 'Remove output ' + title, () => change(i === 0
               ? { ...mapping, objective: { label: null, cells: [], removed: true }, primaryChosen: false }

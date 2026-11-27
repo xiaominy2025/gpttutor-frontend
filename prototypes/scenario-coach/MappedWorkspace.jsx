@@ -456,7 +456,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     if (!validation.engine) throw Error(validation.workbookError);
     const mapping = selectSinglePrimary(project.mapping, (ref) => Number.isFinite(resolve(ref)));
     if (!(mapping.primaryChosen ?? project.confirmed) || !Number.isFinite(resolve(mapping.objective.cells[0]))) {
-      throw Error('Select a valid primary objective in Analysis Configuration.');
+      throw Error(configurationOnly ? 'Select one valid economic output in the Simulate column.' :
+        'Select a valid primary objective in Analysis Configuration.');
     }
     if (review.length) throw Error('Resolve the highlighted mapping relationships before confirming.');
     validateUniqueInputs(mapping);

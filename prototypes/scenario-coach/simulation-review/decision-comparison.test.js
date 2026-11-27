@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bandRegions, comparisonValues, decisionSettings } from './decision-comparison.js';
+import { bandRegions, comparisonValues, decisionSettings, economicTicks } from './decision-comparison.js';
 
 test('teaching-style integer decisions preserve feasible increments and explicit endpoints', () => {
   const initial=decisionSettings(3,'General');
@@ -27,4 +27,10 @@ test('confidence fill is clipped at crossings when the mean leaves either side o
   assert.deepEqual(regions.map(({value,split})=>[value,split]),[[0,0],[1,0],[3,4],[4,4]]);
   assert.ok(regions.every(({split,low,high})=>split>=low && split<=high));
   assert.deepEqual(bandRegions([{value:0,low:5,high:5,mean:8}]).map(({split})=>split),[5]);
+});
+
+test('economic comparison ticks use rounded in-range increments', () => {
+  assert.deepEqual(economicTicks(-5_020_000,1_340_000),[-4_000_000,-2_000_000,0]);
+  assert.deepEqual(economicTicks(90_000,112_000),[90_000,100_000,110_000]);
+  assert.deepEqual(economicTicks(0,0),[0]);
 });

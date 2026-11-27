@@ -125,7 +125,7 @@
 .outcome-bracket { fill:none; stroke:#166f62; }
 .simulation-sensitivity-panel > .workspace-panel-header { justify-content:flex-start; }
 
-.decision-confidence-controls { display:grid; grid-template-columns:max-content minmax(0,11rem); gap:.5rem; align-items:center; margin-top:.45rem; }
+.decision-confidence-controls { display:grid; grid-template-columns:max-content minmax(0,11rem); gap:.5rem; align-items:center; margin-top:.9rem; padding-top:.75rem; border-top:1px solid #d5e0e6; }
 .decision-confidence-controls input { margin:0; }
 .decision-confidence-controls label { margin:0; white-space:nowrap; }
 #simulationAlternatives .decision-dial { width:min(100%,360px); }
@@ -155,3 +155,4 @@
 .decision-comparison-highlights .selected { border-color:#087b70; }
 @media(max-width:480px) { .simulation-decision-chart svg text { font-size:14px; } }
 #simulationAlternatives .simulation-dial-touch-tooltip { position:absolute; top:.25rem; right:0; }
+.decision-range-caps { fill:none; stroke:currentColor; stroke-width:1.25; }

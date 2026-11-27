@@ -65,3 +65,14 @@ export function bandRegions(rows) {
   }
   return points;
 }
+
+export function economicTicks(min,max) {
+  if (min===max) return [min];
+  const rough=max/4-min/4;
+  const order=10**Math.floor(Math.log10(rough));
+  const step=[1,2,2.5,5,10].map(value=>value*order).find(value=>value>=rough);
+  if (!Number.isFinite(step) || step<=0) return [min,min/2+max/2,max];
+  const first=Math.ceil(min/step), last=Math.floor(max/step);
+  if (last-first<1 || last-first>5) return [min,min/2+max/2,max];
+  return Array.from({length:last-first+1},(_,i)=>(first+i)*step);
+}
