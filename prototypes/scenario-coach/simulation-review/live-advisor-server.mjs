@@ -20,6 +20,24 @@ async function readBody(request) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
+const responseFields=['answer','tradeoff','action'];
+
+export async function planSimulationAdvice(provider,messages) {
+  const plan=await provider.plan(messages,outputLimit);
+  plan.body.text={format:{type:'json_schema',name:'simulation_management_advice',strict:true,schema:{
+    type:'object',additionalProperties:false,required:responseFields,
+    properties:Object.fromEntries(responseFields.map(field=>[field,{type:'string'}])),
+  }}};
+  return plan;
+}
+
+function readDraft(draft) {
+  const value=JSON.parse(draft);
+  if (!value||Object.keys(value).length!==responseFields.length||
+    !responseFields.every(field=>typeof value[field]==='string'&&value[field].trim()&&!/[\r\n]/.test(value[field]))) return null;
+  return responseFields.map(field=>value[field].trim()).join('\n\n');
+}
+
 export function simulationAdvisorPlugin({
   enabled=process.env.SIMULATION_LOCAL_AI==='1',
   credential=()=>process.env.OPENAI_API_KEY,
@@ -71,16 +89,18 @@ export function simulationAdvisorPlugin({
         let usage={};
         let status=503;
         try {
-          const plan=await provider.plan(messages,outputLimit);
+          const plan=await planSimulationAdvice(provider,messages);
           const dispatch=await provider.prepare(plan);
           const result=await dispatch();
           usage={inputTokens:result.inputTokens,outputTokens:result.outputTokens,estimatedMicroUsd:result.cost};
-          if (!renderLiveNarrative(result.draft,value.evidence)) {
+          let narrative;
+          try { narrative=readDraft(result.draft); } catch { /* A malformed response is withheld. */ }
+          if (!narrative||!renderLiveNarrative(narrative,value.evidence)) {
             status=502;
             return send(status,{error:'The advice could not be verified against the simulation. Discover Insights remains available.'});
           }
           status=200;
-          return send(status,{version:2,requestId:value.requestId,narrative:result.draft});
+          return send(status,{version:2,requestId:value.requestId,narrative});
         } catch {
           return send(status,{error:'The local AI provider could not complete the request.'});
         } finally {

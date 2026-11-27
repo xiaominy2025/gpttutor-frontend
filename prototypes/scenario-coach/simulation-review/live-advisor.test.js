@@ -44,6 +44,16 @@ test('accepts repeated valid references and keeps unsupported numbers and sensit
   assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','The alternative raises profit by {{mean1}}. Compare that plan'),evidence),null);
   assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','Compare.\nCompare that plan'),evidence),null);
   assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','The mean is {{mean0}} versus {{mean1}}, implying higher average return for the smaller commitment. Compare that plan'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','Its lower outcome is {{lower1}} versus {{lower0}}, making it the more conservative choice. Compare that plan'),evidence),null);
+  assert.ok(renderLiveNarrative(narrative.replace('Compare that plan','These are scenarios, not guarantees. Compare that plan'),evidence));
+  assert.deepEqual(JSON.parse(liveMessages(request)[1].content).comparisonFacts.bestDownsideFirst,[0,1]);
+  assert.equal(renderLiveNarrative('What should I prioritize?\n'+narrative,evidence),renderLiveNarrative(narrative,evidence));
+  assert.ok(renderLiveNarrative(narrative.replace('Compare that plan','Use this as evidence, not as a guarantee. Compare that plan'),evidence));
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','It has the highest upper outcome, {{upper0}}. Compare that plan'),evidence),null);
+  assert.ok(renderLiveNarrative(narrative.replace('Demand merits attention','The screen does not establish the probability of those endpoints or guarantee the same effect in operations. Demand merits attention'),evidence));
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','It has a higher mean outcome, {{mean0}} versus {{mean1}}. Compare that plan'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','Its {{endpointLowInput0}} maps to {{lower0}}. Compare that plan'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','Its lower outcome is {{lower0}} versus {{lower1}} for {{decision0}}. Compare that plan'),evidence),null);
   const repeated=narrative.replace('{{original}}',Array(9).fill('{{original}}').join(' '));
   assert.ok(renderLiveNarrative(repeated,evidence));
   assert.equal(renderLiveNarrative(narrative.replace('{{original}} machines','a five-machine purchase'),evidence),null);
@@ -60,7 +70,7 @@ test('local middleware checks session, origin, request shape and replay before p
     calls++;
     assert.equal(JSON.parse(options.body).model,'gpt-6-luna');
     return Response.json({status:'completed',usage:{input_tokens:100,output_tokens:99},output:[
-      {type:'message',role:'assistant',content:[{type:'output_text',text:narrative}]},
+      {type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(Object.fromEntries(narrative.split('\n\n').map((paragraph,i)=>[['answer','tradeoff','action'][i],paragraph])))}]},
     ]});
   }}).configureServer({middlewares:{use:handler=>{middleware=handler;}}});
   const server=createServer((req,res)=>middleware(req,res,()=>res.end('app')));
