@@ -90,3 +90,27 @@ test('a single worksheet limit applies to every row in a constraint group', asyn
   assert.equal(model.constraints.length, 2);
   assert.equal((await solveModel(model)).optimized.objective, 8);
 });
+
+test('Simple LP uses linked lower and upper ranges with the same verified integer optimum', { skip: !folder }, async () => {
+  const tab = 'Business model with LP Opt';
+  const workbook = readWorkbook(readFileSync(folder + '/Simple LP.xlsx'));
+  const model = compileModel(workbook,{
+    direction:'maximize', objective:select(tab,'D32'),
+    variables:[{...select(tab,'B20:C20'), type:'integer', lower:select(tab,'B14:C14'), upper:select(tab,'B13:C13')}],
+    constraints:[row(tab,'D20','<=','G20'),row(tab,'D24','<=','G24')],
+  });
+  assert.deepEqual(model.variables.map(item=>[item.lower,item.upper]), [[10000,15000],[9000,14000]]);
+  close((await solveModel(model)).optimized.objective, 59700389.1);
+});
+
+test('cross-sheet bounds broadcast, preserve fractional integer semantics and reject decision dependencies', async () => {
+  const tab = 'Model';
+  const sheets = [{name:tab,cells:{A1:{value:0},A2:{value:0},B1:{formula:'SUM(A1:A2)'}}},
+    {name:'Limits',cells:{C2:{value:4.8},D2:{formula:'Model!A1+5'}}}];
+  const config = { direction:'maximize', objective:select(tab,'B1'), constraints:[],
+    variables:[{...select(tab,'A1:A2'),type:'integer',upper:select('Limits','C2')}] };
+  const model=compileModel(sheets,config);
+  assert.deepEqual((await solveModel(model)).optimized.variables,[4,4]);
+  assert.throws(()=>compileModel(sheets,{...config,variables:[{...config.variables[0],upper:select('Limits','D2')}]}),
+    /depends on a decision/);
+});

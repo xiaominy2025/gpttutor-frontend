@@ -74,41 +74,9 @@ function at(key, index, field, operation) {
   }
 }
 
-export function compileModel(sheets, config) {
-  const tabs = new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet]));
-  if (!['maximize', 'minimize'].includes(config.direction)) throw Error('Choose Maximize or Minimize.');
-  const incompatible = [...new Set(sheets.flatMap(sheet => sheet.incompatible ?? []))];
-  if (incompatible.length) throw Error(incompatible.join(' '));
-  const variableIds = new Map();
+function evaluator(tabs, variableIds = new Map()) {
   const cache = new Map();
   const active = new Set();
-
-  function locations({ sheet, range }) {
-    const tab = tabs.get(sheet.toLowerCase());
-    if (!tab) throw Error('Unknown worksheet ' + sheet + '.');
-    const parts = range.trim().split(':');
-    const refs = parts.map(part => reference(part.trim(), tab.name));
-    if (refs.length > 2 || refs.some(ref => !ref || ref.sheet !== tab.name)) throw Error('Invalid cell or range ' + range + '.');
-    return refs.length === 1 ? refs : span(...refs);
-  }
-
-  const variables = config.variables.flatMap(({ type = 'continuous', lower = 0, upper = Infinity, ...selection }, index) => at('variables', index, 'ref', () => {
-    if (!['continuous', 'integer', 'binary'].includes(type)) throw Error('Unsupported variable type.');
-    const min = type === 'binary' ? Math.max(0, lower) : lower;
-    const max = type === 'binary' ? Math.min(1, upper) : upper;
-    if (min > max || Number.isNaN(min) || Number.isNaN(max) || min === Infinity || max === -Infinity ||
-        (type !== 'continuous' && Math.ceil(min) > Math.floor(max))) at('variables', index, 'lower', () => { throw Error('Conflicting variable bounds.'); });
-    return (selection.refs ?? [selection]).flatMap(locations).map(ref => {
-      const item = tabs.get(ref.sheet.toLowerCase()).cells[ref.cell];
-      if (variableIds.has(key(ref)) || item?.formula !== undefined || item?.error || !Number.isFinite(item?.value)) {
-        throw Error('Select a distinct numeric input at ' + label(ref) + '.');
-      }
-      variableIds.set(key(ref), variableIds.size);
-      return { ...ref, type, lower: min, upper: max, original: item.value };
-    });
-  }));
-  if (!variables.length || variables.length > 500) throw Error('Select between 1 and 500 decision cells.');
-
   function read(ref) {
     const id = key(ref);
     if (variableIds.has(id)) return { value: 0, terms: new Map([[variableIds.get(id), 1]]) };
@@ -150,6 +118,80 @@ export function compileModel(sheets, config) {
     }
   }
 
+  return numeric;
+}
+
+export function recalculate(sheets) {
+  const numeric = evaluator(new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet])));
+  return sheets.map(sheet => ({ ...sheet, cells: Object.fromEntries(Object.entries(sheet.cells).map(([cell, item]) => {
+    if (item.formula === undefined) return [cell, item];
+    try { return [cell, { ...item, value: numeric({ sheet: sheet.name, cell }).value }]; }
+    catch (error) { return [cell, { ...item, value: '—', recalculationError: error.message }]; }
+  })) }));
+}
+
+export function compileModel(sheets, config) {
+  const tabs = new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet]));
+  if (!['maximize', 'minimize'].includes(config.direction)) throw Error('Choose Maximize or Minimize.');
+  const incompatible = [...new Set(sheets.flatMap(sheet => sheet.incompatible ?? []))];
+  if (incompatible.length) throw Error(incompatible.join(' '));
+  const variableIds = new Map();
+  const numeric = evaluator(tabs, variableIds);
+
+  function locations({ sheet, range }) {
+    const tab = tabs.get(sheet.toLowerCase());
+    if (!tab) throw Error('Unknown worksheet ' + sheet + '.');
+    const parts = range.trim().split(':');
+    const refs = parts.map(part => reference(part.trim(), tab.name));
+    if (refs.length > 2 || refs.some(ref => !ref || ref.sheet !== tab.name)) throw Error('Invalid cell or range ' + range + '.');
+    return refs.length === 1 ? refs : span(...refs);
+  }
+
+  const groups = config.variables.map(({ type = 'continuous', lower = 0, upper = Infinity, ...selection }, index) => at('variables', index, 'ref', () => {
+    if (!['continuous', 'integer', 'binary'].includes(type)) throw Error('Unsupported variable type.');
+    const ranges = (selection.refs ?? [selection]).map(locations);
+    const items = ranges.flat().map(ref => {
+      const item = tabs.get(ref.sheet.toLowerCase()).cells[ref.cell];
+      if (variableIds.has(key(ref)) || item?.formula !== undefined || item?.error || !Number.isFinite(item?.value)) {
+        throw Error('Select a distinct numeric input at ' + label(ref) + '.');
+      }
+      variableIds.set(key(ref), variableIds.size);
+      return { ...ref, type, original: item.value };
+    });
+    return { type, lower, upper, ranges, items };
+  }));
+  const variables = groups.flatMap(({ type, lower, upper, ranges, items }, index) => {
+    function expand(bound, field) {
+      return at('variables', index, field, () => {
+        if (typeof bound === 'number') return items.map(() => ({ value: bound }));
+        const mapped = (Array.isArray(bound) ? bound : [bound]).map(locations);
+        const refs = mapped.flat();
+        if (refs.length !== 1 && (refs.length !== items.length || !mapped.every(range => range.length === 1) && !ranges.every(range => range.length === 1) &&
+            (mapped.length !== ranges.length || mapped.some((range, i) => range.length !== ranges[i].length || shape(range) !== shape(ranges[i]))))) {
+          throw Error('Bound cells must match the decision group in count, range shape and order.');
+        }
+        return items.map((_, i) => {
+          const source = refs[refs.length === 1 ? 0 : i];
+          const form = numeric(source);
+          if (form.terms.size) throw Error(label(source) + ' depends on a decision. Use an explicit constraint for that relationship.');
+          return { value: form.value, source };
+        });
+      });
+    }
+    const minimum = expand(lower, 'lower');
+    const maximum = expand(upper, 'upper');
+    return items.map((item, i) => {
+      const min = type === 'binary' ? Math.max(0, minimum[i].value) : minimum[i].value;
+      const max = type === 'binary' ? Math.min(1, maximum[i].value) : maximum[i].value;
+      if (min > max || Number.isNaN(min) || Number.isNaN(max) || min === Infinity || max === -Infinity ||
+          (type !== 'continuous' && Math.ceil(min) > Math.floor(max))) {
+        at('variables', index, 'lower', () => { throw Error('Conflicting variable bounds at ' + label(item) + '.'); });
+      }
+      return { ...item, lower: min, upper: max, lowerSource: minimum[i].source, upperSource: maximum[i].source };
+    });
+  });
+  if (!variables.length || variables.length > 500) throw Error('Select between 1 and 500 decision cells.');
+
   const objectiveCells = at('objective', 0, 'ref', () => locations(config.objective));
   if (objectiveCells.length !== 1) throw Error('Select one objective cell.');
   const constraints = config.constraints.flatMap(({ name, left, relation, right }, index) => at('constraints', index, 'left', () => {
@@ -161,10 +203,12 @@ export function compileModel(sheets, config) {
     if (!fixed && rhs.length !== 1 && (lhs.length !== rhs.length || shape(lhs) !== shape(rhs))) {
       at('constraints', index, 'right', () => { throw Error('Constraint ranges must match: ' + name + '.'); });
     }
-    return lhs.map((ref, i) => ({
-      name, relation, left: ref, right: fixed ? right : rhs[rhs.length === 1 ? 0 : i],
-      form: binary('-', numeric(ref), fixed ? right : at('constraints', index, 'right', () => numeric(rhs[rhs.length === 1 ? 0 : i]))),
-    }));
+    return lhs.map((ref, i) => {
+      const leftForm = numeric(ref);
+      const rightRef = fixed ? right : rhs[rhs.length === 1 ? 0 : i];
+      const rightForm = fixed ? constant(right) : at('constraints', index, 'right', () => numeric(rightRef));
+      return { name, relation, left: ref, right: rightRef, leftForm, rightForm, form: binary('-', leftForm, rightForm) };
+    });
   }));
   if (constraints.length > 2000) throw Error('Too many expanded constraints.');
   return { direction: config.direction, objective: at('objective', 0, 'ref', () => numeric(objectiveCells[0])), variables, constraints };
