@@ -109,7 +109,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const review = project.review ?? [];
   const [corrections, setCorrections] = useState([]);
   const [pendingEdits, setPendingEdits] = useState(null);
-  const [split, setSplit] = useState(50);
+  const [split, setSplit] = useState(configurationOnly ? 45 : 50);
+  const inlineCandidate = useRef(null);
   const [columnWidths, setColumnWidths] = useState({});
   const columnDrag = useRef(null);
   const [edit, setEdit] = useState(null);
@@ -213,6 +214,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     : validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.value;
   const inspect = (ref) => ref && validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell];
   const selectedCell = inspect(selected);
+  const correctionState = configurationOnly && correcting && (edit || selected && selection.length === 1)
+    ? (edit ? 'draft' : pendingEdits?.some(item => keyOf(item) === keyOf(selected)) ? 'applied'
+      : project.edits.some(item => keyOf(item) === keyOf(selected)) ? 'confirmed' : 'selected') : undefined;
   const configurationError = (!correcting || (configurationOnly && (targets.length || validation.workbookError))) &&
     (error || validation.workbookError || validation.mappingError || viewError);
   function clearSelection() {
@@ -402,7 +406,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   function correctionEdits() {
     const edits = pendingEdits ?? project.edits;
-    return edit === null ? edits : [...edits.filter((item) => keyOf(item) !== keyOf(edit.ref)), prepareEdit(edit.ref, edit.value)];
+    return edit === null || edit.inline && edit.value === edit.initial ? edits : [...edits.filter((item) => keyOf(item) !== keyOf(edit.ref)), prepareEdit(edit.ref, edit.value)];
   }
   useEffect(() => {
     const escape = (event) => {
@@ -417,14 +421,16 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   function applyEdit(event) {
     event.preventDefault();
     if (!correcting || edit === null) return;
-    const edits = correctionEdits();
     try {
+      if (edit.inline && edit.value === edit.initial) { setEdit(null); setError(''); return true; }
+      const edits = correctionEdits();
       checkWorkbook(sheets, edits);
       setCorrections((prior) => [...prior.slice(-29), pendingEdits]);
       setPendingEdits(edits);
       setEdit(null);
       setError('');
-    } catch (failure) { setError(failure.message); }
+      return true;
+    } catch (failure) { setError(failure.message); return false; }
   }
   function undoCorrection() {
     if (!corrections.length) return;
@@ -646,9 +652,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           }}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
             <output aria-label="Selected cell">{edit?.ref.cell ?? selected?.cell ?? '—'}</output>
-            <input aria-label="Formula / value" readOnly={!correcting || (!edit && (!selected || selection.length !== 1))}
+            <input aria-label="Formula / value"
+              data-correction-state={correctionState}
+              data-tooltip={correctionState === 'confirmed' ? 'Confirmed model correction' :
+                correctionState === 'applied' ? 'Edit applied. Confirm model corrections to update the project.' : undefined} readOnly={!correcting || (!edit && (!selected || selection.length !== 1))}
               value={edit?.value ?? (selectedCell?.formula !== undefined ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')}
-              onChange={(event) => setEdit({ ref: edit?.ref ?? selected, value: event.target.value })}/>
+              onChange={(event) => setEdit({ ...edit, ref: edit?.ref ?? selected, value: event.target.value })}/>
             <IconAction data-independent-control icon="reset" label="Undo model correction" disabled={!corrections.length} onClick={undoCorrection}/>
             {correcting && edit !== null && <IconAction icon="check" label="Apply model edit" type="submit"/>}
           </form>
@@ -675,12 +684,25 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                   const cell = columnName(col + 1) + (row + 1), ref = { sheet: sheetName, cell };
                   const resolvedValue = resolve(ref);
                   const value = fmt(resolvedValue);
+                  const inline = configurationOnly && edit?.inline && keyOf(edit.ref) === keyOf(ref);
                   const range = inRectangle(...selectedPoints, sheetName, row + 1, col + 1);
                   return <td key={col} aria-label={cell + (value ? ' ' + value : '')} data-cell={cell}
                     data-text={typeof resolvedValue === 'string' ? '' : undefined}
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
-                    aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => choose(row + 1, col + 1, event)}
+                    aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => {
+                      if (event.detail === 1) inlineCandidate.current = !targets.length && !preview && !parameterEditor ? keyOf(ref) : null;
+                      choose(row + 1, col + 1, event);
+                    }}
+                    onDoubleClick={configurationOnly ? event => {
+                      if (event.shiftKey || event.ctrlKey || event.metaKey || inlineCandidate.current !== keyOf(ref) ||
+                          !correcting || targets.length || preview || parameterEditor || edit || selection.length !== 1 ||
+                          !selectionKeys.has(keyOf(ref))) return;
+                      const source = inspect(ref);
+                      const value = source?.formula === undefined ? String(source?.value ?? '') : '=' + source.formula.replace(/^=/, '');
+                      setEdit({ ref, value, initial:value, inline:true });
+                      setError('');
+                    } : undefined}
                     onKeyDown={(event) => {
                       if (['Enter', ' '].includes(event.key)) { event.preventDefault(); choose(row + 1, col + 1, event); return; }
                       const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
@@ -690,7 +712,18 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                       event.preventDefault();
                       choose(r, c, event);
                       event.currentTarget.closest('table').querySelector('[data-cell="' + columnName(c) + r + '"]')?.focus();
-                    }}>{resolvedValue === null ? value : formatExcelValue(resolvedValue, sheet.cells[cell]?.format)}</td>;
+                    }}>{inline ? <input className="worksheet-inline-edit" aria-label={'Edit ' + cell} autoFocus value={edit.value}
+                      onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
+                      onDoubleClick={event => event.stopPropagation()}
+                      onChange={event => setEdit({ ...edit, value:event.target.value })}
+                      onKeyDown={event => {
+                        event.stopPropagation();
+                        if (event.key === 'Enter') { if (!applyEdit(event)) return; }
+                        else if (event.key === 'Escape') { event.preventDefault(); setEdit(null); setError(''); }
+                        else return;
+                        event.currentTarget.closest('td').focus();
+                      }}/>
+                      : resolvedValue === null ? value : formatExcelValue(resolvedValue, sheet.cells[cell]?.format)}</td>;
                 })}</tr>)}</tbody>
             </table>
           </div>

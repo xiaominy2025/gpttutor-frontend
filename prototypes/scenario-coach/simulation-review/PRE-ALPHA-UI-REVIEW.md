@@ -1,0 +1,21 @@
+# Simulation Coach final UI review before Alpha
+
+Local UI milestone from `95598d2` under Issue #26 and the Engent Labs Development and Deployment Playbook v2.5. No deployment.
+
+## Desktop layout
+
+The default desktop split is **45:55**. Edge at normal zoom compared 50:50, 45:55 and 40:60 at 1,440 px and 1,280 px. Moving to 45:55 increased the visible worksheet from 633 to 701 px at 1,440 px and from 553 to 613 px at 1,280 px. It also provided more room for the results, sensitivity chart, De-risking and Advisor. At 1,280 px, 40:60 made variable labels wrap more and moved the configuration reset control to a separate line. At 390 px, panels retained their natural stacked heights and had no page-level horizontal overflow. The desktop Advisor and Insights panels keep their natural heights because the amount of Advisor content changes after generation. The existing workspace separator was retained. No new resize UI was introduced.
+
+The Advisor generation icon now centers on the textarea. The field label remains bold and typed text uses normal weight. The Advisor prompt received one isolated wording correction about lower positive profit. The analytical and AI workflows otherwise remain as reviewed. These UI checks made no provider calls.
+
+## Direct worksheet editing
+
+Simulation supports double-clicking a single worksheet cell to edit it in place. It uses the same draft, formula handling, workbook validator, pending corrections and final confirmation as the formula bar. Enter applies a validated draft to pending corrections. Escape cancels the current draft. Confirm Model Corrections commits the pending correction and invalidates the prior simulation. The formula bar remains available. Single click and range selection keep their mapping behavior. A selection made during mapping cannot start a correction on the second click.
+
+The formula bar uses the worksheet selection blue for the selected cell, an inset accent for an active draft, a dashed green border for a pending applied correction, and a solid green border when reselecting a confirmed correction. The pending and confirmed appearances also have state tooltips.
+
+## Acceptance
+
+Edge verified viewports at 1,440, 1,280 and 390 px, text and icon alignment, results and sensitivity rendering, and mobile stacking. Worksheet checks covered selection, double-click, Escape, invalid circular formula rejection, valid formula Apply, Undo, Shift range, formula-bar Apply, final confirmation, stale results and corrected-project save/reopen. Opening a single mapping with a double-click and reviewing a batch did not open the in-cell editor. Both builds and the full test suite passed (165 passed, one skipped).
+
+Screenshots and repeatable Edge harnesses are under `.artifacts/simulation-phase52a`. The primary screenshots are `final-ui-model-1440-45.png`, `final-ui-model-390-45.png`, `final-ui-advisor-1440.png`, `final-ui-advisor-390.png`, `final-ui-results-1440.png`, `final-ui-results-390.png`, and `final-ui-edit-draft.png`.

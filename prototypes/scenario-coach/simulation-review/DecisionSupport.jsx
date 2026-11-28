@@ -38,9 +38,9 @@ export default function DecisionSupport({ evidence, notes, setNotes, assumptions
     </div> : <p className="note">Run a complete simulation to discover insights.</p>, slots.simulationInsights)}
     {slots?.simulationAdvisor && createPortal(<div role="region" aria-label="AI Management Advisor">
       {!advisor.available && <p className="note">Live AI is unavailable in this local session. You can continue with Discover Insights and record your Management Actions.</p>}
-      <div className="perspective-form"><label className="perspective-context">Strategic objectives or business context (optional)
-        <textarea rows="2" maxLength={businessContextLimit} value={notes.context} onChange={event => update('context', event.target.value)}/>
-      </label>
+      <div className="perspective-form"><label className="perspective-context" htmlFor="simulation-business-context">Strategic objectives or business context (optional)</label>
+        <textarea id="simulation-business-context" rows="2" maxLength={businessContextLimit} value={notes.context}
+          onChange={event => update('context', event.target.value)}/>
       {advisor.available ? <IconAction icon={advisor.loading?'loading':'sparkle'} label="Generate Advisor considerations"
         disabled={!advisorEvidence || advisor.loading} onClick={advisor.generate}/> :
         <IconAction icon="sparkle" label="Preview Advisor considerations" disabled={!preview}
