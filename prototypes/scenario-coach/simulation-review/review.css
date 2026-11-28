@@ -20,7 +20,77 @@
 .simulation-plots svg .target { stroke: #295e7d; stroke-dasharray: 4 4; }
 .simulation-plots svg .frequency { fill: #295e7d; }
 
+.simulation-review {
+  --simulation-title-size:1.08rem;
+  --simulation-body-size:.9375rem;
+  --simulation-label-size:.875rem;
+  --simulation-note-size:.8125rem;
+  --simulation-muted:#425a68;
+  --simulation-panel-padding:clamp(.875rem, 2vw, 1.125rem);
+  --simulation-chart-bg:#f8fbfc;
+  --simulation-chart-border:#dde8ec;
+  --simulation-line-height:1.5;
+}
+
 .simulation-review :is(.workspace-controls, .workspace-output) { grid-template-columns: minmax(0, 1fr); }
+.simulation-review .workspace-group > :is(.workspace-controls, .workspace-output) > section {
+  padding:var(--simulation-panel-padding);
+}
+.simulation-review .workspace-panel-header .panel-toggle {
+  font-size:var(--simulation-title-size); font-weight:700; line-height:1.25;
+}
+.simulation-review .workspace-panel-header + :not([hidden]) { margin-top:.5rem; }
+.simulation-review .configuration-panel summary,
+.simulation-review .simulation-plots figcaption,
+.simulation-review .simulation-decision-chart figcaption,
+.simulation-review .advisor-question h3 {
+  font-size:var(--simulation-body-size); font-weight:700; line-height:1.35;
+}
+.simulation-review .configuration-panel .compact-mapping thead { font-size:var(--simulation-label-size); }
+.simulation-review .configuration-panel .compact-mapping thead th:not(.mapping-entry) { font-weight:700; }
+.simulation-review .configuration-panel .mapping-worksheet,
+.simulation-review .workspace-group .note,
+.simulation-review .simulation-target-slider > div,
+.simulation-review .outcome-subtitle {
+  color:var(--simulation-muted); font-size:var(--simulation-note-size); line-height:1.4;
+}
+.simulation-review .workspace-group .note { margin-block:.25rem .45rem; }
+.simulation-review :is(.simulation-exploration, .decision-confidence-controls) label {
+  font-size:var(--simulation-label-size); font-weight:400; line-height:1.35;
+}
+.simulation-review .simulation-exploration > label:has(input:checked) { font-weight:650; }
+.simulation-review :is(.confidence-input button, .confidence-input input, #simulation-target) {
+  min-height:38px; margin:0; font-size:var(--simulation-label-size); font-weight:400;
+}
+.simulation-review :is(.simulation-runs input, .data-model-toolbar input, .data-model-toolbar select) { font-weight:400; }
+.simulation-review .confidence-input button { min-width:34px; }
+.simulation-review .confidence-input input { font-variant-numeric:tabular-nums; }
+.simulation-review .confidence-input > div span { font-size:var(--simulation-note-size); color:var(--simulation-muted); }
+.simulation-review .decision-confidence-controls { padding-top:.6rem; margin-top:.75rem; }
+.simulation-review #simulation-results.simulation-preview { margin-top:0; }
+.simulation-review :is(.outcome-histogram, .simulation-decision-chart, .simulation-economic-sensitivity .tornado) {
+  background:var(--simulation-chart-bg); border:1px solid var(--simulation-chart-border);
+  border-radius:8px; padding:.55rem .65rem;
+}
+.simulation-review .outcome-histogram .outcome-subtitle { margin:.2rem 0 .35rem; }
+.simulation-review .outcome-histogram svg { display:block; }
+.simulation-review .simulation-economic-sensitivity .tornado-label { font-size:var(--simulation-label-size); font-weight:400; }
+.simulation-review .simulation-economic-sensitivity :is(.tornado-low, .tornado-high) { font-size:.75rem; font-weight:400; }
+.simulation-review .decision-comparison-highlights { font-size:var(--simulation-label-size); line-height:1.4; gap:.45rem 1rem; }
+.simulation-review .decision-comparison-highlights span { font-weight:400; }
+.simulation-review .advisor-question { padding:.45rem 0; }
+.simulation-review :is(.advisor-question p, #simulationAdvisor .perspective-narrative .report-paragraph,
+  #simulationAdvisor .perspective-form textarea, #simulationAdvisor .management-actions textarea) {
+  font-size:var(--simulation-body-size); font-weight:400; line-height:var(--simulation-line-height);
+}
+.simulation-review #simulationAdvisor :is(.perspective-context, .management-actions) {
+  font-size:var(--simulation-label-size); font-weight:700;
+}
+.simulation-review #simulationAdvisor .management-actions { padding-top:.65rem; margin-top:.65rem; }
+@media (max-width:480px) {
+  .simulation-review .simulation-exploration label { font-size:var(--simulation-note-size); }
+  .simulation-review .confidence-input button { min-width:0; width:1.65rem; }
+}
 .simulation-distributions th { overflow-wrap: anywhere; }
 .simulation-plots figure { min-width: 0; }
 .simulation-distributions .mapping-table { width: 100%; table-layout: fixed; }
