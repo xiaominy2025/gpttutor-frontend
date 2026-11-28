@@ -1,0 +1,20 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px system-ui, sans-serif; color: #17283b; background: #f4f7fa; }
+header { display: flex; gap: 1rem; padding: 1rem 5vw; background: #fff; border-bottom: 1px solid #d6e0e9; }
+header span:last-child { margin-left: auto; }
+main { max-width: 1400px; margin: auto; padding: 1.25rem; }
+h1 { margin-top: .25rem; }
+#workspace:not([hidden]) { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: 1rem; }
+section { min-width: 0; background: #fff; padding: 1rem; border-radius: .6rem; border: 1px solid #d6e0e9; }
+fieldset { margin: 0 0 1rem; padding: .8rem; border: 1px solid #d6e0e9; }
+legend { font-weight: 650; }
+.group { padding: .6rem; margin-bottom: .75rem; background: #f4f7fa; }
+label { display: inline-flex; flex-direction: column; gap: .25rem; margin: .3rem .4rem .3rem 0; max-width: 100%; }
+input, select, button { font: inherit; max-width: 100%; border: 1px solid #aab9c7; border-radius: .25rem; padding: .35rem .55rem; }
+button { cursor: pointer; background: #eef5fc; color: #183c66; }
+button[value="solve"] { background: #214f7d; color: white; }
+#grid { max-height: 26rem; overflow: auto; }
+table { border-collapse: collapse; margin: .5rem 0; }
+td, th { text-align: left; padding: .35rem; border-bottom: 1px solid #d6e0e9; }
+#grid button { white-space: nowrap; }
+@media (max-width: 760px) { #workspace:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,79 @@
+import { holdoutWorkbook } from './holdout-fixture.js';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { JSDOM } from 'jsdom';
+import { compileModel } from './model.js';
+import { solveModel } from './solver.js';
+import { readWorkbook } from './workbook.js';
+
+globalThis.DOMParser = new JSDOM().window.DOMParser;
+const folder = process.env.OPTIMIZATION_BENCHMARKS;
+const select = (sheet, range) => ({ sheet, range });
+const row = (sheet, left, relation, right) => ({
+  name: left, left: select(sheet, left), relation,
+  right: typeof right === 'number' ? right : select(sheet, right),
+});
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-5, actual + ' != ' + expected);
+
+test('two-variable benchmark matches an independently enumerated LP optimum', { skip: !folder }, async () => {
+  const sheets = readWorkbook(readFileSync(folder + '/LP model.xlsx'));
+  const tab = 'Practice (2)';
+  const model = compileModel(sheets, {
+    direction: 'maximize', objective: select(tab, 'D7'), variables: [select(tab, 'B4:C4')],
+    constraints: [row(tab, 'D9:D11', '<=', 'F9:F11')],
+  });
+  const solution = await solveModel(model);
+  assert.equal(solution.status, 'optimal');
+  // First two capacity lines meet at (20, 80/3) and satisfy the third.
+  // 5x + 6y equals (5/3)(2x + 3y) + (1/3)(5x + 3y).
+  close(solution.optimized.objective, 260);
+  close(solution.optimized.variables[0], 20);
+  close(solution.optimized.variables[1], 80 / 3);
+});
+
+test('production benchmark matches an independent integer enumeration', { skip: !folder }, async () => {
+  const sheets = readWorkbook(readFileSync(folder + '/Simple LP.xlsx'));
+  const tab = 'Business model with LP Opt';
+  const model = compileModel(sheets, {
+    direction: 'maximize', objective: select(tab, 'D32'),
+    variables: [
+      { ...select(tab, 'B20'), type: 'integer', lower: 10000, upper: 15000 },
+      { ...select(tab, 'C20'), type: 'integer', lower: 9000, upper: 14000 },
+    ],
+    constraints: [row(tab, 'D20', '<=', 'G20'), row(tab, 'D24', '<=', 'G24')],
+  });
+  const solution = await solveModel(model);
+  assert.equal(solution.status, 'optimal');
+  let best = -Infinity;
+  for (let a = 10000; a <= 15000; a++) {
+    const b = Math.min(14000, 23000 - a, Math.floor((2376000 - 97 * a) / 110));
+    if (b >= 9000) best = Math.max(best, 2514.3 * a + 2709 * b - 300000);
+  }
+  close(solution.optimized.objective, best);
+});
+
+test('different sheet layout supports cross-sheet mapping and rejects nonlinear dependencies', async () => {
+  const sheet = 'Weekend plan';
+  const input = "Shift's data";
+  const sheets = readWorkbook(holdoutWorkbook());
+  const config = {
+    direction: 'minimize', objective: select(sheet, 'P18'),
+    variables: [{ ...select(input, 'K89'), type: 'binary' }, select(input, 'K90')],
+    constraints: [row(sheet, 'G31', '>=', 7)],
+  };
+  const result = await solveModel(compileModel(sheets, config));
+  assert.equal(result.status, 'optimal');
+  // Binary 0 requires 7 hours (cost 35), while 1 requires 4 hours (cost 33).
+  assert.deepEqual(result.optimized, { objective: 33, variables: [1, 4] });
+  assert.throws(() => compileModel(sheets, { ...config, objective: select(sheet, 'P19') }), /P19.*Nonlinear/);
+  assert.throws(() => compileModel(sheets, { ...config, constraints: [row(sheet, 'G32', '<=', 10)] }), /G32.*ABS/);
+});
+
+test('solver distinguishes infeasible and unbounded models', async () => {
+  const tab = 'Inputs';
+  const sheets = [{ name: tab, cells: { Z10: { value: 0 } } }];
+  const base = { direction: 'maximize', objective: select(tab, 'Z10'), variables: [select(tab, 'Z10')] };
+  assert.equal((await solveModel(compileModel(sheets, { ...base, constraints: [row(tab, 'Z10', '<=', -1)] }))).status, 'infeasible');
+  assert.equal((await solveModel(compileModel(sheets, { ...base, constraints: [] }))).status, 'unbounded');
+});
