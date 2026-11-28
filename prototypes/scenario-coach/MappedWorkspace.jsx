@@ -63,7 +63,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const review = project.review ?? [];
   const [corrections, setCorrections] = useState([]);
   const [pendingEdits, setPendingEdits] = useState(null);
-  const [split, setSplit] = useState(50);
+  const [worksheetZoom, setWorksheetZoom] = useState(100);
+  const inlineCandidate = useRef(null);
   const [columnWidths, setColumnWidths] = useState({});
   const columnDrag = useRef(null);
   const [edit, setEdit] = useState(null);
@@ -182,6 +183,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     : validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.value;
   const inspect = (ref) => ref && validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell];
   const selectedCell = inspect(selected);
+  const correctionState = edit ? 'draft' : selected && selection.length === 1
+    ? (pendingEdits?.some(item => keyOf(item) === keyOf(selected)) ? 'applied'
+      : project.edits.some(item => keyOf(item) === keyOf(selected)) ? 'confirmed' : 'selected') : undefined;
   function clearSelection() {
     setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
   }
@@ -328,7 +332,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   function correctionEdits() {
     const edits = pendingEdits ?? project.edits;
-    return edit === null ? edits : [...edits.filter((item) => keyOf(item) !== keyOf(edit.ref)), prepareEdit(edit.ref, edit.value)];
+    return edit === null || (edit.inline && edit.value === edit.initial) ? edits : [...edits.filter((item) => keyOf(item) !== keyOf(edit.ref)), prepareEdit(edit.ref, edit.value)];
   }
   useEffect(() => {
     const escape = (event) => {
@@ -343,14 +347,16 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   function applyEdit(event) {
     event.preventDefault();
     if (!correcting || edit === null) return;
-    const edits = correctionEdits();
+    if (edit.inline && edit.value === edit.initial) { setEdit(null); setError(''); return true; }
     try {
+      const edits = correctionEdits();
       checkWorkbook(sheets, edits);
       setCorrections((prior) => [...prior.slice(-29), pendingEdits]);
       setPendingEdits(edits);
       setEdit(null);
       setError('');
-    } catch (failure) { setError(failure.message); }
+      return true;
+    } catch (failure) { setError(failure.message); return false; }
   }
   function undoCorrection() {
     if (!corrections.length) return;
@@ -453,8 +459,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(ref.cell);
       return { table: sheetName, row: Number(row), col: [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) };
     });
-  const proportion = split;
-  const resize = (value) => setSplit(Math.min(70, Math.max(20, value)));
   const workspace = useRef(null);
   useEffect(() => {
     function exitOutside(event) {
@@ -471,21 +475,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   return <div className="workbench mapped-workspace" data-active-panel={activePanel}
     ref={workspace} onClick={activatePanel}
     onFocusCapture={(event) => { if (event.target.matches(':focus-visible')) activatePanel(event); }}
-    style={{ '--config-share': proportion + 'fr', '--model-share': (100 - proportion) + 'fr' }}>
+    >
     {exportToolbar && createPortal(<ExportActions onModel={!hasPending && (current || !project.edits.length) ? exportModel : undefined}
       onReport={analysis && live ? exportReport : undefined}/>, exportToolbar)}
     {upload}
-    <div className="workspace-divider" role="separator" aria-label="Resize workspace panels" aria-orientation="vertical"
-      aria-valuemin={20} aria-valuemax={70} aria-valuenow={proportion} tabIndex={0}
-      onPointerDown={(event) => { if (event.button === 0) { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); } }}
-      onPointerMove={(event) => {
-        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        const box = event.currentTarget.parentElement.getBoundingClientRect();
-        resize((event.clientX - box.left) / box.width * 100);
-      }} onKeyDown={(event) => {
-        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-        event.preventDefault(); resize(proportion + (event.key === 'ArrowLeft' ? -3 : 3));
-      }}/>
     <WorkspaceViews visibility={{ model: groups.model, results: inputsOpen || sensitivityOpen, decision: decisionsOpen, advisor: advisorOpen }}
       available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>
     <div className="workspace-group" data-group="model">
@@ -506,7 +499,15 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       </div>
       <div className="workspace-output">
       <section data-workspace-panel="model">
-        <PanelHeading title="Data & Model" id="economic-model-content" open={groups.model} disabled={modelLocked} toggle={() => toggleGroup('model')}/>
+        <PanelHeading title="Data & Model" id="economic-model-content" open={groups.model} disabled={modelLocked} toggle={() => toggleGroup('model')}>
+          {groups.model && <div className="worksheet-zoom" role="group" aria-label="Worksheet zoom" data-independent-control>
+            <IconAction icon="minus" label="Zoom out worksheet" disabled={worksheetZoom === 60}
+              onClick={() => setWorksheetZoom(value => value - 10)}/>
+            <output aria-label="Current worksheet zoom">{worksheetZoom}%</output>
+            <IconAction icon="plus" label="Zoom in worksheet" disabled={worksheetZoom === 150}
+              onClick={() => setWorksheetZoom(value => value + 10)}/>
+          </div>}
+        </PanelHeading>
         <div id="economic-model-content" hidden={!groups.model}>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
 
@@ -516,15 +517,17 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           }}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
             <output aria-label="Selected cell">{edit?.ref.cell ?? selected?.cell ?? '—'}</output>
-            <input aria-label="Formula / value" readOnly={!correcting || (!edit && (!selected || selection.length !== 1))}
+            <input aria-label="Formula / value" data-correction-state={correctionState}
+              title={correctionState === 'applied' ? 'Applied draft. Confirm Model Corrections to save it in the project.'
+                : correctionState === 'confirmed' ? 'Confirmed model correction' : undefined} readOnly={!correcting || (!edit && (!selected || selection.length !== 1))}
               value={edit?.value ?? (selectedCell?.formula !== undefined ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')}
-              onChange={(event) => setEdit({ ref: edit?.ref ?? selected, value: event.target.value })}/>
+              onChange={(event) => setEdit({ ...edit, ref: edit?.ref ?? selected, value: event.target.value })}/>
             <IconAction data-independent-control icon="reset" label="Undo model correction" disabled={!corrections.length} onClick={undoCorrection}/>
             {correcting && edit !== null && <IconAction icon="check" label="Apply model edit" type="submit"/>}
           </form>
           <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}
             data-dragging={Boolean(sheetDrag.extension)} {...sheetDrag.handlers}>
-            <table className="sheet-grid" style={{ width: widths.reduce((sum, width) => sum + width, 46), minWidth: 0 }}>
+            <table className="sheet-grid" style={{ width: widths.reduce((sum, width) => sum + width, 46), minWidth: 0, zoom: worksheetZoom / 100 }}>
               <colgroup><col style={{ width: 46 }}/>{widths.map((width, i) => <col key={i} style={{ width }}/>)}</colgroup>
               <thead><tr><th>Row</th>{widths.map((width, i) => <th scope="col" key={i}>{columnName(i + 1)}
                 <span className="column-resize" role="separator" tabIndex={0} aria-orientation="vertical"
@@ -535,7 +538,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                     columnDrag.current = { x: event.clientX, width }; event.currentTarget.setPointerCapture(event.pointerId);
                   }} onPointerMove={(event) => {
                     if (columnDrag.current && event.currentTarget.hasPointerCapture(event.pointerId))
-                      setColumnWidth(i, columnDrag.current.width + event.clientX - columnDrag.current.x);
+                      setColumnWidth(i, columnDrag.current.width + (event.clientX - columnDrag.current.x) / (worksheetZoom / 100));
                   }} onLostPointerCapture={() => { columnDrag.current = null; }} onKeyDown={(event) => {
                     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
                     event.preventDefault(); setColumnWidth(i, width + (event.key === 'ArrowLeft' ? -8 : 8));
@@ -545,12 +548,25 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                   const cell = columnName(col + 1) + (row + 1), ref = { sheet: sheetName, cell };
                   const resolvedValue = resolve(ref);
                   const value = fmt(resolvedValue);
+                  const inline = edit?.inline && keyOf(edit.ref) === keyOf(ref);
                   const range = inRectangle(...selectedPoints, sheetName, row + 1, col + 1);
                   return <td key={col} aria-label={cell + (value ? ' ' + value : '')} data-cell={cell}
                     data-text={typeof resolvedValue === 'string' ? '' : undefined}
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
-                    aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => choose(row + 1, col + 1, event)}
+                    aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => {
+                      if (event.detail === 1) inlineCandidate.current = !targets.length && !preview ? keyOf(ref) : null;
+                      choose(row + 1, col + 1, event);
+                    }}
+                    onDoubleClick={(event) => {
+                      if (event.shiftKey || event.ctrlKey || event.metaKey || inlineCandidate.current !== keyOf(ref) ||
+                          !correcting || targets.length || preview || edit || selection.length !== 1 ||
+                          !selectionKeys.has(keyOf(ref))) return;
+                      const source = inspect(ref);
+                      const value = source?.formula === undefined ? String(source?.value ?? '') : '=' + source.formula.replace(/^=/, '');
+                      setEdit({ ref, value, initial: value, inline: true });
+                      setError('');
+                    }}
                     onKeyDown={(event) => {
                       if (['Enter', ' '].includes(event.key)) { event.preventDefault(); choose(row + 1, col + 1, event); return; }
                       const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
@@ -560,7 +576,17 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                       event.preventDefault();
                       choose(r, c, event);
                       event.currentTarget.closest('table').querySelector('[data-cell="' + columnName(c) + r + '"]')?.focus();
-                    }}>{resolvedValue === null ? value : formatExcelValue(resolvedValue, sheet.cells[cell]?.format)}</td>;
+                    }}>{inline ? <input className="worksheet-inline-edit" aria-label={'Edit ' + cell} autoFocus value={edit.value}
+                      onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
+                      onDoubleClick={event => event.stopPropagation()}
+                      onChange={event => setEdit({ ...edit, value: event.target.value })}
+                      onKeyDown={event => {
+                        event.stopPropagation();
+                        if (event.key === 'Enter') { if (!applyEdit(event)) return; }
+                        else if (event.key === 'Escape') { event.preventDefault(); setEdit(null); setError(''); }
+                        else return;
+                        event.currentTarget.closest('td').focus();
+                      }}/> : resolvedValue === null ? value : formatExcelValue(resolvedValue, sheet.cells[cell]?.format)}</td>;
                 })}</tr>)}</tbody>
             </table>
           </div>
@@ -606,7 +632,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     <div className="workspace-group" data-group="decision">
       <div className="workspace-controls">
       <section className="decision-panel">
-        <PanelHeading title="De-risking Analysis — Decision Alternatives" id="decision-input-content" disabled={!available.decision} open={decisionsOpen}
+        <PanelHeading title="De-risking Analysis" id="decision-input-content" disabled={!available.decision} open={decisionsOpen}
           toggle={() => toggleGroup('decision')}>
           {decisionsOpen && <IconAction icon="reset" label="Reset alternative decision" onClick={() => {
             setDecisionEdits(Object.fromEntries(Object.entries(decisions).map(([key, decision]) =>

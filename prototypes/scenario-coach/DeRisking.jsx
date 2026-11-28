@@ -31,7 +31,7 @@ function colorRuns(points, region) {
   return runs;
 }
 
-function DecisionDial({ input, original, decision, change, format, showLegend }) {
+function DecisionDial({ input, original, decision, change, format }) {
   const [draft, setDraft] = useState({});
   const [invalid, setInvalid] = useState(null);
   const display = (value) => compactValue(value, format, Number.isInteger(decision.step) && Number.isInteger(original) ? 'integer' : 'continuous');
@@ -89,10 +89,7 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
     className={key === 'min' ? 'dial-min' : 'dial-max'} aria-invalid={invalid === key} placeholder='—' onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
     onBlur={() => commitEndpoint(key)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}/>;
   return <div className="decision-dial-row">
-    <div className="decision-dial-heading"><strong>{input.title}</strong>
-      {showLegend && <div className="decision-legend"><span><i className="original-square"/> Original</span>
-        <span><i className="alternative-circle"/> Alternative</span></div>}
-    </div>
+    <div className="decision-dial-heading"><strong>{input.title}</strong></div>
     <div className="decision-dial">
       <svg viewBox={`0 ${dialTop} ${dialWidth} ${dialHeight}`} role="slider" tabIndex={ready ? 0 : -1}
         aria-label={input.title + ' alternative dial'} aria-disabled={!ready} aria-describedby={originalDescription}
@@ -127,7 +124,7 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
           <text className="decision-dial-original-value" x={originalPoint[0]} y={squareY - 13}
             fontSize={Math.min(13, 70 / originalText.length)}>{originalText}</text>
         </>}
-        {marker && different && <circle className="decision-dial-pointer decision-dial-marker" aria-hidden="true" cx={marker[0]} cy={marker[1]} r="3"/>}
+        {marker && different && <circle className="decision-dial-pointer decision-dial-marker" aria-hidden="true" cx={marker[0]} cy={marker[1]} r="3"><title>Alternative {exactValue(decision.value, format)}</title></circle>}
         {labelPoint && different && <text className="decision-dial-alternative-value" x={labelPoint[0]} y={labelPoint[1]}
           fontSize={Math.min(16, 56 / alternativeText.length)} data-value={decision.value}>
           {alternativeText}
@@ -151,8 +148,7 @@ function DecisionDial({ input, original, decision, change, format, showLegend })
 }
 
 export function DecisionAlternatives({ analysis, decisions, change, inspect, resetToken }) {
-  return <div className="decision-dial-grid">{analysis.inputs.map((input, index) => <DecisionDial key={input.key + ':' + resetToken} input={input}
-      showLegend={index === 0}
+  return <div className="decision-dial-grid">{analysis.inputs.map((input) => <DecisionDial key={input.key + ':' + resetToken} input={input}
       original={analysis.alternatives[0].values[input.key]} decision={decisions[input.key]}
       change={(next) => change(input.key, next)} format={inspect(input.input)?.format}/>)}</div>;
 }
