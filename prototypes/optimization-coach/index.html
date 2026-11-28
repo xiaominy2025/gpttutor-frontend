@@ -6,37 +6,7 @@
 <title>Optimization Coach</title>
 </head>
 <body>
-<header><strong>Engent Labs</strong><span>Optimization Coach</span><span>Guest</span></header>
-<main>
-<h1>Optimization Coach</h1>
-<label>Import Excel workbook <input id="file" type="file" accept=".xlsx"></label>
-<p id="status" role="status"></p>
-<div id="workspace" hidden>
-<section aria-label="Model configuration">
-<form id="configuration">
-<fieldset><legend>Objective</legend>
-<label>Direction <select name="direction"><option value="maximize">Maximize</option><option value="minimize">Minimize</option></select></label>
-<div id="objective"></div>
-</fieldset>
-<fieldset><legend>Decision variables</legend><div id="variables"></div>
-<button type="button" id="add-variable">Add variable group</button>
-</fieldset>
-<fieldset><legend>Constraints</legend><div id="constraints"></div>
-<button type="button" id="add-constraint">Add constraint</button>
-</fieldset>
-<button type="submit" name="action" value="validate">Validate</button>
-<button type="submit" name="action" value="solve">Optimize</button>
-</form>
-</section>
-<section aria-label="Workbook and results">
-<h2>Source workbook</h2>
-<label>Worksheet <select id="worksheet"></select></label>
-<p id="selection">Focus a cell reference, then select a cell in the worksheet.</p>
-<div id="grid" tabindex="0" aria-label="Worksheet grid"></div>
-<div id="results" aria-live="polite"></div>
-</section>
-</div>
-</main>
-<script type="module" src="/app.js"></script>
+<div id="root"></div>
+<script type="module" src="/app.jsx"></script>
 </body>
 </html>
