@@ -31,7 +31,7 @@ export async function planSimulationAdvice(provider,messages) {
   return plan;
 }
 
-function readDraft(draft) {
+export function readDraft(draft) {
   const value=JSON.parse(draft);
   if (!value||Object.keys(value).length!==responseFields.length||
     !responseFields.every(field=>typeof value[field]==='string'&&value[field].trim()&&!/[\r\n]/.test(value[field]))) return null;

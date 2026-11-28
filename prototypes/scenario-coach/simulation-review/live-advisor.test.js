@@ -126,3 +126,55 @@ test('local middleware checks session, origin, request shape and replay before p
   assert.equal((await malformed.json()).narrative,undefined);
   assert.equal(calls,2);
 });
+
+test('hosted Simulation validates ingress and requires its own admission before invoking the provider', async () => {
+  const { createHostedAdvisor, hostedAdvisorRoute } = await import('./hosted-advisor.mjs');
+  const origin = 'https://alpha.example';
+  const event = {version:'2.0', routeKey:'POST '+hostedAdvisorRoute, rawPath:hostedAdvisorRoute,
+    requestContext:{apiId:'alpha-test',stage:'$default',http:{method:'POST',sourceIp:'192.0.2.1'}},
+    headers:{origin,'content-type':'application/json','x-forwarded-for':'192.0.2.2'}, cookies:['guest=fixture'],
+    body:JSON.stringify(request)};
+  const operations = [];
+  let calls = 0, enabled = true, coach = 'simulation', acquireStatus = 200, allowed = true;
+  let draft = JSON.stringify(Object.fromEntries(narrative.split('\n\n').map((value,i)=>[['answer','tradeoff','action'][i],value])));
+  const handler = createHostedAdvisor({apiId:'alpha-test',origin,enabled:()=>enabled,
+    admissionTransport:async (operation, fields)=>{
+      assert.equal(fields.contractVersion,2);
+      operations.push(operation);
+      if(operation==='acquire'){
+        assert.equal(fields.sourceIp,'192.0.2.1');
+        assert.equal(fields.cookie,'guest=fixture');
+        return {status:acquireStatus,body:{admitted:true,leaseId:request.requestId,environment:'alpha',coach,noRetry:true}};
+      }
+      return {status:200,body:{allowed,noRetry:true,finished:true}};
+    },
+    provider:{plan:async()=>({inputBound:100,body:{model:'gpt-6-luna',max_output_tokens:640}}),
+      prepare:async plan=>async ()=>{assert.equal(plan.body.text.format.strict,true);calls++;return {draft};}}});
+  assert.equal((await handler({...event,rawPath:hostedAdvisorRoute+'/'})).statusCode,404);
+  assert.equal((await handler({...event,headers:{...event.headers,origin:'https://other.example'}})).statusCode,403);
+  assert.equal((await handler({...event,requestContext:{...event.requestContext,http:{method:'POST'}}})).statusCode,503);
+  enabled=false;
+  assert.equal((await handler(event)).statusCode,503);
+  assert.deepEqual(operations,[]);
+  enabled=true;
+  acquireStatus=401;
+  assert.equal((await handler(event)).statusCode,401);
+  acquireStatus=429;
+  assert.equal((await handler(event)).statusCode,429);
+  acquireStatus=200;
+  coach='scenario';
+  assert.equal((await handler(event)).statusCode,503);
+  coach='simulation';
+  allowed=false;
+  assert.equal((await handler(event)).statusCode,503);
+  assert.equal(calls,0);
+  allowed=true;
+  operations.length=0;
+  const response=await handler(event);
+  assert.equal(response.statusCode,200);
+  assert.ok(verifiedLiveResponse(JSON.parse(response.body),request));
+  assert.deepEqual(operations,['acquire','dispatch','finish']);
+  draft='{"answer":"A false result of $9000."}';
+  assert.equal((await handler(event)).statusCode,502);
+  assert.equal(calls,2);
+});
