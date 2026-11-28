@@ -67,19 +67,39 @@
 }
 .simulation-parameter-editor h3 { margin-top:0; }
 .simulation-parameter-editor .mapping-entry { padding:.45rem; }
-.mapping-table.simulation-distribution-table { width:100%; min-width:0; table-layout:fixed; }
-.simulation-distribution-table thead tr:nth-child(2) :nth-child(1) { width:34%; }
-.simulation-distribution-table thead tr:nth-child(2) :nth-child(2) { width:10%; }
-.simulation-distribution-table thead tr:nth-child(2) :nth-child(3) { width:20%; }
-.simulation-distribution-table .mapping-entry { white-space:normal; overflow-wrap:anywhere; }
-.simulation-parameter-summary { width:100%; overflow-wrap:anywhere; }
+.simulation-review .configuration-panel :is(.simulation-distribution-table, [aria-label="Decision Variables"], [aria-label="Objectives and Outputs"]) {
+  width:100%; min-width:0; table-layout:fixed;
+}
+.simulation-distribution-table col:nth-child(1) { width:32%; }
+.simulation-distribution-table col:nth-child(2) { width:12%; }
+.simulation-distribution-table col:nth-child(3) { width:19%; }
+.simulation-distribution-table col:nth-child(4) { width:37%; }
+.simulation-review [aria-label="Decision Variables"] col:nth-child(2) { width:20%; }
+.simulation-review [aria-label="Objectives and Outputs"] col:nth-child(n+2) { width:20%; }
+.simulation-review .configuration-panel .objective-column { min-width:0; }
+.simulation-review .configuration-panel .objective-controls { gap:0; }
+.simulation-review .configuration-panel .objective-controls .objective-radio { width:30px; height:30px; }
+.simulation-review .configuration-panel .objective-controls .scenario-icon-action {
+  position:static; width:24px; min-width:24px; height:28px; min-height:28px;
+}
+
+.simulation-review .configuration-panel :is(.simulation-distribution-table, [aria-label="Decision Variables"], [aria-label="Objectives and Outputs"]) tbody .mapping-entry {
+  padding-block:.22rem; line-height:1.28; white-space:normal; overflow-wrap:anywhere;
+}
+.simulation-review .configuration-panel :is(.simulation-distribution-table, [aria-label="Decision Variables"], [aria-label="Objectives and Outputs"]) tbody th.mapping-entry {
+  font-size:.9rem; font-weight:400;
+}
+.simulation-review .configuration-panel tbody th.mapping-entry small { font-size:.72rem; color:#596976; }
+.simulation-review .configuration-panel tbody th.mapping-entry:has(> .scenario-icon-action) { padding-inline-end:1.55rem; }
+.simulation-review .configuration-panel tbody th.mapping-entry > .scenario-icon-action {
+  width:24px; min-width:24px; height:28px; min-height:28px; right:.075rem;
+}
+.simulation-review .configuration-panel tbody th.mapping-entry > .scenario-icon-action svg { width:14px; height:14px; }
+.simulation-parameter-summary { width:100%; overflow-wrap:anywhere; line-height:1.3; }
 .simulation-parameter-editor .mapping-entry small { display:block; }
 @media(max-width:810px) {
-  .simulation-distribution-table { font-size:.78rem; }
-  .simulation-distribution-table thead tr:nth-child(2) :nth-child(1) { width:29%; }
-  .simulation-distribution-table thead tr:nth-child(2) :nth-child(2) { width:12%; }
-  .simulation-distribution-table thead tr:nth-child(2) :nth-child(3) { width:24%; }
-  .simulation-parameter-summary { font-size:.78rem; }
+  .simulation-distribution-table, .simulation-parameter-summary, .simulation-review .configuration-panel .objective-column { font-size:.8rem; }
+  .simulation-review .configuration-panel .simulation-distribution-table tbody th.mapping-entry { font-size:.83rem; }
 }
 .simulation-runs input { max-width:9rem; }
 
@@ -180,5 +200,14 @@
 .simulation-review .worksheet-inline-edit {
   position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; z-index: 1;
   font: inherit; margin: 0; padding: 0 .2rem; border: 2px solid #2859a0; background: #e7f0fc;
+}
+.simulation-review .worksheet-zoom {
+  display:flex; align-items:center; justify-content:flex-end; gap:.25rem; margin-block:0 .35rem;
+}
+.simulation-review .worksheet-zoom .scenario-icon-action {
+  width:32px; min-width:32px; height:32px; min-height:32px;
+}
+.simulation-review .worksheet-zoom-level {
+  min-width:3.4rem; min-height:32px; padding:.15rem .35rem; background:white; color:inherit; font-size:.85rem;
 }
 .simulation-project-status { margin:.25rem 0 .6rem; text-align:right; }

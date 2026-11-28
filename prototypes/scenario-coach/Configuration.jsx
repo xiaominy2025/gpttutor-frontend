@@ -211,6 +211,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       </div>}
       {primarySheet && <p className="note mapping-worksheet">Worksheet: {primarySheet}</p>}
       <div className="table-wrap"><table className={'mapping-table compact-mapping' + (configurationOnly ? ' simulation-distribution-table' : '')} aria-label={configurationOnly ? "Uncertain Variables" : "Uncertain Variables and Scenarios"}>
+        {configurationOnly && <colgroup><col/><col/><col/><col/></colgroup>}
         <thead><tr><th className="mapping-group" scope="colgroup" colSpan={2}>Variables</th>
           {parameterConfig && <th scope="colgroup" colSpan={2} className="mapping-group scenario-divider">Distributions</th>}
           {mapping.scenarios.length > 0 && <th scope="colgroup" colSpan={mapping.scenarios.length} className="mapping-group scenario-divider">Scenarios</th>}</tr>
@@ -305,6 +306,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     </details>
     <details open><summary>Decision Variables</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Decision Variables">
+        {configurationOnly && <colgroup><col/><col/></colgroup>}
         <thead><tr><th scope="col">Label</th><th scope="col">Input</th></tr></thead>
         <tbody>{mapping.inputs.map((item, i) => {
           const title = resolve(item.label) || item.input?.cell || 'Decision variable ' + (i + 1);
@@ -322,6 +324,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     </details>
     <details open><summary>Objectives &amp; Outputs</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Objectives and Outputs">
+        {configurationOnly && <colgroup><col/><col/><col/></colgroup>}
         <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" tabIndex={configurationOnly ? 0 : undefined}
           data-tooltip={configurationOnly ? 'Select one economic output for simulation.' : 'Select the economic outcome that matters most to your decision.'}>
           {configurationOnly ? 'Simulate' : 'Primary'}</th></tr></thead>

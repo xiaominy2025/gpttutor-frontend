@@ -19,3 +19,11 @@ The formula bar uses the worksheet selection blue for the selected cell, an inse
 Edge verified viewports at 1,440, 1,280 and 390 px, text and icon alignment, results and sensitivity rendering, and mobile stacking. Worksheet checks covered selection, double-click, Escape, invalid circular formula rejection, valid formula Apply, Undo, Shift range, formula-bar Apply, final confirmation, stale results and corrected-project save/reopen. Opening a single mapping with a double-click and reviewing a batch did not open the in-cell editor. Both builds and the full test suite passed (165 passed, one skipped).
 
 Screenshots and repeatable Edge harnesses are under `.artifacts/simulation-phase52a`. The primary screenshots are `final-ui-model-1440-45.png`, `final-ui-model-390-45.png`, `final-ui-advisor-1440.png`, `final-ui-advisor-390.png`, `final-ui-results-1440.png`, `final-ui-results-390.png`, and `final-ui-edit-draft.png`.
+
+## Configuration table and worksheet zoom follow-up
+
+The uncertainty table uses 32% Label, 12% Input, 19% Type and 37% Parameters. All three configuration tables use normal-weight data labels with smaller source references and bold headers. The desktop 45:55 split remains. Mobile verification exposed and corrected overlap between the Simulate control and removal icon.
+
+Simulation-only worksheet zoom defaults to 100% and scales the grid from 75% to 150%. The percentage button resets to 100%. Zoom is a view setting for the current workspace and is independent of saved project contents. The formula bar and configuration tables stay at their normal size.
+
+Edge verified the proportions, typography, worksheet scaling and page width at 1,440, 1,280 and 390 px. At laptop width, checks passed for zoomed selection and range selection, double-click editing and Escape, zoom reset, parameter Apply, variable removal and Undo. Screenshots are `final-configuration-{1440,1280,390}.png` and `final-worksheet-zoom-{1440,1280,390}.png`. Both builds passed and the test suite reported 165 passed and one skipped. No provider calls or deployment.
