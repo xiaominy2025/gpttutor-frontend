@@ -1,10 +1,10 @@
 
 import { isIP } from 'node:net';
 import { outputLimit } from '../advisor-baseline.mjs';
-import { liveMessages, validLiveRequest, renderLiveNarrative } from './live-advisor.js';
+import { hostedAdvisorRoute, liveMessages, validLiveRequest, renderLiveNarrative } from './live-advisor.js';
 import { planSimulationAdvice, readDraft } from './live-advisor-server.mjs';
 
-export const hostedAdvisorRoute = '/api/platform/simulation/management-perspective';
+export { hostedAdvisorRoute };
 const model = 'gpt-6-luna';
 const bodyLimit = 12000;
 const unavailable = 'AI advice is temporarily unavailable. Discover Insights remains available.';

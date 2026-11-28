@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import EngentHeader from '../EngentHeader.jsx';
+import HostedHeader from '../HostedHeader.jsx';
+import { hostedAdvisor } from './useLiveAdvisor.js';
 import logo from '../engent-logo.png';
 import MappedWorkspace from '../MappedWorkspace.jsx';
 import { readWorkbook } from '../workbook.js';
@@ -148,9 +150,9 @@ function Review() {
   </div>;
 
   return <>
-    <EngentHeader logoUrl={logo} pageName="Simulation Coach" navigation={<a href="https://www.engentlabs.com/explore">Explore</a>}>
+    {hostedAdvisor ? <HostedHeader pageName="Simulation Coach" accountEvent="simulation-account"/> : <EngentHeader logoUrl={logo} pageName="Simulation Coach" navigation={<a href="https://www.engentlabs.com/explore">Explore</a>}>
       <p>Local prototype</p>
-    </EngentHeader>
+    </EngentHeader>}
     <main className="simulation-review">
       <div className="workbench-top">
         <h1>Simulation Coach</h1>

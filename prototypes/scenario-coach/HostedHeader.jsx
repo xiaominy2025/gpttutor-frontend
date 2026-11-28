@@ -20,7 +20,7 @@ function Account({ state, error, logout, signingOut }) {
   </>;
 }
 
-export default function HostedHeader() {
+export default function HostedHeader({ pageName = "Scenario Analysis Coach", accountEvent = "scenario-account" } = {}) {
   const [state, setState] = useState("checking");
   const [error, setError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
@@ -32,7 +32,7 @@ export default function HostedHeader() {
     if (current.current === next) return;
     current.current = next;
     setState(next);
-    document.dispatchEvent(new CustomEvent("scenario-account", { detail: next }));
+    document.dispatchEvent(new CustomEvent(accountEvent, { detail: next }));
   };
   useEffect(() => {
     async function refresh() {
@@ -95,7 +95,7 @@ export default function HostedHeader() {
   }
 
   const label = { checking: "Checking account…", guest: "Guest", student: "Student", unavailable: "Account unavailable" };
-  return <EngentHeader logoUrl={logoUrl} homeUrl="/engent-alpha/" pageName="Scenario Analysis Coach"
+  return <EngentHeader logoUrl={logoUrl} homeUrl="/engent-alpha/" pageName={pageName}
     status={label[state]} navigation={<a href="/explore">Explore Tools</a>}>
     <Account state={state} error={error} logout={logout} signingOut={signingOut} />
   </EngentHeader>;

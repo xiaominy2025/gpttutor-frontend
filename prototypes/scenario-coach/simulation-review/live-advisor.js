@@ -3,6 +3,7 @@ import { validNarrative } from '../advisor-contract.mjs';
 import { parameterFields, validateDistribution } from './distributions.js';
 import { economicDisplay, probabilityDisplay } from './presentation.js';
 
+export const hostedAdvisorRoute = '/api/platform/simulation/management-perspective';
 export const advisorRoute = '/api/simulation/management-perspective';
 const finite = Number.isFinite;
 const text = (value, max) => typeof value === 'string' && value.length <= max;

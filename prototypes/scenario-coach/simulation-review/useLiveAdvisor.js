@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { advisorRoute, validLiveRequest, verifiedLiveResponse } from './live-advisor.js';
+import { advisorRoute, hostedAdvisorRoute, validLiveRequest, verifiedLiveResponse } from './live-advisor.js';
+
+export const hostedAdvisor = import.meta.env.MODE === 'simulation-alpha-live';
 
 export function useLiveAdvisor(evidence, context) {
-  const [available,setAvailable]=useState(false);
+  const [available,setAvailable]=useState(hostedAdvisor);
   const [advice,setAdvice]=useState(null);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(false);
   const active=useRef(null);
   const key=evidence && JSON.stringify([evidence,context]);
   useEffect(()=>{
-    if (!import.meta.env.DEV) return;
+    if (hostedAdvisor || !import.meta.env.DEV) return;
     const controller=new AbortController();
     fetch(advisorRoute,{signal:controller.signal}).then(response=>response.ok?response.json():null)
       .then(value=>{if (!controller.signal.aborted) setAvailable(value?.available===true);}).catch(()=>{});
@@ -35,8 +37,14 @@ export function useLiveAdvisor(evidence, context) {
     setError('');
     setAdvice(null);
     try {
-      const response=await fetch(advisorRoute,{method:'POST',signal:controller.signal,
-        headers:{'Content-Type':'application/json'},body:JSON.stringify(request)});
+      const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(48000)]);
+      const post=(route,body)=>fetch(route,{method:'POST',signal,credentials:'same-origin',
+        cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body});
+      if (hostedAdvisor) {
+        const session=await post('/api/platform/navigator/session','{}');
+        if (!session.ok) throw Error('The Advisor could not verify this browser session. You can still use Discover Insights.');
+      }
+      const response=await post(hostedAdvisor ? hostedAdvisorRoute : advisorRoute,JSON.stringify(request));
       const value=await response.json();
       if (controller.signal.aborted) return;
       if (!response.ok) throw Error(value?.error ?? 'Live AI is unavailable.');
