@@ -150,7 +150,8 @@ function Review() {
   </div>;
 
   return <>
-    {hostedAdvisor ? <HostedHeader pageName="Simulation Coach" accountEvent="simulation-account"/> : <EngentHeader logoUrl={logo} pageName="Simulation Coach" navigation={<a href="https://www.engentlabs.com/explore">Explore</a>}>
+    {hostedAdvisor ? <HostedHeader pageName="Simulation Coach" accountEvent="simulation-account"
+      homeUrl={import.meta.env.MODE === 'simulation-production' ? '/' : '/engent-alpha/'}/> : <EngentHeader logoUrl={logo} pageName="Simulation Coach" navigation={<a href="https://www.engentlabs.com/explore">Explore</a>}>
       <p>Local prototype</p>
     </EngentHeader>}
     <main className="simulation-review">

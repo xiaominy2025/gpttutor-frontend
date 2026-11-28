@@ -20,7 +20,7 @@ function Account({ state, error, logout, signingOut }) {
   </>;
 }
 
-export default function HostedHeader({ pageName = "Scenario Analysis Coach", accountEvent = "scenario-account" } = {}) {
+export default function HostedHeader({ pageName = "Scenario Analysis Coach", accountEvent = "scenario-account", homeUrl = "/engent-alpha/" } = {}) {
   const [state, setState] = useState("checking");
   const [error, setError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
@@ -95,7 +95,7 @@ export default function HostedHeader({ pageName = "Scenario Analysis Coach", acc
   }
 
   const label = { checking: "Checking account…", guest: "Guest", student: "Student", unavailable: "Account unavailable" };
-  return <EngentHeader logoUrl={logoUrl} homeUrl="/engent-alpha/" pageName={pageName}
+  return <EngentHeader logoUrl={logoUrl} homeUrl={homeUrl} pageName={pageName}
     status={label[state]} navigation={<a href="/explore">Explore Tools</a>}>
     <Account state={state} error={error} logout={logout} signingOut={signingOut} />
   </EngentHeader>;

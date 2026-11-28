@@ -40,6 +40,7 @@ export default function DecisionSupport({ evidence, notes, setNotes, assumptions
       {!advisor.available && <p className="note">Live AI is unavailable in this local session. You can continue with Discover Insights and record your Management Actions.</p>}
       <div className="perspective-form"><label className="perspective-context" htmlFor="simulation-business-context">Strategic objectives or business context (optional)</label>
         <textarea id="simulation-business-context" rows="2" maxLength={businessContextLimit} value={notes.context}
+          placeholder="e.g., How should we make this investment decision given our organization's risk tolerance (risk-taking, risk-neutral or risk-averse)?"
           onChange={event => update('context', event.target.value)}/>
       {advisor.available ? <IconAction icon={advisor.loading?'loading':'sparkle'} label="Generate Advisor considerations"
         disabled={!advisorEvidence || advisor.loading} onClick={advisor.generate}/> :

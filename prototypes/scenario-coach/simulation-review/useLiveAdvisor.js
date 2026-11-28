@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { advisorRoute, hostedAdvisorRoute, validLiveRequest, verifiedLiveResponse } from './live-advisor.js';
 
-export const hostedAdvisor = import.meta.env.MODE === 'simulation-alpha-live';
+export const hostedAdvisor = ['simulation-alpha-live', 'simulation-production'].includes(import.meta.env.MODE);
 
 export function useLiveAdvisor(evidence, context) {
   const [available,setAvailable]=useState(hostedAdvisor);

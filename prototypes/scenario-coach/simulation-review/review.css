@@ -274,6 +274,7 @@
 #simulationAdvisor .perspective-form { align-items: center; gap: .3rem .55rem; }
 #simulationAdvisor .perspective-context { grid-column: 1 / -1; font-weight: 700; }
 #simulationAdvisor .perspective-form textarea { font-weight: 400; min-width: 0; }
+#simulation-business-context::placeholder { color: var(--simulation-muted); opacity: 1; }
 .simulation-review .data-model-toolbar input[data-correction-state] { background: #e7f0fc; border-color: #2859a0; }
 .simulation-review .data-model-toolbar input[data-correction-state="draft"] { box-shadow: inset 0 0 0 1px #2859a0; }
 .simulation-review .data-model-toolbar input:is([data-correction-state="applied"], [data-correction-state="confirmed"]) { border-color: #087167; }
