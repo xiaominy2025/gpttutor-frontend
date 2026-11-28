@@ -212,7 +212,11 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       {primarySheet && <p className="note mapping-worksheet">Worksheet: {primarySheet}</p>}
       <div className="table-wrap"><table className={'mapping-table compact-mapping' + (configurationOnly ? ' simulation-distribution-table' : '')} aria-label={configurationOnly ? "Uncertain Variables" : "Uncertain Variables and Scenarios"}>
         {configurationOnly && <colgroup><col/><col/><col/><col/></colgroup>}
-        <thead><tr><th className="mapping-group" scope="colgroup" colSpan={2}>Variables</th>
+        <thead><tr><th className="mapping-group" scope="colgroup" colSpan={2}>
+          {configurationOnly ? 'Uncertain Variables' : 'Variables'}
+          {simulationSettings && <span className="mapping-info" tabIndex={0}
+            aria-label={simulationSettings.independenceStatement} data-tooltip={simulationSettings.independenceStatement}>ⓘ</span>}
+        </th>
           {parameterConfig && <th scope="colgroup" colSpan={2} className="mapping-group scenario-divider">Distributions</th>}
           {mapping.scenarios.length > 0 && <th scope="colgroup" colSpan={mapping.scenarios.length} className="mapping-group scenario-divider">Scenarios</th>}</tr>
         <tr><th scope="col">Label</th><th scope="col">Input {hasSharedInput && <span tabIndex={0} className="mapping-info"
@@ -350,12 +354,9 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       {icon('plus', 'Add output', () => append('secondary', { label: null, cells: [] },
         'outputs:' + (mapping.secondary.length + 1) + ':1'), mapping.secondary.length >= 5)}
     </details>
-    {simulationSettings && <details open><summary>Simulation Settings</summary>
-      <label className="simulation-runs">Simulation runs
-        <input inputMode="numeric" maxLength={20} value={simulationSettings.drawText} onChange={event => simulationSettings.change(event.target.value)}/>
-      </label>
-      <p className="note" tabIndex={0} data-tooltip={simulationSettings.independenceTooltip}>{simulationSettings.independenceStatement}</p>
-    </details>}
+    {simulationSettings && <label className="simulation-runs"><span>Simulation runs</span>
+      <input inputMode="numeric" maxLength={20} value={simulationSettings.drawText} onChange={event => simulationSettings.change(event.target.value)}/>
+    </label>}
     <div className="configuration-confirm">
       <span role="status">{simulationSettings ? 'Confirm & run simulation' : project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
       <IconAction data-independent-control icon="check" label={simulationSettings ? 'Confirm & run simulation' : 'Confirm Configuration'}

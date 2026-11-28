@@ -1,6 +1,5 @@
 export const defaultSimulationRuns = '1000';
 export const independenceStatement = 'Uncertain variables are assumed independent.';
-export const independenceTooltip = 'Relationships between uncertain variables are not modeled. Material dependencies can be incorporated directly into the economic model.';
 
 export function simulationRuns(text) {
   const count = Number(text);

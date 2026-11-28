@@ -37,3 +37,14 @@ This pass keeps the configuration ratios, the 45:55 workspace split, worksheet z
 Analysis panels share compact padding, chart frames and secondary note typography. Histogram subtitle spacing is tighter. The histogram, tornado and De-risking geometry and tooltip content are unchanged. The workbook selection and correction styling remains distinct. The accepted distribution and output table controls continue to use their existing interaction logic.
 
 Full-workspace screenshots are `workspace-typography-before-{1440,1280,390}.png` and `workspace-typography-after-{1440,1280,390}.png` in the local evidence directory. The same teaching project, expanded panels, and provider-free Advisor preview were used for both sets at normal browser zoom. Edge verified uniform confidence controls, narrative typography, likelihood and confidence changes, De-risking confidence, workspace width, input editing, configuration proportions and zoom. Both builds and the full suite passed. No model, AI, project-format or deployment changes.
+
+## Configuration height follow-up
+
+The configuration table now identifies Uncertain Variables in its group heading and exposes the independence assumption through the adjacent focusable information tooltip. The standalone note and Simulation Settings heading were removed. The runs label and compact input share a line, followed closely by Confirm & run simulation. The Data & Model header keeps plain minus and plus buttons with the read-only percentage. The desktop sheet scroller can shrink with the configuration panel. Mobile height follows the existing stacked layout.
+
+Edge measurements on the same teaching project at normal zoom showed:
+- 1,440 px: both panels from 1,028 to 932 px.
+- 1,280 px: both panels from 1,088 to 992 px.
+- 390 px: configuration from 1,164 to 1,088 px, Data & Model at 817 px.
+
+Edge verified the keyboard tooltip, aligned input, zoom controls, internal worksheet scrolling, and desktop panel alignment. Full before/after screenshots are `configuration-height-{before,after}-{1440,1280,390}.png`. The 45:55 layout and table proportions remain. No analytical, AI or deployment changes.

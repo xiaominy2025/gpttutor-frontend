@@ -171,7 +171,18 @@
   .simulation-distribution-table, .simulation-parameter-summary, .simulation-review .configuration-panel .objective-column { font-size:.8rem; }
   .simulation-review .configuration-panel .simulation-distribution-table tbody th.mapping-entry { font-size:.83rem; }
 }
-.simulation-runs input { max-width:9rem; }
+.simulation-review .simulation-runs {
+  display:flex; align-items:center; gap:.55rem; margin-block:.35rem .25rem;
+}
+.simulation-review .simulation-runs input {
+  width:5.5rem; min-height:36px; margin:0; padding:.2rem .45rem;
+}
+@media (min-width:811px) {
+  .simulation-review .workspace-group[data-group="model"]:has(#configuration-content:not([hidden]))
+    #economic-model-content > .sheet-scroll {
+    flex:1 1 0; min-height:12rem;
+  }
+}
 
 .simulation-exploration { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.2fr); gap:.6rem .5rem; align-items:center; }
 .simulation-exploration > label:first-child, .simulation-exploration > label:nth-child(4) { display:flex; align-items:center; gap:.35rem; margin:0; }

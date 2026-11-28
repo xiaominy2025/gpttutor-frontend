@@ -14,7 +14,7 @@ import { decisionValue, resetDecision, suggestedDecision } from './de-risking.js
 import { scenarioRange, staticSensitivity } from './current-sensitivity.js';
 import Configuration from './Configuration.jsx';
 import { parameterFields, resolvedDistribution } from './simulation-review/distributions.js';
-import { defaultSimulationRuns, independenceStatement, independenceTooltip, simulationRuns } from './simulation-review/run-settings.js';
+import { defaultSimulationRuns, independenceStatement, simulationRuns } from './simulation-review/run-settings.js';
 import { validateSimulationWorkload } from './simulation-review/simulation-engine.js';
 import { carryReview, selectSinglePrimary } from './configuration-review.js';
 import { matchMappingCells } from './mapping-selection.js';
@@ -635,7 +635,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         simulationSettings={configurationOnly ? {drawText:project.simulationRuns ?? defaultSimulationRuns,
           change:simulationRuns => update({...project, simulationRuns, confirmed:false}),
-          independenceStatement, independenceTooltip, ready:readyToRun} : undefined}
+          independenceStatement, ready:readyToRun} : undefined}
         confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={configurationError}/>
       {configurationOnly && project.confirmed && confirmedValidation.engine && distributionPanel({
         mapping: project.mapping, edits: project.edits, resolve, inspect, slots: simulationSlots, distributions,
@@ -645,13 +645,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       <section data-workspace-panel="model">
         <PanelHeading title="Data & Model" id="economic-model-content" open={groups.model} disabled={modelLocked} toggle={() => toggleGroup('model')}>
           {configurationOnly && groups.model && <div className="worksheet-zoom" role="group" aria-label="Worksheet zoom" data-independent-control>
-            <IconAction icon="minus" label="Zoom out worksheet" disabled={worksheetZoom === 60}
-              onClick={() => setWorksheetZoom(value => Math.max(60, value - 10))}/>
+            <button type="button" className="scenario-icon-action" aria-label="Zoom out worksheet" data-tooltip="Zoom out worksheet"
+              disabled={worksheetZoom === 60} onClick={() => setWorksheetZoom(value => Math.max(60, value - 10))}>−</button>
             <output aria-label="Current worksheet zoom">{worksheetZoom}%</output>
-            <IconAction icon="plus" label="Zoom in worksheet" disabled={worksheetZoom === 150}
-              onClick={() => setWorksheetZoom(value => Math.min(150, value + 10))}/>
-            <IconAction icon="reset" label="Reset worksheet zoom to 100%" disabled={worksheetZoom === 100}
-              onClick={() => setWorksheetZoom(100)}/>
+            <button type="button" className="scenario-icon-action" aria-label="Zoom in worksheet" data-tooltip="Zoom in worksheet"
+              disabled={worksheetZoom === 150} onClick={() => setWorksheetZoom(value => Math.min(150, value + 10))}>+</button>
           </div>}
         </PanelHeading>
         <div id="economic-model-content" hidden={!groups.model}>
