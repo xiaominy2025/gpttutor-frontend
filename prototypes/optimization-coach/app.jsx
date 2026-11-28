@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './scenario-ui/style.css';
 import './scenario-ui/workspace.css';
@@ -8,27 +8,115 @@ import EngentHeader from './scenario-ui/EngentHeader.jsx';
 import logo from './scenario-ui/engent-logo.png';
 import Worksheet from './Worksheet.jsx';
 import { readWorkbook } from './workbook.js';
-import { compileModel } from './model.js';
+import { compileModel, recalculate } from './model.js';
 import { shape } from './formula.js';
 import { solveModel } from './solve-browser.js';
-import { renderResults } from './results.js';
+import AnalysisPanels, { findings } from './AnalysisPanels.jsx';
+import { analyze, explore } from './analysis.js';
+import IconAction from './scenario-ui/IconAction.jsx';
+import { downloadProject, writeLocalProject } from './local-project-save.js';
+import { openProject, serializeProject } from './project.js';
+import { downloadExcel, printReport } from './exports.jsx';
+const stages = {
+  model: ['Economic Model',['model']],
+  results: ['Optimization Results',['results','constraints']],
+  debottleneck: ['Debottlenecking Analysis',['results','constraints','debottleneck']],
+  advisor: ['Decision Advisor',['insights','advisor']],
+};
 
 import Configuration, { MappingPrompt, cellId, newMapping, parseRefs, points, qualified, refsOf } from './OptimizationConfiguration.jsx';
-const referenceFields = ['label','ref','left','right'];
-const numberOr = (value, fallback) => value.trim() ? Number(value) : fallback;
-
-function Results({ result, primary }) {
-  const container = useRef(null);
-  useEffect(() => {
-    const node = container.current;
-    if (result) renderResults(node, result.model, result.outcome, primary);
-    return () => node.replaceChildren();
-  }, [result, primary]);
-  return <section hidden={!result} className="optimization-results" aria-label="Optimization results" aria-live="polite" ref={container}/>;
-}
+const referenceFields = ['label','ref','left','right','lower','upper'];
+const boundOr = (value, fallback) => typeof value === 'object' && value ? value : value === '' || value == null ? fallback : Number(value);
 
 function App() {
   const [book, setBook] = useState(null);
+  const [stage, setStage] = useState('model');
+  const [panels, setPanels] = useState({ model: true });
+  const [split, setSplit] = useState(45);
+  const [assessment, setAssessment] = useState(null);
+  const [analysisStatus, setAnalysisStatus] = useState('');
+  const [optimizedView, setOptimizedView] = useState(false);
+  const [actions, setActions] = useState('');
+  const [actionsReview, setActionsReview] = useState(false);
+  const [advisor, setAdvisor] = useState({});
+  const upload = useRef(null);
+  const localFile = useRef(null);
+  const projectHandle = useRef(null);
+  const dirty = useRef(false);
+  const saveBusy = useRef(false);
+  const savedValues = useRef(null);
+  savedValues.current = { actions, advisor };
+  useEffect(() => {
+    function protect(event) {
+      if (!dirty.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload',protect);
+    return () => window.removeEventListener('beforeunload',protect);
+  }, []);
+  const canReplace = () => !saveBusy.current && (!dirty.current || window.confirm('Discard unsaved project changes?'));
+  function resetProject() {
+    invalidate(); setBook(null); setResult(null); setStale(false); setActions(''); setActionsReview(false); setHistory([]); setSelected([]);
+    setNavigation(null); setConfirmed([]); setDraft([]); cancelEdit(); go('model');
+    setConfig({ objective: [], variables: [], constraints: [] });
+    projectHandle.current = null; dirty.current = false;
+  }
+  async function loadProjectFile(file, handle = null) {
+    if (!file || saveBusy.current) return;
+    const requested = revision.current;
+    try {
+      if (file.size > 22_000_000) throw Error('Project exceeds the supported size.');
+      const restored = openProject(await file.text());
+      if (revision.current !== requested) return;
+      resetProject();
+      setBook({ ...restored.book, id: revision.current });
+      setConfig(restored.config); setConfirmed(restored.confirmed); setActions(restored.actions); setActionsReview(Boolean(restored.actions));
+      if (restored.previousAdvice) setAdvisor({ previous: restored.previousAdvice });
+      projectHandle.current = handle;
+      setStatus('Project opened. Run optimization to regenerate results for the current model.');
+    } catch (error) { setStatus(error.message); }
+  }
+  async function chooseProject() {
+    if (!canReplace()) return;
+    if (!window.showOpenFilePicker) { localFile.current.click(); return; }
+    try {
+      const [handle] = await window.showOpenFilePicker({ multiple:false, types:[{ description:'Optimization project', accept:{ 'application/json':['.json'] } }] });
+      await loadProjectFile(await handle.getFile(),handle);
+    } catch (error) { if (error.name !== 'AbortError') setStatus(error.message); }
+  }
+  async function saveProject(saveAs) {
+    if (!book || saveBusy.current) return;
+    if (draft.length || editor || batch) { setStatus('Confirm or cancel pending edits before saving.'); return; }
+    saveBusy.current = true;
+    const version = revision.current;
+    const snapshot = savedValues.current;
+    const text = serializeProject(book,config,confirmed,actions,advisor);
+    try {
+      const answer = await writeLocalProject({text,name:book.name.replace(/\.xlsx$/i,'')+'.optimization.json',
+        handle:projectHandle.current,saveAs,picker:window.showSaveFilePicker?.bind(window),download:downloadProject});
+      if (answer) {
+        projectHandle.current = answer.handle;
+        if (revision.current === version && savedValues.current.actions === snapshot.actions &&
+            savedValues.current.advisor === snapshot.advisor) dirty.current = false;
+        setStatus(answer.downloaded ? 'Project download started.' : 'Project saved.');
+      }
+    } catch (error) { setStatus(error.message); }
+    finally { saveBusy.current = false; }
+  }
+  async function exportCurrent(kind) {
+    if (!result?.outcome.optimized || stale || analysisStatus) return;
+    try {
+      const snapshot = { book, result, assessment, primary, confirmed, workingSheets, advisor, actions };
+      if (kind === 'excel') downloadExcel(snapshot);
+      else await printReport(snapshot);
+    } catch (error) { setStatus(error.message); }
+  }
+  const workspace = useRef(null);
+  function go(next, keepModel = false) {
+    setStage(next);
+    setPanels(Object.fromEntries([...stages[next][1], ...(keepModel ? ['model'] : [])].map(key => [key,true])));
+  }
   const [config, setConfig] = useState({ objective: [], variables: [], constraints: [] });
   const [history, setHistory] = useState([]);
   const [editor, setEditor] = useState(null);
@@ -39,7 +127,6 @@ function App() {
   const [result, setResult] = useState(null);
   const [status, setStatus] = useState('');
   const [pending, setPending] = useState(false);
-  const [validated, setValidated] = useState(false);
   const [invalid, setInvalid] = useState(null);
   const [selected, setSelected] = useState([]);
   const [navigation, setNavigation] = useState(null);
@@ -50,7 +137,8 @@ function App() {
     revision.current++;
     setStatus('');
     setStale(Boolean(result));
-    setValidated(false);
+    if (actions) setActionsReview(true);
+    setAssessment(null); setAnalysisStatus(''); setOptimizedView(false); setAdvisor({});
     setInvalid(null);
     setPending(false);
   }
@@ -62,28 +150,39 @@ function App() {
     const requested = revision.current;
     try {
       if (file.size > 15_000_000) throw Error('Workbook exceeds the supported file size.');
-      const sheets = readWorkbook(new Uint8Array(await file.arrayBuffer()));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const sheets = readWorkbook(bytes);
       if (!sheets.length) throw Error('No worksheets found.');
       if (requested !== revision.current) return;
-      setResult(null); setStale(false); setSelected([]); setNavigation(null);
-      setBook({ name: file.name, sheets, id: requested });
+      setResult(null); setStale(false); setActions(''); setActionsReview(false); go('model'); setSelected([]); setNavigation(null);
+      setBook({ name: file.name, sheets, bytes, id: requested });
       setConfig({ objective: [], variables: [], constraints: [] });
       setHistory([]); setEditor(null); setBatch(null); setEditError(''); setConfirmed([]); setDraft([]);
+      projectHandle.current = null; dirty.current = true;
     } catch (error) {
       if (requested === revision.current) setStatus(error.message);
     }
   }
   function update(next) {
+    dirty.current = true;
     setHistory(old => [...old, config]);
     setConfig(next);
     setSelected([]);
     invalidate();
   }
   function undo() {
+    dirty.current = true;
     setConfig(history.at(-1));
     setHistory(history.slice(0, -1));
     setSelected([]);
     invalidate();
+  }
+  function selectMany(targets, extend) {
+    if (editor || batch) return;
+    const entries = targets.map(item => ({ ...item, id: cellId(item) }));
+    setSelected(current => extend ? [...new Map([...current,...entries].map(item => [item.id,item])).values()] : entries);
+    const first = entries.find(item => refsOf(item.ref).length);
+    if (first) setNavigation({ ...refsOf(first.ref)[0] });
   }
   function select(target, ref, extend) {
     if (editor || batch) return;
@@ -104,13 +203,13 @@ function App() {
   }
   function editedValue({ key, index, field, draft, sheet }) {
   let value = draft.trim();
-  if (field === 'right' && value && Number.isFinite(Number(value))) value = Number(value);
+  if (['right','lower','upper'].includes(field) && value && Number.isFinite(Number(value))) value = Number(value);
   else if (referenceFields.includes(field)) {
-    if (!value && (field === 'label' || field === 'right')) value = null;
+    if (!value && ['label','right','lower','upper'].includes(field)) value = null;
     else {
       if (field === 'right' && /^[<>]/.test(value)) throw Error('Strict inequalities are unsupported. Choose ≤, ≥ or = in Operator.');
       const refs = parseRefs(value, sheet, book.sheets);
-      const multiple = key === 'variables' && field === 'ref' ||
+      const multiple = key === 'variables' && ['ref','lower','upper'].includes(field) ||
         key === 'constraints' && field === 'left' && !config[key][index];
       if (!multiple && refs.length !== 1) throw Error('Select one cell or contiguous range.');
       const cells = refs.flatMap(points);
@@ -144,7 +243,7 @@ function App() {
       } else rows[index] = rows[index] ? { ...rows[index], [field]: value } : newMapping(key, book.sheets, value);
       update({ ...config, [key]: rows });
       cancelEdit();
-      if (value && typeof value === 'object') {
+      if (!input.adding && value && typeof value === 'object') {
         setSelected([{ ...input, id: cellId(input), ref: value }]);
         setNavigation({ ...refsOf(value)[0] });
       }
@@ -272,7 +371,7 @@ function App() {
       const changes = edits.filter(item => item.sheet === sheet.name);
       if (!changes.length) return sheet;
       const cells = { ...sheet.cells };
-      for (const { cell, value } of changes) cells[cell] = { ...cells[cell], value };
+      for (const { cell, value, formula } of changes) cells[cell] = { ...cells[cell], value, formula, formulaType: formula === undefined ? undefined : 'normal', error: false };
       return { ...sheet, cells };
     });
   }
@@ -282,87 +381,158 @@ function App() {
     return compileModel(workingSheets(confirmed), {
       objective: objective.ref, direction: objective.direction,
       variables: config.variables.map(row => ({ refs: refsOf(row.ref), type: row.type,
-        lower: row.type === 'binary' ? 0 : numberOr(row.lower, -Infinity), upper: row.type === 'binary' ? 1 : numberOr(row.upper, Infinity) })),
+        lower: row.type === 'binary' ? 0 : boundOr(row.lower, -Infinity), upper: row.type === 'binary' ? 1 : boundOr(row.upper, Infinity) })),
       constraints: config.constraints.map(row => ({ name: (row.label && book.sheets.find(sheet => sheet.name === row.label.sheet)?.cells[row.label.range]?.value) || '', left: row.left, relation: row.relation,
         right: row.right })),
     });
   }
-  async function run(optimize) {
+  async function run() {
     const requested = ++revision.current;
     setInvalid(null);
     try {
       if (draft.length) throw Error('Confirm or discard worksheet corrections first.');
       const model = compileConfiguration(config);
-      if (!optimize) {
-        setValidated(true);
-        setStatus('Validated ' + model.variables.length + ' decision cells and ' + model.constraints.length + ' constraints.');
-        return;
-      }
+      setAssessment(null); setAnalysisStatus(''); setAdvisor({});
       setStatus('Optimizing…');
       setPending(true);
       const outcome = await solveModel(model);
-      if (revision.current === requested) {
-        setResult({ model, outcome });
-        setStale(false);
-        setStatus('');
+      if (revision.current !== requested) return;
+      const metrics = analyze(model, outcome);
+      const text = ref => ref && book.sheets.find(sheet => sheet.name === ref.sheet)?.cells[ref.range]?.value;
+      const variableLabels = config.variables.flatMap(row => refsOf(row.ref).flatMap(points).map(() => text(row.label)));
+      setResult({ model, outcome, metrics, objectiveLabel: text(config.objective[0].label) || config.objective[0].ref.range, variableLabels });
+      setStale(false); setStatus(''); go('results', true);
+      setOptimizedView(Boolean(outcome.optimized));
+      setPending(false);
+      if (outcome.optimized) {
+        setAnalysisStatus('Checking individual constraint relaxations…');
+        try {
+          const next = await explore(model, outcome, metrics.rows, solveModel, () => revision.current === requested,
+            (done,total) => setAnalysisStatus('Checking individual relaxations: ' + done + ' of ' + total + '…'));
+          if (revision.current === requested) setAssessment(next);
+        } catch {
+          if (revision.current === requested) setAssessment({ reason: 'Constraint relaxation trials could not be completed.' });
+        } finally {
+          if (revision.current === requested) setAnalysisStatus('');
+        }
       }
     } catch (error) {
       if (revision.current === requested) {
         setStatus(error.message);
-        if (!optimize) {
-          setValidated(false);
-          if (error.configuration) setInvalid({ id: cellId(error.configuration), message: error.message });
-        }
+        if (error.configuration) setInvalid({ id: cellId(error.configuration), message: error.message });
       }
     } finally {
       if (revision.current === requested) setPending(false);
     }
   }
 
+  const currentSheets = useMemo(() => {
+    if (!book) return [];
+    if (optimizedView && result?.outcome.optimized && !stale) {
+      const choices = result.model.variables.map((item,index) => ({ ...item, value: result.outcome.optimized.variables[index] }));
+      return recalculate(workingSheets([...confirmed, ...choices]));
+    }
+    return recalculate(workingSheets([...confirmed, ...draft]));
+  }, [book, confirmed, draft, optimizedView, result, stale]);
+  async function requestAdvice() {
+    const version = revision.current;
+    setAdvisor({ pending: true });
+    try {
+      const response = await fetch('/api/optimization/management-perspective', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ objective: result.objectiveLabel, direction: result.model.direction,
+          insights: findings(result.model,result.outcome,result.metrics,assessment,primary),
+          decisions: result.model.variables.slice(0,12).map((item,index) => ({
+            label: result.variableLabels[index] || item.cell, original: item.original, optimized: result.outcome.optimized.variables[index] })) }) });
+      const body = await response.json();
+      if (!response.ok) throw Error(body.error);
+      if (version === revision.current) { dirty.current = true; setAdvisor({ sections: body.sections }); }
+    } catch (error) {
+      if (version === revision.current) setAdvisor({ error: error.message || 'Advisor unavailable.' });
+    }
+  }
+
   return <>
     <EngentHeader logoUrl={logo} pageName="Optimization Coach" status="Guest"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Tools</a>}/>
-    <main className="engent-workspace optimization-workspace" onKeyDownCapture={event => {
-      if (event.key === 'Escape' && (editor || batch) && !event.target.closest('.mapping-entry')) { event.preventDefault(); event.stopPropagation(); cancelEdit(); }
+    <main className="engent-workspace optimization-workspace" onPointerDown={event => {
+      if (!editor && !batch && !event.target.closest('.mapping-table, [aria-label="Remap selected references"]')) setSelected([]);
+    }} onKeyDownCapture={event => {
+      if (event.key === 'Escape' && (editor || batch || selected.length) && !event.target.closest('.mapping-entry')) { event.preventDefault(); event.stopPropagation(); cancelEdit(); setSelected([]); }
       if (event.key === 'Enter' && batch && event.target.closest('.sheet-scroll')) {
         event.preventDefault(); event.stopPropagation(); finishBatch();
       }
     }}>
-      <div className="toolbar">
-        <label>Import Excel workbook<input type="file" accept=".xlsx" onChange={load}/></label>
-        {book && <span>{book.name}</span>}
+      <div className="workbench-top project-toolbar">
+        <h1>Optimization Coach</h1>
+        <div className="toolbar" role="group" aria-label="Project files">
+          <IconAction icon="plus" label="New" onClick={() => { if(canReplace()) resetProject(); }}/>
+          <IconAction icon="folderOpen" label="Open Project" onClick={chooseProject}/>
+          <IconAction icon="save" label="Save Project" disabled={!book} onClick={() => saveProject(false)}/>
+          <IconAction icon="saveAs" label="Save As" disabled={!book} onClick={() => saveProject(true)}/>
+          <IconAction icon="spreadsheet" label="Excel Export" disabled={!result?.outcome.optimized || stale || Boolean(analysisStatus)} onClick={() => exportCurrent('excel')}/>
+          <IconAction icon="document" label="PDF Decision Report" disabled={!result?.outcome.optimized || stale || Boolean(analysisStatus)} onClick={() => exportCurrent('pdf')}/>
+          <input ref={localFile} hidden type="file" aria-label="Local project file" accept=".json" onChange={event => {
+            const file = event.target.files[0]; event.target.value = ''; loadProjectFile(file);
+          }}/>
+        </div>
+      </div>
+      <div className="workbench-top">
+        <div className="file-line"><IconAction icon="upload" label="Upload Economic Model" onClick={() => { if(canReplace()) upload.current.click(); }}/>
+          <input ref={upload} aria-label="Import Excel workbook" hidden type="file" accept=".xlsx" onChange={load}/>
+          <span>{book?.name ?? 'Upload Economic Model'}</span>{book && <small>{draft.length ? 'Corrections pending' : stale ? 'Model changed' : 'Model loaded'}</small>}</div>
+        <div className="view-switch workspace-views" role="group" aria-label="Workbook views">
+          {Object.entries(stages).map(([key,[title]]) => <button key={key} type="button" disabled={!book}
+            aria-pressed={stage === key} onClick={() => go(key)}>{title}</button>)}
+        </div>
       </div>
       {status && <p role="status">{status}</p>}
-      {book && <div className="workbench mapped-workspace">
-        <div className="workspace-group" data-group="model">
+      {book && <div className="workbench mapped-workspace" ref={workspace} style={{ "--optimization-split": split + "fr", "--optimization-rest": (100-split) + "fr" }}>
+        <div className="workspace-group" data-group="model" hidden={!panels.model}>
           <div className="workspace-controls">
-            <Configuration config={config} sheets={book.sheets} editor={editor} batch={batch} begin={begin} select={select} editError={editError}
+            <Configuration config={config} sheets={book.sheets} editor={editor} batch={batch} begin={begin} select={select} selectMany={selectMany} editError={editError}
               onChange={changePrompt} onConfirm={confirm} onCancel={cancelEdit} startBatch={startBatch} finishBatch={finishBatch}
               canBatch={selected.length > 1 && selected.every(item => refsOf(item.ref).length === 1)}
               selected={selected.map(item => item.id)} primary={primary} invalid={invalid} remove={(key, index) =>
                 update({ ...config, [key]: config[key].filter((_, i) => i !== index) })}
-              undo={undo} canUndo={Boolean(history.length)} pending={pending} validated={validated} run={run}>
+              undo={undo} canUndo={Boolean(history.length)} pending={pending} run={run}>
               {editor?.adding && <MappingPrompt editor={editor} sheets={book.sheets} onChange={changePrompt} onConfirm={confirm}
                 onCancel={cancelEdit} error={editError}/>}
             </Configuration>
           </div>
           <div className="workspace-output">
-            <Worksheet key={book.id} sheets={workingSheets([...confirmed, ...draft])} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
+            <Worksheet key={book.id} readOnly={optimizedView} viewAvailable={Boolean(result?.outcome.optimized) && !stale}
+              onViewChange={setOptimizedView}
+              changed={optimizedView ? result.model.variables.filter((item,index) => item.original !== result.outcome.optimized.variables[index]) : []} sheets={currentSheets} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
               navigation={navigation} highlights={batch ? batch.replacements : editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
               onPick={pick}
               onSheetChange={sheet => {
                 if (editor?.adding && referenceFields.includes(editor.field)) changePrompt({ sheet });
                 else setNavigation({ sheet });
               }}
-              corrections={draft.length} onCorrection={(ref, value) => { setDraft([...draft, { ...ref, value }]); invalidate(); }}
+              corrections={draft.length} onCorrection={(ref, correction) => {
+                const next = [...draft, { ...ref, ...correction }];
+                if (correction.formula !== undefined) {
+                  const recalculated = recalculate(workingSheets([...confirmed, ...next]));
+                  const edited = recalculated.find(sheet => sheet.name === ref.sheet).cells[ref.cell];
+                  if (edited.recalculationError) throw Error(edited.recalculationError);
+                }
+                setDraft(next); invalidate();
+              }}
               onUndo={() => { setDraft(draft.slice(0, -1)); invalidate(); }}
               onDiscard={() => { setDraft([]); invalidate(); }}
-              onConfirm={() => { setConfirmed([...confirmed, ...draft]); setDraft([]); invalidate(); }}/>
-            {(confirmed.length > 0 || draft.length > 0) &&
-              <p className="note">Worksheet formula cells show imported values. Optimization recalculates the mapped formulas with confirmed numeric edits.</p>}
+              onConfirm={() => { dirty.current = true; setConfirmed([...confirmed, ...draft]); setDraft([]); invalidate(); }}/>
           </div>
         </div>
-        <div className="optimization-results-row">{stale && <p role="status">Previous optimization results are stale. Validate and optimize again.</p>}<Results result={stale ? null : result} primary={primary}/></div>
+        {panels.model && <div className="optimization-divider" role="separator" aria-label="Resize model panels" aria-orientation="vertical" tabIndex={0}
+          onDoubleClick={() => setSplit(45)} onKeyDown={event => {
+            if (event.key === 'Home') setSplit(45);
+            if (['ArrowLeft','ArrowRight'].includes(event.key)) { event.preventDefault(); setSplit(Math.min(70,Math.max(30,split+(event.key === 'ArrowLeft' ? -3 : 3)))); }
+          }} onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)}
+          onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            const box = workspace.current.getBoundingClientRect(); setSplit(Math.min(70,Math.max(30,(event.clientX-box.left)*100/box.width)));
+          } }}/> }
+        <div className="optimization-results-row">{stale && <p role="status">Previous optimization results are stale. Run optimization again.</p>}<AnalysisPanels result={stale ? null : result} primary={primary} open={panels} toggle={key => setPanels({ ...panels, [key]: !panels[key] })} assessment={assessment} analysisStatus={analysisStatus} actions={actions} setActions={value => { dirty.current = true; setActions(value); setActionsReview(false); }} advisor={advisor} requestAdvice={requestAdvice} actionsReview={actionsReview}/></div>
       </div>}
     </main>
   </>;

@@ -46,3 +46,16 @@
 .optimization-workspace .mapping-entry:is([aria-label$=" Direction"],[aria-label$=" Operator"],[aria-label$=" Type"]) {
   cursor: pointer;
 }
+
+.optimization-workspace .workbench-top { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.optimization-workspace .workbench-top .workspace-views { margin-left: auto; }
+.optimization-workspace .sheet-grid [data-optimized] { background: #e0f3ee; font-weight: 650; }
+.optimization-analysis { display: grid; grid-template-columns: minmax(0,45fr) minmax(0,55fr); gap: .8rem; }
+.optimization-analysis > div { min-width: 0; }
+.optimization-divider { display: none; }
+@media (min-width: 811px) {
+  .optimization-workspace .mapped-workspace.workbench { grid-template-columns: minmax(0,var(--optimization-split,45fr)) 14px minmax(0,var(--optimization-rest,55fr)); }
+  .optimization-divider { display: block; grid-area: 2 / 2; min-height: 100%; cursor: col-resize; touch-action: none; }
+  .optimization-divider::after { content: ''; display: block; width: 3px; height: 36px; margin: 2rem auto; border-radius: 4px; background: #aabfbc; }
+}
+@media (max-width: 810px) { .optimization-analysis { grid-template-columns: minmax(0,1fr); } }

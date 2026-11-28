@@ -1,2 +1,3 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ base: './', css: { postcss: { plugins: [] } } });
+import { advisorPreview } from './advisor-preview.js';
+export default defineConfig({ base: './', css: { postcss: { plugins: [] } }, plugins: [advisorPreview()] });

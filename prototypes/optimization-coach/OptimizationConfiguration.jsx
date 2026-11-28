@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { PanelHeading } from './scenario-ui/PanelHeading.jsx';
+import { useGridDrag } from './scenario-ui/grid-selection.js';
 import { reference, span } from './formula.js';
 
 export const groups = [
@@ -18,7 +19,7 @@ const choices = {
   relation: { '<=': '≤', '>=': '≥', '=': '=' },
 };
 export const cellId = ({ key, index, field }) => [key, index, field].join(':');
-const sourceFields = ['label','ref','left','right'];
+const sourceFields = ['label','ref','left','right','lower','upper'];
 const asRef = (row, field) => sourceFields.includes(field) && typeof row[field] === 'object' ? row[field] : null;
 const textAt = (sheets, ref) => ref && sheets.find(sheet => sheet.name === ref.sheet)?.cells[ref.range]?.value;
 export const refsOf = value => Array.isArray(value) ? value : value ? [value] : [];
@@ -82,11 +83,23 @@ export function MappingPrompt({ editor, sheets, onChange, onConfirm, onCancel, e
   </form>;
 }
 
-export default function Configuration({ config, sheets, editor, begin, select, selected, remove, undo,
-  canUndo, pending, validated, run, invalid, primary, children, batch, canBatch, startBatch, finishBatch,
+export default function Configuration({ config, sheets, editor, begin, select, selectMany, selected, remove, undo,
+  canUndo, pending, run, invalid, primary, children, batch, canBatch, startBatch, finishBatch,
   editError, onChange, onConfirm, onCancel }) {
   const [shown, setShown] = useState(true);
-  return <section className="configuration-panel" data-workspace-panel="configuration">
+  const anchor = useRef(null);
+  function selectionBetween(first, last, extend) {
+    if (editor || batch || first.dataset.mappingKey !== last.dataset.mappingKey) return;
+    const key = first.dataset.mappingKey;
+    const [firstRow, lastRow] = [Number(first.dataset.mappingRow), Number(last.dataset.mappingRow)].sort((a,b) => a-b);
+    const [firstCol, lastCol] = [Number(first.dataset.mappingCol), Number(last.dataset.mappingCol)].sort((a,b) => a-b);
+    const columns = groups.find(group => group.key === key).columns;
+    const targets = config[key].slice(firstRow,lastRow+1).flatMap((row,i) =>
+      columns.slice(firstCol,lastCol+1).map(([field]) => ({ key,index:firstRow+i,field,ref:asRef(row,field) })));
+    selectMany(targets,extend);
+  }
+  const drag = useGridDrag('[data-mapping-key]', selectionBetween);
+  return <section className="configuration-panel" data-workspace-panel="configuration" {...drag.handlers}>
     <PanelHeading title="Analysis Configuration" id="configuration-content" open={shown} toggle={() => setShown(value => !value)}>
       {shown && <IconAction icon="reset" label="Undo mapping change" disabled={!canUndo || Boolean(editor || batch)} onClick={undo}/>}
     </PanelHeading>
@@ -97,7 +110,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
         <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label={title}>
           <thead><tr>{columns.map(([field, column]) => <th scope="col" key={field}>{column}</th>)}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{config[key].map((row, index) => <tr key={index}>
-            {columns.map(([field, heading]) => {
+            {columns.map(([field, heading], column) => {
               const target = { key, index, field };
               const id = cellId(target);
               const ref = asRef(row, field);
@@ -113,10 +126,13 @@ export default function Configuration({ config, sheets, editor, begin, select, s
                 if (event.key === 'Enter' && !choices[field]) { event.preventDefault(); onConfirm(event); }
               };
               return <td key={field} className="mapping-entry" tabIndex={0}
+                data-mapping-key={key} data-mapping-row={index} data-mapping-col={column}
                 title={ref ? refsOf(ref).map(item => item.sheet + '!' + item.range).join(', ') : undefined}
                 aria-label={title + ' ' + (index + 1) + ' ' + heading}
                 aria-selected={Boolean(active || order >= 0 || selected.includes(id))} data-active-edit={Boolean(active || order >= 0) || undefined} aria-invalid={Boolean(problem)} data-range={(active || selected.includes(id)) ? 'top bottom left right' : undefined}
                 onClick={event => {
+                  if (event.shiftKey && anchor.current?.isConnected) { selectionBetween(anchor.current,event.currentTarget,false); return; }
+                  anchor.current = event.currentTarget;
                   if (choices[field] && !event.shiftKey && !event.ctrlKey && !event.metaKey) begin(target);
                   else select(target, ref, event.shiftKey || event.ctrlKey || event.metaKey);
                 }}
@@ -170,8 +186,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
       {editor && !editor.adding && sourceFields.includes(editor.field) &&
         <p className="note" role="status">Type in the active cell or select its replacement in Data &amp; Model. Esc cancels.</p>}
       <div className="configuration-confirm">
-        <button type="button" disabled={pending || Boolean(editor || batch)} onClick={() => run(false)}>Validate</button>
-        <button type="button" className="primary" disabled={!validated || pending || Boolean(editor)} onClick={() => run(true)}>Optimize</button>
+        <IconAction icon="play" label="Run Optimization" disabled={pending || Boolean(editor || batch)} onClick={run}/>
       </div>
     </div>
   </section>;

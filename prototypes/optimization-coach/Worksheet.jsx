@@ -7,14 +7,16 @@ import WorksheetGrid, { columnName } from './scenario-ui/WorksheetGrid.jsx';
 
 const address = ({ row, col }) => columnName(col) + row;
 const pointFrom = node => ({ row: Number(node.dataset.sheetRow), col: Number(node.dataset.sheetCol) });
+const editable = cell => cell?.formula !== undefined || Number.isFinite(cell?.value);
 const clampWidth = width => Math.min(1200, Math.max(28, Math.round(width)));
 
-export default function Worksheet({ sheets, mapping, navigation, highlights, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm }) {
+export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChange, changed, mapping, navigation, highlights, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm }) {
   const [sheetName, setSheetName] = useState(sheets[0].name);
   const [shown, setShown] = useState(true);
   const [worksheetZoom, setWorksheetZoom] = useState(100);
   const [columnWidths, setColumnWidths] = useState({});
   const [points, setPoints] = useState([]);
+  const [scattered, setScattered] = useState([]);
   const [edit, setEdit] = useState(null);
   const [error, setError] = useState('');
   const workspace = useRef(null);
@@ -28,7 +30,14 @@ export default function Worksheet({ sheets, mapping, navigation, highlights, onS
     });
     return () => cancelAnimationFrame(request);
   }, [navigation]);
-  const highlighted = new Set(highlights.filter(ref => ref.sheet === sheetName)
+  useEffect(() => {
+    function clear(event) {
+      if (!mapping && !edit && (!workspace.current?.contains(event.target) || event.key === 'Escape')) { setPoints([]); setScattered([]); }
+    }
+    document.addEventListener('pointerdown',clear); document.addEventListener('keydown',clear);
+    return () => { document.removeEventListener('pointerdown',clear); document.removeEventListener('keydown',clear); };
+  }, [mapping, edit]);
+  const highlighted = new Set([...highlights,...scattered].filter(ref => ref.sheet === sheetName)
     .flatMap(ref => expandPoints(ref).map(item => item.cell)));
   const sheet = sheets.find(item => item.name === sheetName);
   const widths = Array.from({ length: sheet.colCount }, (_, i) => {
@@ -42,10 +51,21 @@ export default function Worksheet({ sheets, mapping, navigation, highlights, onS
 
   function chooseRange(first, last, extend = false) {
     if (edit) return;
-    if (!extend) setPoints([first, last]);
+    if (!extend) { setPoints([first, last]); setScattered([]); }
     const start = address({ row: Math.min(first.row, last.row), col: Math.min(first.col, last.col) });
     const end = address({ row: Math.max(first.row, last.row), col: Math.max(first.col, last.col) });
-    if (mapping) onPick({ sheet: sheetName, range: start === end ? start : start + ':' + end }, extend);
+    const ref = { sheet: sheetName, range: start === end ? start : start + ':' + end };
+    if (mapping) onPick(ref, extend);
+    else if (extend) {
+      setScattered(current => {
+        const present = current.some(item => item.sheet === ref.sheet && item.range === ref.range);
+        const initial = !current.length && points.length ? [{
+          sheet: sheetName, range: address({ row: Math.min(points[0].row,points[1].row), col: Math.min(points[0].col,points[1].col) }) +
+            ':' + address({ row: Math.max(points[0].row,points[1].row), col: Math.max(points[0].col,points[1].col) }),
+        }] : [];
+        return present ? current.filter(item => item.sheet !== ref.sheet || item.range !== ref.range) : [...initial,...current,ref];
+      });
+    }
   }
   function choose(row, col, event) {
     const next = { row, col };
@@ -55,20 +75,25 @@ export default function Worksheet({ sheets, mapping, navigation, highlights, onS
     chooseRange(pointFrom(first), pointFrom(last), extend));
   const selectedPoints = (sheetDrag.extension?.map(pointFrom) ?? (mapping ? [] : points)).map(point => ({ ...point, table: sheetName }));
   const selected = points.length ? { sheet: sheetName, cell: address(points.at(-1)) } : undefined;
-  const single = selected && address(points[0]) === selected.cell;
+  const single = !scattered.length && selected && address(points[0]) === selected.cell;
   const selection = single ? [selected] : [];
   const item = selected ? sheet.cells[selected.cell] : undefined;
-  const correcting = !mapping;
+  const correcting = !mapping && !readOnly;
   function applyEdit(event) {
     event.preventDefault();
     if (!edit) return false;
-    const value = Number(edit.value);
     const source = sheet.cells[edit.ref.cell];
-    if (!edit.value.trim() || !Number.isFinite(value) || source?.formula !== undefined || !Number.isFinite(source?.value)) {
-      setError('Choose a numeric input and enter a finite number. Formula cells are read-only.');
+    const text = edit.value.trim();
+    const correction = text.startsWith('=') ? { formula: text.slice(1) } : { value: Number(text) };
+    if (!editable(source) || !text || (correction.formula !== undefined ? !correction.formula.trim() : !Number.isFinite(correction.value))) {
+      setError('Enter a finite number or a supported Excel formula beginning with =.');
       return false;
     }
-    if (value !== source.value) onCorrection(edit.ref, value);
+    try {
+      if (correction.formula !== source.formula || correction.formula === undefined && correction.value !== source.value) {
+        onCorrection(edit.ref, correction);
+      }
+    } catch (error) { setError(error.message); return false; }
     setError('');
     setEdit(null);
     return true;
@@ -83,30 +108,36 @@ export default function Worksheet({ sheets, mapping, navigation, highlights, onS
       </div>}
     </PanelHeading>
     <div id="economic-model-content" hidden={!shown}>
+      {viewAvailable && <div className="view-switch" role="group" aria-label="Economic model view">
+        <button type="button" aria-pressed={!readOnly} onClick={() => onViewChange(false)}>Original</button>
+        <button type="button" aria-pressed={Boolean(readOnly)} onClick={() => onViewChange(true)}>Optimized</button>
+      </div>}
       <form className="data-model-toolbar" onSubmit={applyEdit}>
         <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={event => {
           if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
           setSheetName(event.target.value);
           onSheetChange(event.target.value);
           setPoints([]);
+          setScattered([]);
         }}>
           {sheets.map(({ name }) => <option key={name}>{name}</option>)}
         </select>
         <output aria-label="Selected cell">{selected?.cell ?? '—'}</output>
-        <input aria-label="Formula / value" readOnly={!correcting || !single || item?.formula !== undefined || !Number.isFinite(item?.value)}
+        <input aria-label="Formula / value" readOnly={!correcting || !single || !editable(item)}
           value={edit?.value ?? (item?.formula === undefined ? item?.value ?? '' : '=' + item.formula.replace(/^=/, ''))}
           onChange={event => setEdit({ ref: selected, value: event.target.value })}
           onKeyDown={event => { if (event.key === 'Escape') { setEdit(null); setError(''); } }}/>
-        <IconAction icon="reset" label="Undo model correction" disabled={!corrections || Boolean(edit)} onClick={onUndo}/>
+        <IconAction icon="reset" label="Undo last correction" disabled={!corrections || Boolean(edit)} onClick={onUndo}/>
         {edit && <IconAction icon="check" label="Apply model edit" type="submit"/>}
       </form>
+      {Object.values(sheet.cells).some(item => item.recalculationError) && <p className="note">Cells marked with a dash have unsupported or unavailable recalculation. Hover over a cell for details.</p>}
       <WorksheetGrid sheet={sheet} widths={widths} worksheetZoom={worksheetZoom} setColumnWidth={setColumnWidth}
-        sheetDrag={sheetDrag} highlighted={highlighted} selectedPoints={selectedPoints} selected={selected} selection={selection} choose={choose}
+        sheetDrag={sheetDrag} changed={new Set(changed.filter(item => item.sheet === sheetName).map(item => item.cell))} highlighted={highlighted} selectedPoints={selectedPoints} selected={selected} selection={selection} choose={choose}
         edit={edit} setEdit={setEdit} applyEdit={applyEdit} setError={setError} correcting={correcting} mapping={mapping}
-        isEditable={cell => Number.isFinite(sheet.cells[cell]?.value) && sheet.cells[cell]?.formula === undefined}/>
+        isEditable={cell => editable(sheet.cells[cell])}/>
       {corrections > 0 && <div className="configuration-confirm model-confirm">
-        <button type="button" onClick={onDiscard}>Discard corrections</button>
-        <IconAction icon="check" label="Confirm Model Corrections" onClick={onConfirm}/>
+        <IconAction icon="close" label="Discard all pending corrections" onClick={onDiscard}/>
+        <IconAction icon="check" label="Confirm all corrections" onClick={onConfirm}/>
       </div>}
       {error && <p role="alert" className="configuration-error">{error}</p>}
     </div>
