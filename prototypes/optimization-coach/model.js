@@ -66,6 +66,14 @@ function aggregate(fn, args) {
   return fn === 'AVERAGE' ? scale(sum, 1 / values.length) : sum;
 }
 
+function at(key, index, field, operation) {
+  try { return operation(); }
+  catch (error) {
+    error.configuration ??= { key, index, field };
+    throw error;
+  }
+}
+
 export function compileModel(sheets, config) {
   const tabs = new Map(sheets.map(sheet => [sheet.name.toLowerCase(), sheet]));
   if (!['maximize', 'minimize'].includes(config.direction)) throw Error('Choose Maximize or Minimize.');
@@ -84,12 +92,12 @@ export function compileModel(sheets, config) {
     return refs.length === 1 ? refs : span(...refs);
   }
 
-  const variables = config.variables.flatMap(({ type = 'continuous', lower = 0, upper = Infinity, ...selection }) => {
+  const variables = config.variables.flatMap(({ type = 'continuous', lower = 0, upper = Infinity, ...selection }, index) => at('variables', index, 'ref', () => {
     if (!['continuous', 'integer', 'binary'].includes(type)) throw Error('Unsupported variable type.');
     const min = type === 'binary' ? Math.max(0, lower) : lower;
     const max = type === 'binary' ? Math.min(1, upper) : upper;
     if (min > max || Number.isNaN(min) || Number.isNaN(max) || min === Infinity || max === -Infinity ||
-        (type !== 'continuous' && Math.ceil(min) > Math.floor(max))) throw Error('Conflicting variable bounds.');
+        (type !== 'continuous' && Math.ceil(min) > Math.floor(max))) at('variables', index, 'lower', () => { throw Error('Conflicting variable bounds.'); });
     return locations(selection).map(ref => {
       const item = tabs.get(ref.sheet.toLowerCase()).cells[ref.cell];
       if (variableIds.has(key(ref)) || item?.formula !== undefined || item?.error || !Number.isFinite(item?.value)) {
@@ -98,7 +106,7 @@ export function compileModel(sheets, config) {
       variableIds.set(key(ref), variableIds.size);
       return { ...ref, type, lower: min, upper: max, original: item.value };
     });
-  });
+  }));
   if (!variables.length || variables.length > 500) throw Error('Select between 1 and 500 decision cells.');
 
   function read(ref) {
@@ -142,22 +150,22 @@ export function compileModel(sheets, config) {
     }
   }
 
-  const objectiveCells = locations(config.objective);
+  const objectiveCells = at('objective', 0, 'ref', () => locations(config.objective));
   if (objectiveCells.length !== 1) throw Error('Select one objective cell.');
-  const constraints = config.constraints.flatMap(({ name, left, relation, right }) => {
+  const constraints = config.constraints.flatMap(({ name, left, relation, right }, index) => at('constraints', index, 'left', () => {
     if (!['<=', '>=', '='].includes(relation)) throw Error('Use ≤, ≥ or = for a constraint.');
     const lhs = locations(left);
     const fixed = Number.isFinite(right);
-    if (!fixed && (!right || typeof right !== 'object')) throw Error('Enter a finite constraint value.');
-    const rhs = fixed ? [] : locations(right);
-    if (!fixed && (lhs.length !== rhs.length || shape(lhs) !== shape(rhs))) {
-      throw Error('Constraint ranges must match: ' + name + '.');
+    if (!fixed && (!right || typeof right !== 'object')) at('constraints', index, 'right', () => { throw Error('Enter a finite limit or choose a worksheet cell or range.'); });
+    const rhs = fixed ? [] : at('constraints', index, 'right', () => locations(right));
+    if (!fixed && rhs.length !== 1 && (lhs.length !== rhs.length || shape(lhs) !== shape(rhs))) {
+      at('constraints', index, 'right', () => { throw Error('Constraint ranges must match: ' + name + '.'); });
     }
     return lhs.map((ref, i) => ({
-      name, relation, left: ref, right: fixed ? right : rhs[i],
-      form: binary('-', numeric(ref), fixed ? right : numeric(rhs[i])),
+      name, relation, left: ref, right: fixed ? right : rhs[rhs.length === 1 ? 0 : i],
+      form: binary('-', numeric(ref), fixed ? right : at('constraints', index, 'right', () => numeric(rhs[rhs.length === 1 ? 0 : i]))),
     }));
-  });
+  }));
   if (constraints.length > 2000) throw Error('Too many expanded constraints.');
-  return { direction: config.direction, objective: numeric(objectiveCells[0]), variables, constraints };
+  return { direction: config.direction, objective: at('objective', 0, 'ref', () => numeric(objectiveCells[0])), variables, constraints };
 }

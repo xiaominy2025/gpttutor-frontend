@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useGridDrag } from './scenario-ui/grid-selection.js';
 import { PanelHeading } from './scenario-ui/PanelHeading.jsx';
 import IconAction from './scenario-ui/IconAction.jsx';
+import { points as expandPoints } from './OptimizationConfiguration.jsx';
 import WorksheetGrid, { columnName } from './scenario-ui/WorksheetGrid.jsx';
 
 const address = ({ row, col }) => columnName(col) + row;
 const pointFrom = node => ({ row: Number(node.dataset.sheetRow), col: Number(node.dataset.sheetCol) });
 const clampWidth = width => Math.min(1200, Math.max(28, Math.round(width)));
 
-export default function Worksheet({ sheets, mapping, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm }) {
+export default function Worksheet({ sheets, mapping, navigation, highlights, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm }) {
   const [sheetName, setSheetName] = useState(sheets[0].name);
   const [shown, setShown] = useState(true);
   const [worksheetZoom, setWorksheetZoom] = useState(100);
@@ -16,6 +17,19 @@ export default function Worksheet({ sheets, mapping, onPick, corrections, onCorr
   const [points, setPoints] = useState([]);
   const [edit, setEdit] = useState(null);
   const [error, setError] = useState('');
+  const workspace = useRef(null);
+  useEffect(() => {
+    if (!navigation) return;
+    setSheetName(navigation.sheet);
+    const request = requestAnimationFrame(() => {
+      const first = navigation.range?.split(':')[0];
+      if (first) workspace.current?.querySelector('[data-cell="' + first + '"]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    return () => cancelAnimationFrame(request);
+  }, [navigation]);
+  const highlighted = new Set(highlights.filter(ref => ref.sheet === sheetName)
+    .flatMap(ref => expandPoints(ref).map(item => item.cell)));
   const sheet = sheets.find(item => item.name === sheetName);
   const widths = Array.from({ length: sheet.colCount }, (_, i) => {
     const column = i + 1;
@@ -60,7 +74,7 @@ export default function Worksheet({ sheets, mapping, onPick, corrections, onCorr
     return true;
   }
 
-  return <section data-workspace-panel="model">
+  return <section data-workspace-panel="model" ref={workspace}>
     <PanelHeading title="Data & Model" id="economic-model-content" open={shown} toggle={() => setShown(value => !value)}>
       {shown && <div className="worksheet-zoom" role="group" aria-label="Worksheet zoom" data-independent-control>
         <IconAction icon="minus" label="Zoom out worksheet" disabled={worksheetZoom === 60} onClick={() => setWorksheetZoom(value => value - 10)}/>
@@ -73,6 +87,7 @@ export default function Worksheet({ sheets, mapping, onPick, corrections, onCorr
         <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={event => {
           if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
           setSheetName(event.target.value);
+          onSheetChange(event.target.value);
           setPoints([]);
         }}>
           {sheets.map(({ name }) => <option key={name}>{name}</option>)}
@@ -86,7 +101,7 @@ export default function Worksheet({ sheets, mapping, onPick, corrections, onCorr
         {edit && <IconAction icon="check" label="Apply model edit" type="submit"/>}
       </form>
       <WorksheetGrid sheet={sheet} widths={widths} worksheetZoom={worksheetZoom} setColumnWidth={setColumnWidth}
-        sheetDrag={sheetDrag} selectedPoints={selectedPoints} selected={selected} selection={selection} choose={choose}
+        sheetDrag={sheetDrag} highlighted={highlighted} selectedPoints={selectedPoints} selected={selected} selection={selection} choose={choose}
         edit={edit} setEdit={setEdit} applyEdit={applyEdit} setError={setError} correcting={correcting} mapping={mapping}
         isEditable={cell => Number.isFinite(sheet.cells[cell]?.value) && sheet.cells[cell]?.formula === undefined}/>
       {corrections > 0 && <div className="configuration-confirm model-confirm">

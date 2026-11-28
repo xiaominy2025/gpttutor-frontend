@@ -77,3 +77,16 @@ test('solver distinguishes infeasible and unbounded models', async () => {
   assert.equal((await solveModel(compileModel(sheets, { ...base, constraints: [row(tab, 'Z10', '<=', -1)] }))).status, 'infeasible');
   assert.equal((await solveModel(compileModel(sheets, { ...base, constraints: [] }))).status, 'unbounded');
 });
+
+test('a single worksheet limit applies to every row in a constraint group', async () => {
+  const tab = 'Shared limit';
+  const sheets = [{ name: tab, cells: {
+    B2: { value: 0 }, B3: { value: 0 }, D2: { value: 4 }, E2: { formula: 'SUM(B2:B3)' },
+  } }];
+  const model = compileModel(sheets, {
+    direction: 'maximize', objective: select(tab, 'E2'), variables: [select(tab, 'B2:B3')],
+    constraints: [row(tab, 'B2:B3', '<=', 'D2')],
+  });
+  assert.equal(model.constraints.length, 2);
+  assert.equal((await solveModel(model)).optimized.objective, 8);
+});
