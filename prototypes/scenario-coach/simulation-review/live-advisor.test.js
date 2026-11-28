@@ -68,6 +68,8 @@ test('accepts repeated valid references and keeps unsupported numbers and sensit
   assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','It has a higher mean outcome, {{mean0}} versus {{mean1}}. Compare that plan'),evidence),null);
   assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','Its {{endpointLowInput0}} maps to {{lower0}}. Compare that plan'),evidence),null);
   assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','Its lower outcome is {{lower0}} versus {{lower1}} for {{decision0}}. Compare that plan'),evidence),null);
+  assert.equal(renderLiveNarrative(narrative.replace('Compare that plan','{{decision0}} machines has the highest expected profit. Compare that plan'),evidence),null);
+  assert.match(renderLiveNarrative(narrative.replace('{{original}} machines','{{expectedLeader}} machines'),evidence),/4 machines/);
   const repeated=narrative.replace('{{original}}',Array(9).fill('{{original}}').join(' '));
   assert.ok(renderLiveNarrative(repeated,evidence));
   assert.equal(renderLiveNarrative(narrative.replace('{{original}} machines','a five-machine purchase'),evidence),null);
