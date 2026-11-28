@@ -9,6 +9,7 @@ import logo from './scenario-ui/engent-logo.png';
 import Worksheet from './Worksheet.jsx';
 import { readWorkbook } from './workbook.js';
 import { compileModel } from './model.js';
+import { shape } from './formula.js';
 import { solveModel } from './solve-browser.js';
 import { renderResults } from './results.js';
 
@@ -31,6 +32,7 @@ function App() {
   const [config, setConfig] = useState({ objective: [], variables: [], constraints: [] });
   const [history, setHistory] = useState([]);
   const [editor, setEditor] = useState(null);
+  const [batch, setBatch] = useState(null);
   const [editError, setEditError] = useState('');
   const [confirmed, setConfirmed] = useState([]);
   const [draft, setDraft] = useState([]);
@@ -66,7 +68,7 @@ function App() {
       setResult(null); setStale(false); setSelected([]); setNavigation(null);
       setBook({ name: file.name, sheets, id: requested });
       setConfig({ objective: [], variables: [], constraints: [] });
-      setHistory([]); setEditor(null); setEditError(''); setConfirmed([]); setDraft([]);
+      setHistory([]); setEditor(null); setBatch(null); setEditError(''); setConfirmed([]); setDraft([]);
     } catch (error) {
       if (requested === revision.current) setStatus(error.message);
     }
@@ -84,54 +86,68 @@ function App() {
     invalidate();
   }
   function select(target, ref, extend) {
+    if (editor || batch) return;
     const id = cellId(target);
     setSelected(current => extend ? current.some(item => item.id === id)
-      ? current.filter(item => item.id !== id) : [...current, { id, ref }] : [{ id, ref }]);
+      ? current.filter(item => item.id !== id) : [...current, { ...target, id, ref }] : [{ ...target, id, ref }]);
     if (ref) setNavigation({ ...refsOf(ref)[0] });
   }
   function begin(target) {
-    if (editor) return;
+    if (editor || batch) return;
     const value = config[target.key][target.index]?.[target.field];
     const ref = value && typeof value === 'object' ? value : null;
-    setEditor({ ...target, sheet: refsOf(ref)[0]?.sheet ?? navigation?.sheet ?? book.sheets[0].name,
-      draft: ref ? refsOf(ref).map(qualified).join(', ') : String(value ?? '') });
+    const sheet = refsOf(ref)[0]?.sheet ?? navigation?.sheet ?? book.sheets[0].name;
+    setEditor({ ...target, adding: !config[target.key][target.index], sheet,
+      draft: ref ? refsOf(ref).map(item => item.sheet === sheet ? item.range : qualified(item)).join(', ') : String(value ?? '') });
     if (ref) setNavigation({ ...refsOf(ref)[0] });
+    setEditError('');
+  }
+  function editedValue({ key, index, field, draft, sheet }) {
+  let value = draft.trim();
+  if (field === 'right' && value && Number.isFinite(Number(value))) value = Number(value);
+  else if (referenceFields.includes(field)) {
+    if (!value && (field === 'label' || field === 'right')) value = null;
+    else {
+      if (field === 'right' && /^[<>]/.test(value)) throw Error('Strict inequalities are unsupported. Choose ≤, ≥ or = in Operator.');
+      const refs = parseRefs(value, sheet, book.sheets);
+      const multiple = key === 'variables' && field === 'ref' ||
+        key === 'constraints' && field === 'left' && !config[key][index];
+      if (!multiple && refs.length !== 1) throw Error('Select one cell or contiguous range.');
+      const cells = refs.flatMap(points);
+      const cellKeys = cells.map(item => JSON.stringify([item.sheet,item.cell]));
+      if (new Set(cellKeys).size !== cellKeys.length) throw Error('The selection contains overlapping cells.');
+      value = multiple ? refs : refs[0];
+      if ((key === 'objective' || field === 'label') && cells.length !== 1) throw Error('Select a single cell.');
+      if (field === 'label') {
+        const label = book.sheets.find(item => item.name === cells[0].sheet)?.cells[cells[0].cell]?.value;
+        if (typeof label !== 'string' || !label.trim()) throw Error('Select a worksheet cell containing a label.');
+      }
+    }
+  } else if (['lower','upper'].includes(field) && value && !Number.isFinite(Number(value))) {
+    throw Error('Enter a finite number or clear the bound.');
+  }
+    return value;
+  }
+  function cancelEdit() {
+    setEditor(null);
+    setBatch(null);
     setEditError('');
   }
   function confirm(event, input = editor) {
     event?.preventDefault();
-    const { key, index, field, draft, sheet } = input;
+    const { key, index, field } = input;
     try {
-      let value = draft.trim();
-      if (field === 'right' && value && Number.isFinite(Number(value))) value = Number(value);
-      else if (referenceFields.includes(field)) {
-        if (!value && (field === 'label' || field === 'right')) value = null;
-        else {
-          if (field === 'right' && /^[<>]/.test(value)) throw Error('Strict inequalities are unsupported. Choose ≤, ≥ or = in Operator.');
-          const refs = parseRefs(value, sheet, book.sheets);
-          const multiple = key === 'variables' && field === 'ref' ||
-            key === 'constraints' && field === 'left' && !config[key][index];
-          if (!multiple && refs.length !== 1) throw Error('Select one cell or contiguous range.');
-          const cells = refs.flatMap(points);
-          const cellKeys = cells.map(item => JSON.stringify([item.sheet,item.cell]));
-          if (new Set(cellKeys).size !== cellKeys.length) throw Error('The selection contains overlapping cells.');
-          value = multiple ? refs : refs[0];
-          if ((key === 'objective' || field === 'label') && cells.length !== 1) throw Error('Select a single cell.');
-          if (field === 'label') {
-            const label = book.sheets.find(item => item.name === cells[0].sheet)?.cells[cells[0].cell]?.value;
-            if (typeof label !== 'string' || !label.trim()) throw Error('Select a worksheet cell containing a label.');
-          }
-        }
-      } else if (['lower','upper'].includes(field) && value && !Number.isFinite(Number(value))) {
-        throw Error('Enter a finite number or clear the bound.');
-      }
+      const value = editedValue(input);
       const rows = [...config[key]];
       if (key === 'constraints' && field === 'left' && !rows[index]) {
         rows.push(...refsOf(value).map(ref => newMapping(key, book.sheets, ref)));
       } else rows[index] = rows[index] ? { ...rows[index], [field]: value } : newMapping(key, book.sheets, value);
       update({ ...config, [key]: rows });
-      setEditor(null);
-      if (value && typeof value === 'object') select(input, value, false);
+      cancelEdit();
+      if (value && typeof value === 'object') {
+        setSelected([{ ...input, id: cellId(input), ref: value }]);
+        setNavigation({ ...refsOf(value)[0] });
+      }
     } catch (error) { setEditError(error.message); }
   }
   function changePrompt(patch, commit) {
@@ -146,11 +162,25 @@ function App() {
       } catch { /* Keep partially typed input editable. */ }
     }
     if (patch.sheet && !Object.hasOwn(patch, 'draft')) setNavigation({ sheet: patch.sheet });
+    setEditError('');
     if (commit) confirm(null,next);
     else setEditor(next);
-    setEditError('');
   }
   function pick(ref, extend) {
+    if (batch) {
+      if (batch.replacements.length >= batch.targets.length) {
+        setEditError('Too many replacements. Cancel and select exactly ' + batch.targets.length + '.');
+        setBatch({ ...batch, blocked: true });
+        return;
+      }
+      setBatch({ ...batch, replacements: [...batch.replacements, ref] });
+      setEditError('');
+      return;
+    }
+    if (!editor.adding) {
+      confirm(null, { ...editor, sheet: ref.sheet, draft: ref.range });
+      return;
+    }
     const grouped = editor.key === 'variables' && editor.field === 'ref' ||
       editor.key === 'constraints' && editor.field === 'left' && !config.constraints[editor.index];
     if (!extend || !grouped) {
@@ -175,6 +205,62 @@ function App() {
     changePrompt({ sheet: ref.sheet, draft: selected.map(item =>
       item.sheet === ref.sheet ? item.range : qualified(item)).join(', ') });
   }
+  function startBatch() {
+    setBatch({ targets: selected, replacements: [] });
+    setEditError('');
+  }
+
+  function finishBatch() {
+    try {
+      if (batch.blocked || batch.replacements.length !== batch.targets.length) {
+        throw Error('Select exactly ' + batch.targets.length + ' replacements in mapping order.');
+      }
+      const next = { ...config };
+      const used = new Set();
+      for (const [index, target] of batch.targets.entries()) {
+        const replacement = batch.replacements[index];
+        const original = refsOf(target.ref);
+        const cells = points(replacement);
+        if (original.length !== 1 || points(original[0]).length !== cells.length ||
+            shape(points(original[0])) !== shape(cells)) {
+          throw Error('Replacement ' + (index + 1) + ' must match the original cell or range dimensions.');
+        }
+        for (const cell of cells) {
+          const key = JSON.stringify([cell.sheet, cell.cell]);
+          if (used.has(key)) throw Error('Replacement ranges must not overlap.');
+          used.add(key);
+        }
+        const value = editedValue({ ...target, sheet: replacement.sheet, draft: replacement.range });
+        if (next[target.key] === config[target.key]) next[target.key] = [...config[target.key]];
+        const row = next[target.key][target.index];
+        next[target.key][target.index] = { ...row, [target.field]: value };
+      }
+      const modelSheets = workingSheets(confirmed);
+      const locations = batch.targets.flatMap((target, index) => target.field === 'label' ? [] : points(batch.replacements[index])
+        .map(ref => ({ ...ref, decision: target.key === 'variables' })));
+      for (const ref of locations) {
+        const cell = modelSheets.find(sheet => sheet.name === ref.sheet)?.cells[ref.cell];
+        if (cell?.error || !(Number.isFinite(cell?.value) || (!ref.decision && cell?.formula))) {
+          throw Error(ref.sheet + '!' + ref.cell + ' is not a compatible ' + (ref.decision ? 'numeric input.' : 'model value.'));
+        }
+        if (ref.decision && cell.formula !== undefined) throw Error(ref.sheet + '!' + ref.cell + ' is a formula, not a decision input.');
+      }
+      for (const { key, index } of batch.targets) {
+        if (key !== 'constraints') continue;
+        const { left, right } = next.constraints[index];
+        if (!right || typeof right !== 'object') continue;
+        const lhs = points(left), rhs = points(right);
+        if (rhs.length !== 1 && (lhs.length !== rhs.length || shape(lhs) !== shape(rhs))) {
+          throw Error('Constraint ' + (index + 1) + ' requires matching left and right range dimensions.');
+        }
+      }
+      if (next.objective.length && next.variables.length && next.constraints.every(row => row.right != null)) {
+        compileConfiguration(next);
+      }
+      update(next);
+      cancelEdit();
+    } catch (error) { setEditError(error.message); }
+  }
   const primary = config.objective[0]?.ref.sheet ?? book?.sheets[0].name;
   let promptRefs = [];
   if (editor && referenceFields.includes(editor.field) && editor.draft && book) {
@@ -190,20 +276,23 @@ function App() {
       return { ...sheet, cells };
     });
   }
+  function compileConfiguration(config) {
+    const objective = config.objective[0];
+    if (!objective) throw Error('Configure the objective first.');
+    return compileModel(workingSheets(confirmed), {
+      objective: objective.ref, direction: objective.direction,
+      variables: config.variables.map(row => ({ refs: refsOf(row.ref), type: row.type,
+        lower: row.type === 'binary' ? 0 : numberOr(row.lower, -Infinity), upper: row.type === 'binary' ? 1 : numberOr(row.upper, Infinity) })),
+      constraints: config.constraints.map(row => ({ name: (row.label && book.sheets.find(sheet => sheet.name === row.label.sheet)?.cells[row.label.range]?.value) || '', left: row.left, relation: row.relation,
+        right: row.right })),
+    });
+  }
   async function run(optimize) {
     const requested = ++revision.current;
     setInvalid(null);
     try {
       if (draft.length) throw Error('Confirm or discard worksheet corrections first.');
-      const objective = config.objective[0];
-      if (!objective) throw Error('Configure the objective first.');
-      const model = compileModel(workingSheets(confirmed), {
-        objective: objective.ref, direction: objective.direction,
-        variables: config.variables.map(row => ({ refs: refsOf(row.ref), type: row.type,
-          lower: row.type === 'binary' ? 0 : numberOr(row.lower, -Infinity), upper: row.type === 'binary' ? 1 : numberOr(row.upper, Infinity) })),
-        constraints: config.constraints.map(row => ({ name: (row.label && book.sheets.find(sheet => sheet.name === row.label.sheet)?.cells[row.label.range]?.value) || '', left: row.left, relation: row.relation,
-          right: row.right })),
-      });
+      const model = compileConfiguration(config);
       if (!optimize) {
         setValidated(true);
         setStatus('Validated ' + model.variables.length + ' decision cells and ' + model.constraints.length + ' constraints.');
@@ -233,7 +322,12 @@ function App() {
   return <>
     <EngentHeader logoUrl={logo} pageName="Optimization Coach" status="Guest"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Tools</a>}/>
-    <main className="engent-workspace optimization-workspace">
+    <main className="engent-workspace optimization-workspace" onKeyDownCapture={event => {
+      if (event.key === 'Escape' && (editor || batch) && !event.target.closest('.mapping-entry')) { event.preventDefault(); event.stopPropagation(); cancelEdit(); }
+      if (event.key === 'Enter' && batch && event.target.closest('.sheet-scroll')) {
+        event.preventDefault(); event.stopPropagation(); finishBatch();
+      }
+    }}>
       <div className="toolbar">
         <label>Import Excel workbook<input type="file" accept=".xlsx" onChange={load}/></label>
         {book && <span>{book.name}</span>}
@@ -242,20 +336,22 @@ function App() {
       {book && <div className="workbench mapped-workspace">
         <div className="workspace-group" data-group="model">
           <div className="workspace-controls">
-            <Configuration config={config} sheets={book.sheets} editor={editor} begin={begin} select={select}
+            <Configuration config={config} sheets={book.sheets} editor={editor} batch={batch} begin={begin} select={select} editError={editError}
+              onChange={changePrompt} onConfirm={confirm} onCancel={cancelEdit} startBatch={startBatch} finishBatch={finishBatch}
+              canBatch={selected.length > 1 && selected.every(item => refsOf(item.ref).length === 1)}
               selected={selected.map(item => item.id)} primary={primary} invalid={invalid} remove={(key, index) =>
                 update({ ...config, [key]: config[key].filter((_, i) => i !== index) })}
               undo={undo} canUndo={Boolean(history.length)} pending={pending} validated={validated} run={run}>
-              {editor && <MappingPrompt editor={editor} sheets={book.sheets} onChange={changePrompt} onConfirm={confirm}
-                onCancel={() => setEditor(null)} error={editError}/>}
+              {editor?.adding && <MappingPrompt editor={editor} sheets={book.sheets} onChange={changePrompt} onConfirm={confirm}
+                onCancel={cancelEdit} error={editError}/>}
             </Configuration>
           </div>
           <div className="workspace-output">
-            <Worksheet key={book.id} sheets={workingSheets([...confirmed, ...draft])} mapping={referenceFields.includes(editor?.field)}
-              navigation={navigation} highlights={editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
+            <Worksheet key={book.id} sheets={workingSheets([...confirmed, ...draft])} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
+              navigation={navigation} highlights={batch ? batch.replacements : editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
               onPick={pick}
               onSheetChange={sheet => {
-                if (editor && referenceFields.includes(editor.field)) changePrompt({ sheet });
+                if (editor?.adding && referenceFields.includes(editor.field)) changePrompt({ sheet });
                 else setNavigation({ sheet });
               }}
               corrections={draft.length} onCorrection={(ref, value) => { setDraft([...draft, { ...ref, value }]); invalidate(); }}

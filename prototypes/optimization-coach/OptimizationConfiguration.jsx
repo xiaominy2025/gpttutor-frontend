@@ -8,6 +8,10 @@ export const groups = [
   { key: 'variables', title: 'Decision Variables', columns: [['label','Label'],['ref','Cell / Range'],['type','Type'],['lower','Min*'],['upper','Max*']] },
   { key: 'constraints', title: 'Constraints', columns: [['label','Label'],['left','Left Side (Model)'],['relation','Operator'],['right','Right Side (Limit)']] },
 ];
+function openChoices(select) {
+  try { select?.showPicker?.(); } catch { /* Native keyboard and click interaction remains available. */ }
+}
+
 const choices = {
   direction: { maximize: 'Maximize', minimize: 'Minimize' },
   type: { continuous: 'Continuous', integer: 'Integer', binary: 'Binary' },
@@ -66,22 +70,12 @@ export function newMapping(key, sheets, ref) {
 
 export function MappingPrompt({ editor, sheets, onChange, onConfirm, onCancel, error }) {
   const { field, draft, sheet } = editor;
-  const category = choices[field];
-  return <form className="optimization-prompt" onSubmit={onConfirm} onKeyDown={event => {
-    if (event.key === 'Escape') { event.preventDefault(); onCancel(); }
-  }}>
-    {category ? <select autoFocus aria-label={'Edit ' + field} value={draft}
-      onChange={event => onChange({ draft: event.target.value }, true)}>
-      {Object.entries(category).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-      : <>
-        {sourceFields.includes(field) && <select aria-label="Mapping worksheet" value={sheet}
-          onChange={event => onChange({ sheet: event.target.value })}>
-          {sheets.map(item => <option key={item.name}>{item.name}</option>)}
-        </select>}
-        <input autoFocus aria-label={'Edit ' + field} placeholder={field === 'right' ? 'Value, cell or range' :
-          sourceFields.includes(field) ? 'Cell or range' : 'Blank = unbounded'} value={draft}
-          onChange={event => onChange({ draft: event.target.value })}/>
-      </>}
+  return <form className="optimization-prompt" onSubmit={onConfirm}>
+    <select aria-label="Mapping worksheet" value={sheet} onChange={event => onChange({ sheet: event.target.value })}>
+      {sheets.map(item => <option key={item.name}>{item.name}</option>)}
+    </select>
+    <input autoFocus aria-label={'Edit ' + field} placeholder="Cell or range" value={draft}
+      onChange={event => onChange({ draft: event.target.value })}/>
     <IconAction icon="check" label="Confirm selection" type="submit"/>
     <IconAction icon="close" label="Cancel selection" onClick={onCancel}/>
     {error && <small role="alert" className="configuration-error">{error}</small>}
@@ -89,11 +83,12 @@ export function MappingPrompt({ editor, sheets, onChange, onConfirm, onCancel, e
 }
 
 export default function Configuration({ config, sheets, editor, begin, select, selected, remove, undo,
-  canUndo, pending, validated, run, invalid, primary, children }) {
+  canUndo, pending, validated, run, invalid, primary, children, batch, canBatch, startBatch, finishBatch,
+  editError, onChange, onConfirm, onCancel }) {
   const [shown, setShown] = useState(true);
   return <section className="configuration-panel" data-workspace-panel="configuration">
     <PanelHeading title="Analysis Configuration" id="configuration-content" open={shown} toggle={() => setShown(value => !value)}>
-      {shown && <IconAction icon="reset" label="Undo mapping change" disabled={!canUndo || Boolean(editor)} onClick={undo}/>}
+      {shown && <IconAction icon="reset" label="Undo mapping change" disabled={!canUndo || Boolean(editor || batch)} onClick={undo}/>}
     </PanelHeading>
     <div id="configuration-content" hidden={!shown}>
       <p className="note mapping-worksheet">Primary worksheet: {primary}</p>
@@ -109,22 +104,41 @@ export default function Configuration({ config, sheets, editor, begin, select, s
               const binaryBound = row.type === 'binary' && ['lower','upper'].includes(field);
               const value = field === 'label' ? textAt(sheets, ref) : ref ? showRef(ref, primary) : binaryBound ?
                 field === 'lower' ? '0' : '1' : choices[field]?.[row[field]] ?? row[field];
-              const problem = invalid?.id === id ? invalid.message : undefined;
+              const active = !editor?.adding && editor && cellId(editor) === id;
+              const order = batch?.targets.findIndex(item => item.id === id) ?? -1;
+              const problem = active && editError ? editError : invalid?.id === id ? invalid.message : undefined;
+              const onEditorKey = event => {
+                event.stopPropagation();
+                if (event.key === 'Escape') { event.preventDefault(); onCancel(); event.currentTarget.closest('td')?.focus(); }
+                if (event.key === 'Enter' && !choices[field]) { event.preventDefault(); onConfirm(event); }
+              };
               return <td key={field} className="mapping-entry" tabIndex={0}
                 title={ref ? refsOf(ref).map(item => item.sheet + '!' + item.range).join(', ') : undefined}
                 aria-label={title + ' ' + (index + 1) + ' ' + heading}
-                aria-selected={selected.includes(id)} aria-invalid={Boolean(problem)} data-range={selected.includes(id) ? 'top bottom left right' : undefined}
+                aria-selected={Boolean(active || order >= 0 || selected.includes(id))} data-active-edit={Boolean(active || order >= 0) || undefined} aria-invalid={Boolean(problem)} data-range={(active || selected.includes(id)) ? 'top bottom left right' : undefined}
                 onClick={event => {
-                  if (field === 'type' && !event.shiftKey && !event.ctrlKey && !event.metaKey) begin(target);
+                  if (choices[field] && !event.shiftKey && !event.ctrlKey && !event.metaKey) begin(target);
                   else select(target, ref, event.shiftKey || event.ctrlKey || event.metaKey);
                 }}
                 onDoubleClick={() => !binaryBound && begin(target)}
                 onKeyDown={event => {
+                  if (event.target !== event.currentTarget) return;
                   if (['Enter','F2'].includes(event.key) && !binaryBound) { event.preventDefault(); begin(target); }
                   if (event.key === ' ') { event.preventDefault(); select(target, ref, event.shiftKey || event.ctrlKey || event.metaKey); }
                 }}>
-                {value === '' || value == null ? '—' : value}
-                {field === 'label' && ref && <small>{showRef(ref, primary)}</small>}
+                {active ? choices[field] ? <select autoFocus ref={openChoices} aria-label={'Edit ' + field} value={editor.draft}
+                  onClick={event => event.stopPropagation()} onKeyDown={onEditorKey}
+                  onBlur={onCancel} onChange={event => onChange({ draft: event.target.value }, true)}>
+                  {Object.entries(choices[field]).map(([option, label]) => <option key={option} value={option}>{label}</option>)}
+                </select> : <input autoFocus aria-label={'Edit ' + field} value={editor.draft}
+                  title={sourceFields.includes(field) ? 'Type a reference or select cells in Data & Model. Enter saves, Escape cancels.' : 'Enter saves, Escape cancels.'}
+                  onFocus={event => event.target.select()} onClick={event => event.stopPropagation()} onKeyDown={onEditorKey}
+                  onChange={event => onChange({ draft: event.target.value })}/>
+                  : <>{value === '' || value == null ? '—' : value}
+                    {field === 'label' && ref && <small>{showRef(ref, primary)}</small>}</>}
+                {!editor && !batch && selected.length === 1 && selected.includes(id) && sourceFields.includes(field) &&
+                  <IconAction icon="map" label="Remap this reference" onClick={event => { event.stopPropagation(); begin(target); }}/> }
+                {order >= 0 && <small>Mapping {order + 1}</small>}
                 {problem && <small className="configuration-error">{problem}</small>}
               </td>;
             })}
@@ -137,17 +151,26 @@ export default function Configuration({ config, sheets, editor, begin, select, s
                 return <li key={cell}>{row.left.sheet === primary ? cell : row.left.sheet + '!' + cell} {choices.relation[row.relation]}{' '}
                   {limit ? limit.sheet === primary ? limit.cell : limit.sheet + '!' + limit.cell : right ? 'Unmatched' : row.right ?? 'Missing limit'}</li>;
               })}</ol>
-            </details>}<IconAction icon="trash" label={'Remove ' + title + ' ' + (index + 1)} disabled={Boolean(editor)} onClick={() => remove(key,index)}/></td>
+            </details>}<IconAction icon="trash" label={'Remove ' + title + ' ' + (index + 1)} disabled={Boolean(editor || batch)} onClick={() => remove(key,index)}/></td>
           </tr>)}</tbody>
         </table></div>
-        {editor?.key === key ? children : null}
+        {editor?.adding && editor.key === key ? children : null}
         {(key !== 'objective' || !config.objective.length) &&
           <IconAction icon="plus" label={{ objective: 'Add objective', variables: 'Add decision variables', constraints: 'Add constraint' }[key]}
             disabled={Boolean(editor)} onClick={() => begin({ key, index: config[key].length, field: key === 'constraints' ? 'left' : 'ref' })}/>}
         {key === 'variables' && config.variables.length > 0 && <p className="note">* Blank bounds are unbounded.</p>}
       </details>)}
+      {!editor && !batch && canBatch && <IconAction icon="map" label="Remap selected references" onClick={startBatch}>Remap selected</IconAction>}
+      {batch && <div className="configuration-confirm">
+        <p className="note" role="status">Select replacements in numbered order. {batch.replacements.length} of {batch.targets.length} selected.</p>
+        <IconAction icon="check" label="Commit batch remap" onClick={finishBatch}/>
+        <IconAction icon="close" label="Cancel batch remap" onClick={onCancel}/>
+        {editError && <small role="alert" className="configuration-error">{editError}</small>}
+      </div>}
+      {editor && !editor.adding && sourceFields.includes(editor.field) &&
+        <p className="note" role="status">Type in the active cell or select its replacement in Data &amp; Model. Esc cancels.</p>}
       <div className="configuration-confirm">
-        <button type="button" disabled={pending || Boolean(editor)} onClick={() => run(false)}>Validate</button>
+        <button type="button" disabled={pending || Boolean(editor || batch)} onClick={() => run(false)}>Validate</button>
         <button type="button" className="primary" disabled={!validated || pending || Boolean(editor)} onClick={() => run(true)}>Optimize</button>
       </div>
     </div>

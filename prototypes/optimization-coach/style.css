@@ -30,3 +30,19 @@
 @media (min-width: 811px) {
   .optimization-workspace .optimization-results-row { grid-row: 3; }
 }
+
+.optimization-workspace .mapping-entry[data-active-edit] {
+  outline: 2px solid #087167;
+  outline-offset: -2px;
+  background: #e0f3ee;
+}
+.optimization-workspace .mapping-entry :is(input,select) {
+  min-height: 28px;
+  min-width: 0;
+  margin: 0;
+  padding: .15rem .25rem;
+  font-size: inherit;
+}
+.optimization-workspace .mapping-entry:is([aria-label$=" Direction"],[aria-label$=" Operator"],[aria-label$=" Type"]) {
+  cursor: pointer;
+}
