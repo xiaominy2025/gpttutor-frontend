@@ -643,7 +643,17 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       </div>
       <div className="workspace-output">
       <section data-workspace-panel="model">
-        <PanelHeading title="Data & Model" id="economic-model-content" open={groups.model} disabled={modelLocked} toggle={() => toggleGroup('model')}/>
+        <PanelHeading title="Data & Model" id="economic-model-content" open={groups.model} disabled={modelLocked} toggle={() => toggleGroup('model')}>
+          {configurationOnly && groups.model && <div className="worksheet-zoom" role="group" aria-label="Worksheet zoom" data-independent-control>
+            <IconAction icon="minus" label="Zoom out worksheet" disabled={worksheetZoom === 60}
+              onClick={() => setWorksheetZoom(value => Math.max(60, value - 10))}/>
+            <output aria-label="Current worksheet zoom">{worksheetZoom}%</output>
+            <IconAction icon="plus" label="Zoom in worksheet" disabled={worksheetZoom === 150}
+              onClick={() => setWorksheetZoom(value => Math.min(150, value + 10))}/>
+            <IconAction icon="reset" label="Reset worksheet zoom to 100%" disabled={worksheetZoom === 100}
+              onClick={() => setWorksheetZoom(100)}/>
+          </div>}
+        </PanelHeading>
         <div id="economic-model-content" hidden={!groups.model}>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
 
@@ -662,14 +672,6 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
             <IconAction data-independent-control icon="reset" label="Undo model correction" disabled={!corrections.length} onClick={undoCorrection}/>
             {correcting && edit !== null && <IconAction icon="check" label="Apply model edit" type="submit"/>}
           </form>
-          {configurationOnly && <div className="worksheet-zoom" role="group" aria-label="Worksheet zoom" data-independent-control>
-            <IconAction icon="minus" label="Zoom out worksheet" disabled={worksheetZoom === 75}
-              onClick={() => setWorksheetZoom(value => Math.max(75, value - 10))}/>
-            <button type="button" className="worksheet-zoom-level" aria-label={'Reset worksheet zoom, currently ' + worksheetZoom + '%'}
-              data-tooltip="Reset worksheet zoom" onClick={() => setWorksheetZoom(100)}>{worksheetZoom}%</button>
-            <IconAction icon="plus" label="Zoom in worksheet" disabled={worksheetZoom === 150}
-              onClick={() => setWorksheetZoom(value => Math.min(150, value + 10))}/>
-          </div>}
           <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}
             data-dragging={Boolean(sheetDrag.extension)} {...sheetDrag.handlers}>
             <table className="sheet-grid" style={{ width: widths.reduce((sum, width) => sum + width, 46), minWidth: 0,

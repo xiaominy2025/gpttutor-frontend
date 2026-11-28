@@ -24,6 +24,8 @@ Screenshots and repeatable Edge harnesses are under `.artifacts/simulation-phase
 
 The uncertainty table uses 32% Label, 12% Input, 19% Type and 37% Parameters. All three configuration tables use normal-weight data labels with smaller source references and bold headers. The desktop 45:55 split remains. Mobile verification exposed and corrected overlap between the Simulate control and removal icon.
 
-Simulation-only worksheet zoom defaults to 100% and scales the grid from 75% to 150%. The percentage button resets to 100%. Zoom is a view setting for the current workspace and is independent of saved project contents. The formula bar and configuration tables stay at their normal size.
+Simulation-only worksheet zoom defaults to 100% and scales the grid from 60% to 150% in 10-point steps. The Data & Model header shows zoom out, a percentage readout, zoom in and a separate reset button. Zoom is a view setting for the current workspace and is independent of saved project contents. The formula bar and configuration tables stay at their normal size.
 
 Edge verified the proportions, typography, worksheet scaling and page width at 1,440, 1,280 and 390 px. At laptop width, checks passed for zoomed selection and range selection, double-click editing and Escape, zoom reset, parameter Apply, variable removal and Undo. Screenshots are `final-configuration-{1440,1280,390}.png` and `final-worksheet-zoom-{1440,1280,390}.png`. Both builds passed and the test suite reported 165 passed and one skipped. No provider calls or deployment.
+
+The header follow-up verified zoom limits, reset, both scroll axes, selection, formula-bar editing, inline draft continuity and correction Undo in Edge at 1,440, 1,280 and 390 px. Zoom preserved the open project status and displayed results. Mapping checks changed zoom mid-selection. Header screenshots are `worksheet-zoom-header-{1440,1280,390}.png`.

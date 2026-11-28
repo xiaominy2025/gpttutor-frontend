@@ -202,12 +202,12 @@
   font: inherit; margin: 0; padding: 0 .2rem; border: 2px solid #2859a0; background: #e7f0fc;
 }
 .simulation-review .worksheet-zoom {
-  display:flex; align-items:center; justify-content:flex-end; gap:.25rem; margin-block:0 .35rem;
+  display:flex; align-items:center; gap:.25rem; margin-inline-start:auto;
 }
 .simulation-review .worksheet-zoom .scenario-icon-action {
   width:32px; min-width:32px; height:32px; min-height:32px;
 }
-.simulation-review .worksheet-zoom-level {
-  min-width:3.4rem; min-height:32px; padding:.15rem .35rem; background:white; color:inherit; font-size:.85rem;
+.simulation-review .worksheet-zoom output {
+  min-width:2.55rem; text-align:center; font-size:.85rem; font-variant-numeric:tabular-nums;
 }
 .simulation-project-status { margin:.25rem 0 .6rem; text-align:right; }
