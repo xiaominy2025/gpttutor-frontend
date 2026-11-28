@@ -98,7 +98,7 @@ export function compileModel(sheets, config) {
     const max = type === 'binary' ? Math.min(1, upper) : upper;
     if (min > max || Number.isNaN(min) || Number.isNaN(max) || min === Infinity || max === -Infinity ||
         (type !== 'continuous' && Math.ceil(min) > Math.floor(max))) at('variables', index, 'lower', () => { throw Error('Conflicting variable bounds.'); });
-    return locations(selection).map(ref => {
+    return (selection.refs ?? [selection]).flatMap(locations).map(ref => {
       const item = tabs.get(ref.sheet.toLowerCase()).cells[ref.cell];
       if (variableIds.has(key(ref)) || item?.formula !== undefined || item?.error || !Number.isFinite(item?.value)) {
         throw Error('Select a distinct numeric input at ' + label(ref) + '.');

@@ -17,7 +17,25 @@ export const cellId = ({ key, index, field }) => [key, index, field].join(':');
 const sourceFields = ['label','ref','left','right'];
 const asRef = (row, field) => sourceFields.includes(field) && typeof row[field] === 'object' ? row[field] : null;
 const textAt = (sheets, ref) => ref && sheets.find(sheet => sheet.name === ref.sheet)?.cells[ref.range]?.value;
-const showRef = ref => ref ? ref.sheet + '!' + ref.range : '—';
+export const refsOf = value => Array.isArray(value) ? value : value ? [value] : [];
+export const qualified = ref => "'" + ref.sheet.replaceAll("'", "''") + "'!" + ref.range;
+const showRef = (value, primary) => refsOf(value).map(ref => ref.sheet === primary ? ref.range : ref.sheet + '!' + ref.range).join(', ') || '—';
+export function parseRefs(value, sheet, sheets) {
+  const tokens = value.match(/(?:'(?:[^']|'')*'|[^',])+/g) ?? [];
+  if (!tokens.length || tokens.join(',').replace(/\s/g, '') !== value.replace(/\s/g, '')) {
+    throw Error('Enter cell references separated by commas.');
+  }
+  return tokens.map(token => {
+    const match = token.trim().match(/^(?:(?:'((?:[^']|'')*)'|([^!]+))!)?(\$?[a-z]{1,3}\$?[1-9]\d{0,6}(?::\$?[a-z]{1,3}\$?[1-9]\d{0,6})?)$/i);
+    if (!match) throw Error('Enter a valid worksheet cell or contiguous range.');
+    const name = match[1]?.replaceAll("''", "'") ?? match[2]?.trim() ?? sheet;
+    const tab = sheets.find(item => item.name.toLowerCase() === name.toLowerCase());
+    if (!tab) throw Error('Unknown worksheet ' + name + '.');
+    const ref = { sheet: tab.name, range: match[3].replaceAll(String.fromCharCode(36),'').toUpperCase() };
+    points(ref);
+    return ref;
+  });
+}
 
 export function points(ref) {
   const parts = ref.range.split(':');
@@ -40,7 +58,7 @@ function nearbyLabel(sheets, ref) {
 }
 
 export function newMapping(key, sheets, ref) {
-  const label = nearbyLabel(sheets, ref);
+  const label = nearbyLabel(sheets, refsOf(ref)[0]);
   if (key === 'objective') return { label, ref, direction: 'maximize' };
   if (key === 'variables') return { label, ref, type: 'continuous', lower: '0', upper: '' };
   return { label, left: ref, relation: '<=', right: null };
@@ -71,13 +89,14 @@ export function MappingPrompt({ editor, sheets, onChange, onConfirm, onCancel, e
 }
 
 export default function Configuration({ config, sheets, editor, begin, select, selected, remove, undo,
-  canUndo, pending, validated, run, invalid, children }) {
+  canUndo, pending, validated, run, invalid, primary, children }) {
   const [shown, setShown] = useState(true);
   return <section className="configuration-panel" data-workspace-panel="configuration">
     <PanelHeading title="Analysis Configuration" id="configuration-content" open={shown} toggle={() => setShown(value => !value)}>
       {shown && <IconAction icon="reset" label="Undo mapping change" disabled={!canUndo || Boolean(editor)} onClick={undo}/>}
     </PanelHeading>
     <div id="configuration-content" hidden={!shown}>
+      <p className="note mapping-worksheet">Primary worksheet: {primary}</p>
       {groups.map(({ key, title, columns }) => <details key={key} open>
         <summary>{title}</summary>
         <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label={title}>
@@ -88,20 +107,24 @@ export default function Configuration({ config, sheets, editor, begin, select, s
               const id = cellId(target);
               const ref = asRef(row, field);
               const binaryBound = row.type === 'binary' && ['lower','upper'].includes(field);
-              const value = field === 'label' ? textAt(sheets, ref) : ref ? showRef(ref) : binaryBound ?
+              const value = field === 'label' ? textAt(sheets, ref) : ref ? showRef(ref, primary) : binaryBound ?
                 field === 'lower' ? '0' : '1' : choices[field]?.[row[field]] ?? row[field];
               const problem = invalid?.id === id ? invalid.message : undefined;
               return <td key={field} className="mapping-entry" tabIndex={0}
+                title={ref ? refsOf(ref).map(item => item.sheet + '!' + item.range).join(', ') : undefined}
                 aria-label={title + ' ' + (index + 1) + ' ' + heading}
                 aria-selected={selected.includes(id)} aria-invalid={Boolean(problem)} data-range={selected.includes(id) ? 'top bottom left right' : undefined}
-                onClick={event => select(target, ref, event.shiftKey || event.ctrlKey || event.metaKey)}
+                onClick={event => {
+                  if (field === 'type' && !event.shiftKey && !event.ctrlKey && !event.metaKey) begin(target);
+                  else select(target, ref, event.shiftKey || event.ctrlKey || event.metaKey);
+                }}
                 onDoubleClick={() => !binaryBound && begin(target)}
                 onKeyDown={event => {
                   if (['Enter','F2'].includes(event.key) && !binaryBound) { event.preventDefault(); begin(target); }
                   if (event.key === ' ') { event.preventDefault(); select(target, ref, event.shiftKey || event.ctrlKey || event.metaKey); }
                 }}>
                 {value === '' || value == null ? '—' : value}
-                {field === 'label' && ref && <small>{showRef(ref)}</small>}
+                {field === 'label' && ref && <small>{showRef(ref, primary)}</small>}
                 {problem && <small className="configuration-error">{problem}</small>}
               </td>;
             })}
@@ -111,8 +134,8 @@ export default function Configuration({ config, sheets, editor, begin, select, s
                 const right = asRef(row, 'right');
                 const targets = right ? points(right) : [];
                 const limit = right ? targets[targets.length === 1 ? 0 : i] : null;
-                return <li key={cell}>{row.left.sheet}!{cell} {choices.relation[row.relation]}{' '}
-                  {limit ? limit.sheet + '!' + limit.cell : right ? 'Unmatched' : row.right ?? 'Missing limit'}</li>;
+                return <li key={cell}>{row.left.sheet === primary ? cell : row.left.sheet + '!' + cell} {choices.relation[row.relation]}{' '}
+                  {limit ? limit.sheet === primary ? limit.cell : limit.sheet + '!' + limit.cell : right ? 'Unmatched' : row.right ?? 'Missing limit'}</li>;
               })}</ol>
             </details>}<IconAction icon="trash" label={'Remove ' + title + ' ' + (index + 1)} disabled={Boolean(editor)} onClick={() => remove(key,index)}/></td>
           </tr>)}</tbody>

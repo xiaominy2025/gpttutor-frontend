@@ -40,20 +40,20 @@ export default function Worksheet({ sheets, mapping, navigation, highlights, onS
     setColumnWidths(prior => ({ ...prior, [sheetName]: { ...prior[sheetName], [i]: clampWidth(width) } }));
   }
 
-  function chooseRange(first, last) {
+  function chooseRange(first, last, extend = false) {
     if (edit) return;
-    setPoints([first, last]);
+    if (!extend) setPoints([first, last]);
     const start = address({ row: Math.min(first.row, last.row), col: Math.min(first.col, last.col) });
     const end = address({ row: Math.max(first.row, last.row), col: Math.max(first.col, last.col) });
-    if (mapping) onPick({ sheet: sheetName, range: start === end ? start : start + ':' + end });
+    if (mapping) onPick({ sheet: sheetName, range: start === end ? start : start + ':' + end }, extend);
   }
   function choose(row, col, event) {
     const next = { row, col };
-    chooseRange(event.shiftKey && points.length ? points[0] : next, next);
+    chooseRange(event.shiftKey && points.length ? points[0] : next, next, event.ctrlKey || event.metaKey);
   }
-  const sheetDrag = useGridDrag('[data-sheet-row][data-sheet-col]', (first, last) =>
-    chooseRange(pointFrom(first), pointFrom(last)));
-  const selectedPoints = (sheetDrag.extension?.map(pointFrom) ?? points).map(point => ({ ...point, table: sheetName }));
+  const sheetDrag = useGridDrag('[data-sheet-row][data-sheet-col]', (first, last, extend) =>
+    chooseRange(pointFrom(first), pointFrom(last), extend));
+  const selectedPoints = (sheetDrag.extension?.map(pointFrom) ?? (mapping ? [] : points)).map(point => ({ ...point, table: sheetName }));
   const selected = points.length ? { sheet: sheetName, cell: address(points.at(-1)) } : undefined;
   const single = selected && address(points[0]) === selected.cell;
   const selection = single ? [selected] : [];

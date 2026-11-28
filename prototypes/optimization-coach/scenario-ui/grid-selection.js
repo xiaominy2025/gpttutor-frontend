@@ -26,7 +26,7 @@ export function useGridDrag(selector, onRange) {
     drag.current = null;
     cancelAnimationFrame(state.frame);
     setExtension(null);
-    if (commit && state.moved) onRange(state.first, state.last ?? state.first);
+    if (commit && state.moved) onRange(state.first, state.last ?? state.first, state.extend);
   };
   return {
     extension,
@@ -36,7 +36,7 @@ export function useGridDrag(selector, onRange) {
         if (event.button !== 0 || event.shiftKey || event.pointerType === 'touch') return;
         const first = event.target.closest(selector);
         if (!first) return;
-        drag.current = { first, scroller: first.closest('.table-wrap, .sheet-scroll') ?? event.currentTarget,
+        drag.current = { first, extend: event.ctrlKey || event.metaKey, scroller: first.closest('.table-wrap, .sheet-scroll') ?? event.currentTarget,
           startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY };
       },
       onPointerMove(event) {

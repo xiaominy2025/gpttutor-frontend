@@ -1,3 +1,4 @@
+import { formatExcelValue } from './scenario-ui/excel-display.js';
 import { solveModel } from './solve-browser.js';
 
 function options(select, pairs) {
@@ -17,12 +18,15 @@ function textField(parent, text, placeholder = '') {
   return label(parent, text, input);
 }
 
-export function renderResults(output, model, result) {
+export function renderResults(output, model, result, primary) {
+  const fmt = (value, digits = 4) => formatExcelValue(value, '#,##0' + (digits ? '.' + '#'.repeat(digits) : ''));
+  const address = item => item.sheet === primary ? item.cell : item.sheet + '!' + item.cell;
+  const constraint = item => item.name ? item.name + ' · ' + address(item.left) : address(item.left);
   const title = document.createElement('h2');
   title.textContent = 'Optimization result';
   const summary = document.createElement('p');
   summary.textContent = result.optimized
-    ? 'Optimal objective ' + result.optimized.objective + ' (original ' + result.baseline.objective + ')'
+    ? 'Optimal objective ' + fmt(result.optimized.objective) + ' (original ' + fmt(result.baseline.objective) + ')'
     : 'Solver status: ' + result.status + ' (' + result.solverStatus + ')';
   output.replaceChildren(title, summary);
   if (!result.optimized) return;
@@ -43,9 +47,9 @@ export function renderResults(output, model, result) {
     output.append(table);
   };
   makeTable(['Decision', 'Original', 'Optimized'], model.variables.map((item, index) =>
-    [item.sheet + '!' + item.cell, item.original, result.optimized.variables[index]]));
+    [address(item), fmt(item.original), fmt(result.optimized.variables[index], item.type === 'continuous' ? 4 : 0)]));
   makeTable(['Constraint', 'Status', 'Slack'], result.constraints.map(item =>
-    [item.name + ' (' + item.left.cell + ')', item.status, item.slack]));
+    [constraint(item), item.status, fmt(item.slack)]));
   if (!model.constraints.length) return;
 
   const explore = document.createElement('form');
@@ -54,7 +58,7 @@ export function renderResults(output, model, result) {
   explore.append(heading);
   const choice = label(explore, 'Constraint', document.createElement('select'));
   options(choice, model.constraints.map((item, index) => [
-    String(index), item.name + ' · ' + item.left.sheet + '!' + item.left.cell,
+    String(index), constraint(item),
   ]));
   const change = textField(explore, 'Change to right-hand side', 'e.g. 10 or -10');
   const run = document.createElement('button');
@@ -81,15 +85,15 @@ export function renderResults(output, model, result) {
     try {
       const trial = await solveModel(modified);
       outcome.textContent = trial.optimized
-        ? 'New objective ' + trial.optimized.objective + '. Change from the optimized baseline ' +
-          (trial.optimized.objective - result.optimized.objective) + '.'
+        ? 'New objective ' + fmt(trial.optimized.objective) + '. Change from the optimized baseline ' +
+          fmt(trial.optimized.objective - result.optimized.objective) + '.'
         : 'Solver status: ' + trial.status + ' (' + trial.solverStatus + ').';
       if (trial.optimized) {
         const details = document.createElement('ul');
         model.variables.forEach((item, i) => {
           const line = document.createElement('li');
-          line.textContent = item.sheet + '!' + item.cell + ': ' + result.optimized.variables[i] + ' → ' +
-            trial.optimized.variables[i];
+          line.textContent = address(item) + ': ' + fmt(result.optimized.variables[i]) + ' → ' +
+            fmt(trial.optimized.variables[i], item.type === 'continuous' ? 4 : 0);
           details.append(line);
         });
         outcome.after(details);

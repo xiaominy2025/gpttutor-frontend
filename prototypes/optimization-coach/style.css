@@ -7,3 +7,26 @@
 .optimization-results form { margin-top: 1rem; }
 .optimization-results form input, .optimization-results form select { margin-bottom: .45rem; }
 .optimization-workspace .compact-mapping td { overflow-wrap: anywhere; }
+
+.optimization-workspace .mapping-entry small { display: block; line-height: 1.2; color: #425a68; }
+.optimization-workspace .mapping-entry[aria-label$=" Type"] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: .16em; }
+.optimization-workspace .mapping-worksheet { overflow-wrap: anywhere; }
+.optimization-workspace .compact-mapping :is(th,td) { padding-inline: .35rem; }
+.optimization-workspace .expanded-constraint { margin: 0; padding: 0; border: 0; font-size: .8rem; }
+.optimization-workspace .expanded-constraint ol { padding-inline-start: 1.3rem; }
+.optimization-workspace .optimization-results-row { grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 811px) {
+  .optimization-workspace .workspace-group[data-group="model"]:has(#configuration-content:not([hidden])):has(#economic-model-content:not([hidden])) > :is(.workspace-controls,.workspace-output) {
+    align-self: stretch;
+    align-content: stretch;
+    min-height: min(29rem, 75vh);
+    max-height: max(29rem, 78vh);
+  }
+  .optimization-workspace .workspace-controls > .configuration-panel { min-height: 0; overflow: auto; }
+  .optimization-workspace .workspace-output > section { min-height: 0; }
+  .optimization-workspace #economic-model-content > .sheet-scroll { flex: 1 1 24rem; min-height: 0; }
+}
+
+@media (min-width: 811px) {
+  .optimization-workspace .optimization-results-row { grid-row: 3; }
+}

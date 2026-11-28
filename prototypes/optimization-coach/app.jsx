@@ -12,17 +12,17 @@ import { compileModel } from './model.js';
 import { solveModel } from './solve-browser.js';
 import { renderResults } from './results.js';
 
-import Configuration, { MappingPrompt, cellId, newMapping, points } from './OptimizationConfiguration.jsx';
+import Configuration, { MappingPrompt, cellId, newMapping, parseRefs, points, qualified, refsOf } from './OptimizationConfiguration.jsx';
 const referenceFields = ['label','ref','left','right'];
 const numberOr = (value, fallback) => value.trim() ? Number(value) : fallback;
 
-function Results({ result }) {
+function Results({ result, primary }) {
   const container = useRef(null);
   useEffect(() => {
     const node = container.current;
-    if (result) renderResults(node, result.model, result.outcome);
+    if (result) renderResults(node, result.model, result.outcome, primary);
     return () => node.replaceChildren();
-  }, [result]);
+  }, [result, primary]);
   return <section hidden={!result} className="optimization-results" aria-label="Optimization results" aria-live="polite" ref={container}/>;
 }
 
@@ -87,15 +87,15 @@ function App() {
     const id = cellId(target);
     setSelected(current => extend ? current.some(item => item.id === id)
       ? current.filter(item => item.id !== id) : [...current, { id, ref }] : [{ id, ref }]);
-    if (ref) setNavigation({ ...ref });
+    if (ref) setNavigation({ ...refsOf(ref)[0] });
   }
   function begin(target) {
     if (editor) return;
     const value = config[target.key][target.index]?.[target.field];
     const ref = value && typeof value === 'object' ? value : null;
-    setEditor({ ...target, sheet: ref?.sheet ?? navigation?.sheet ?? book.sheets[0].name,
-      draft: ref?.range ?? String(value ?? '') });
-    if (ref) setNavigation({ ...ref });
+    setEditor({ ...target, sheet: refsOf(ref)[0]?.sheet ?? navigation?.sheet ?? book.sheets[0].name,
+      draft: ref ? refsOf(ref).map(qualified).join(', ') : String(value ?? '') });
+    if (ref) setNavigation({ ...refsOf(ref)[0] });
     setEditError('');
   }
   function confirm(event, input = editor) {
@@ -108,11 +108,17 @@ function App() {
         if (!value && (field === 'label' || field === 'right')) value = null;
         else {
           if (field === 'right' && /^[<>]/.test(value)) throw Error('Strict inequalities are unsupported. Choose ≤, ≥ or = in Operator.');
-          value = { sheet, range: value.replaceAll('$','').toUpperCase() };
-          const cells = points(value);
+          const refs = parseRefs(value, sheet, book.sheets);
+          const multiple = key === 'variables' && field === 'ref' ||
+            key === 'constraints' && field === 'left' && !config[key][index];
+          if (!multiple && refs.length !== 1) throw Error('Select one cell or contiguous range.');
+          const cells = refs.flatMap(points);
+          const cellKeys = cells.map(item => JSON.stringify([item.sheet,item.cell]));
+          if (new Set(cellKeys).size !== cellKeys.length) throw Error('The selection contains overlapping cells.');
+          value = multiple ? refs : refs[0];
           if ((key === 'objective' || field === 'label') && cells.length !== 1) throw Error('Select a single cell.');
           if (field === 'label') {
-            const label = book.sheets.find(item => item.name === sheet)?.cells[cells[0].cell]?.value;
+            const label = book.sheets.find(item => item.name === cells[0].sheet)?.cells[cells[0].cell]?.value;
             if (typeof label !== 'string' || !label.trim()) throw Error('Select a worksheet cell containing a label.');
           }
         }
@@ -120,7 +126,9 @@ function App() {
         throw Error('Enter a finite number or clear the bound.');
       }
       const rows = [...config[key]];
-      rows[index] = rows[index] ? { ...rows[index], [field]: value } : newMapping(key, book.sheets, value);
+      if (key === 'constraints' && field === 'left' && !rows[index]) {
+        rows.push(...refsOf(value).map(ref => newMapping(key, book.sheets, ref)));
+      } else rows[index] = rows[index] ? { ...rows[index], [field]: value } : newMapping(key, book.sheets, value);
       update({ ...config, [key]: rows });
       setEditor(null);
       if (value && typeof value === 'object') select(input, value, false);
@@ -128,11 +136,51 @@ function App() {
   }
   function changePrompt(patch, commit) {
     const next = { ...editor, ...patch };
-    if (patch.sheet) setNavigation({ sheet: patch.sheet });
+    if (patch.sheet && patch.sheet !== editor.sheet && !Object.hasOwn(patch, 'draft') && editor.draft.trim()) {
+      try {
+        const existing = parseRefs(editor.draft, editor.sheet, book.sheets);
+        if (existing.length > 1 || editor.key === 'variables' && editor.field === 'ref' ||
+            editor.key === 'constraints' && editor.field === 'left' && !config.constraints[editor.index]) {
+          next.draft = existing.map(qualified).join(', ');
+        }
+      } catch { /* Keep partially typed input editable. */ }
+    }
+    if (patch.sheet && !Object.hasOwn(patch, 'draft')) setNavigation({ sheet: patch.sheet });
     if (commit) confirm(null,next);
     else setEditor(next);
     setEditError('');
   }
+  function pick(ref, extend) {
+    const grouped = editor.key === 'variables' && editor.field === 'ref' ||
+      editor.key === 'constraints' && editor.field === 'left' && !config.constraints[editor.index];
+    if (!extend || !grouped) {
+      changePrompt({ sheet: ref.sheet, draft: ref.range });
+      return;
+    }
+    let current;
+    try { current = editor.draft.trim() ? parseRefs(editor.draft, editor.sheet, book.sheets) : []; }
+    catch (error) { setEditError(error.message); return; }
+    const keys = new Set(points(ref).map(item => JSON.stringify([item.sheet,item.cell])));
+    const has = item => keys.has(JSON.stringify([item.sheet,item.cell]));
+    const existing = current.flatMap(points);
+    const oldKeys = new Set(existing.map(item => JSON.stringify([item.sheet,item.cell])));
+    const additions = points(ref).filter(item => !oldKeys.has(JSON.stringify([item.sheet,item.cell])));
+    const selected = additions.length ? [...current, ...(additions.length === keys.size ? [ref] :
+      additions.map(item => ({ sheet: item.sheet, range: item.cell })))] :
+      current.flatMap(item => {
+        const cells = points(item);
+        const retained = cells.filter(cell => !has(cell));
+        return retained.length === cells.length ? [item] : retained.map(cell => ({ sheet: cell.sheet, range: cell.cell }));
+      });
+    changePrompt({ sheet: ref.sheet, draft: selected.map(item =>
+      item.sheet === ref.sheet ? item.range : qualified(item)).join(', ') });
+  }
+  const primary = config.objective[0]?.ref.sheet ?? book?.sheets[0].name;
+  let promptRefs = [];
+  if (editor && referenceFields.includes(editor.field) && editor.draft && book) {
+    try { promptRefs = parseRefs(editor.draft, editor.sheet, book.sheets); } catch { /* Incomplete input stays editable. */ }
+  }
+
   function workingSheets(edits) {
     return book.sheets.map(sheet => {
       const changes = edits.filter(item => item.sheet === sheet.name);
@@ -151,9 +199,9 @@ function App() {
       if (!objective) throw Error('Configure the objective first.');
       const model = compileModel(workingSheets(confirmed), {
         objective: objective.ref, direction: objective.direction,
-        variables: config.variables.map(row => ({ ...row.ref, type: row.type,
+        variables: config.variables.map(row => ({ refs: refsOf(row.ref), type: row.type,
           lower: row.type === 'binary' ? 0 : numberOr(row.lower, -Infinity), upper: row.type === 'binary' ? 1 : numberOr(row.upper, Infinity) })),
-        constraints: config.constraints.map(row => ({ name: row.label || row.left.range, left: row.left, relation: row.relation,
+        constraints: config.constraints.map(row => ({ name: (row.label && book.sheets.find(sheet => sheet.name === row.label.sheet)?.cells[row.label.range]?.value) || '', left: row.left, relation: row.relation,
           right: row.right })),
       });
       if (!optimize) {
@@ -195,7 +243,7 @@ function App() {
         <div className="workspace-group" data-group="model">
           <div className="workspace-controls">
             <Configuration config={config} sheets={book.sheets} editor={editor} begin={begin} select={select}
-              selected={selected.map(item => item.id)} invalid={invalid} remove={(key, index) =>
+              selected={selected.map(item => item.id)} primary={primary} invalid={invalid} remove={(key, index) =>
                 update({ ...config, [key]: config[key].filter((_, i) => i !== index) })}
               undo={undo} canUndo={Boolean(history.length)} pending={pending} validated={validated} run={run}>
               {editor && <MappingPrompt editor={editor} sheets={book.sheets} onChange={changePrompt} onConfirm={confirm}
@@ -204,10 +252,11 @@ function App() {
           </div>
           <div className="workspace-output">
             <Worksheet key={book.id} sheets={workingSheets([...confirmed, ...draft])} mapping={referenceFields.includes(editor?.field)}
-              navigation={navigation} highlights={selected.map(item => item.ref).filter(Boolean)}
-              onPick={value => changePrompt({ sheet: value.sheet, draft: value.range })}
+              navigation={navigation} highlights={editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
+              onPick={pick}
               onSheetChange={sheet => {
-                if (editor && referenceFields.includes(editor.field)) setEditor({ ...editor, sheet });
+                if (editor && referenceFields.includes(editor.field)) changePrompt({ sheet });
+                else setNavigation({ sheet });
               }}
               corrections={draft.length} onCorrection={(ref, value) => { setDraft([...draft, { ...ref, value }]); invalidate(); }}
               onUndo={() => { setDraft(draft.slice(0, -1)); invalidate(); }}
@@ -215,10 +264,9 @@ function App() {
               onConfirm={() => { setConfirmed([...confirmed, ...draft]); setDraft([]); invalidate(); }}/>
             {(confirmed.length > 0 || draft.length > 0) &&
               <p className="note">Worksheet formula cells show imported values. Optimization recalculates the mapped formulas with confirmed numeric edits.</p>}
-            {stale && <p role="status">Previous optimization results are stale. Validate and optimize again.</p>}
-            <Results result={stale ? null : result}/>
           </div>
         </div>
+        <div className="optimization-results-row">{stale && <p role="status">Previous optimization results are stale. Validate and optimize again.</p>}<Results result={stale ? null : result} primary={primary}/></div>
       </div>}
     </main>
   </>;
