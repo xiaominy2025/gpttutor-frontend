@@ -55,7 +55,7 @@ export function advisorPreview() {
         const upstream = await fetch('https://api.openai.com/v1/responses', {
           method:'POST', redirect:'error', signal:AbortSignal.timeout(25000),
           headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-          body:JSON.stringify({model,max_output_tokens:1100,store:false,
+          body:JSON.stringify({model,max_output_tokens:1500,store:false,
             input:advisorInput(value)}),
         });
         if (!upstream.ok) {

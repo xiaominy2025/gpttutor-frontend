@@ -1,3 +1,5 @@
+import { identifier } from './analysis.js';
+
 const significant = new Intl.NumberFormat('en-US',{maximumSignificantDigits:3});
 const compact = new Intl.NumberFormat('en-US',{minimumSignificantDigits:3,maximumSignificantDigits:3});
 const integer = new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
@@ -27,6 +29,14 @@ export function approximatePct(fraction) {
 }
 export const cleanLabel = label => label?.replace(/^Decision\s*:\s*/i,'');
 export const conditionLabel = row => cleanLabel(row.name) || (row.kind==='integrality' ? 'Whole-number requirement' : 'Unnamed constraint');
+export const conditionPriority = (row,assessment) =>
+  assessment?.economic?.some(item=>identifier(item)===identifier(row)) ? 0 :
+    row.binding || assessment?.candidates?.some(item=>identifier(item)===identifier(row)) ? 1 : 2;
+export const capacityAvailable = (row,assessment) => row.kind==='constraint' && row.utilization!=null &&
+  row.utilization<1 && conditionPriority(row,assessment)===2;
+export const unusedCapacity = (rows,assessment) => rows.filter(row=>capacityAvailable(row,assessment))
+  .sort((a,b)=>a.utilization-b.utilization)[0];
+export const capacityPercent = unused => unused>=.01 ? Math.round(unused*100)+'%' : pct(unused);
 export function infeasibilityNote(metrics) {
   if (metrics.feasible) return '';
   const reasons=metrics.violations.slice(0,3).map(row=>conditionLabel(row)+
@@ -45,6 +55,7 @@ export function advisorEvidence(result,assessment) {
   const point=item=>item && ({fraction:item.fraction,gain:item.gain,objective:item.objective,individualGain:item.individualGain});
   const selectedSamples=items=>items?.length ? [...new Set([0,Math.floor(items.length/2),items.length-1])]
     .map(index=>point(items[index])) : [];
+  const spare=unusedCapacity(metrics.rows,assessment);
   return {
     hasDiscreteDecisions:model.variables.some(item=>item.type!=='continuous'),
     originalFeasible:metrics.feasible, originalCalculatedObjective:outcome.baseline.objective,
@@ -54,6 +65,7 @@ export function advisorEvidence(result,assessment) {
     violations:metrics.violations.slice(0,8).map(row=>({...condition(row),relation:row.relation,amount:row.amount,actual:row.actual,limit:row.limit})),
     classification:assessment?.classification ?? 'unclear',
     primary:assessment?.primary ? condition(assessment.primary) : null,
+    availableCapacity:spare ? {...condition(spare),amount:spare.slack,fraction:1-spare.utilization} : null,
     illustrative:assessment?.illustrative ? condition(assessment.illustrative) : null,
     currentConditions:metrics.rows.slice(0,10).map(row=>({...condition(row),value:row.value,limit:row.limit,slack:row.slack,binding:row.binding})),
     economic:(assessment?.economic ?? []).slice(0,8).map(row=>({...condition(row),slack:row.slack,binding:row.binding})),
@@ -79,6 +91,5 @@ export function advisorFallback({evidence:e,direction,objective}) {
   const action=e.classification==='multiple' ? 'Compare options that ease the limits together. Check whether changing one resource would leave another limiting performance.' :
     e.classification==='single' && e.primary?.name ? 'Focus the first comparison on '+e.primary.name+' and check what it would cost to ease that limit.' :
     'Check which limits would materially change the outcome before committing resources.';
-  return [['Objectives',direction==='minimize' ? 'Find a feasible way to reduce '+objective+'.' : 'Improve '+objective+' from a feasible operating plan.'],
-    ['Analysis',current+' '+best+joint],['Human Judgment',action+' Compare implementation and operating costs, risks and expected benefits before committing.']];
+  return [['',current+' '+best+joint+'\n\n'+action+' Compare implementation and operating costs, risks and expected benefits before committing.']];
 }

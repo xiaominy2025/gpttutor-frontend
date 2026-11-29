@@ -517,7 +517,7 @@ function App() {
       const response = await fetch('/api/optimization/management-perspective', { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...context,
-          insights: findings(result.model,result.outcome,result.metrics,assessment,primary,result.variableLabels),
+          insights: findings(result.model,result.outcome,result.metrics,assessment,result.objectiveLabel),
           decisions: result.model.variables.slice(0,12).map((item,index) => ({
             label: (result.variableLabels[index] || item.cell).slice(0,120), original: item.original, optimized: result.outcome.optimized.variables[index] })) }) });
       const body = await response.json().catch(()=>null);

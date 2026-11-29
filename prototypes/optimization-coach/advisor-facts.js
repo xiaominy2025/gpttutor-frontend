@@ -1,6 +1,6 @@
-import { fmt, pct, sameValue } from './management.js';
+import { capacityPercent, fmt, pct, sameValue } from './management.js';
 
-export function advisorFacts({evidence:e,direction}) {
+export function advisorFacts({evidence:e,direction,objective}) {
   const facts={};
   const add=(key,text)=>{ facts[key]=text; };
   const action=direction==='minimize' ? 'lowered the modeled cost' : 'improved the modeled outcome';
@@ -13,10 +13,13 @@ export function advisorFacts({evidence:e,direction}) {
   } else {
     const details=e.violations?.map(item=>item.name+': '+(item.relation==='<=' ? 'above the limit by ' :
       item.relation==='>=' ? 'below the minimum by ' : 'off target by ')+fmt(item.amount));
-    add('originalFeasibility','The original plan is infeasible.'+
-      (details?.length ? ' '+details.join('. ')+'.' : ''));
+    add('originalFeasibility',details?.length ? 'The original plan violates its requirements ('+details.join(', ')+').' :
+      'The original plan is infeasible.');
   }
-  add('bestOutcome','The best feasible modeled '+(direction==='minimize' ? 'cost' : 'outcome')+' is '+fmt(e.optimalObjective)+'.');
+  add('bestOutcome',objective ? 'Under current limits, the best feasible value for '+objective+' is '+fmt(e.optimalObjective)+'.' :
+    'The best feasible modeled '+(direction==='minimize' ? 'cost' : 'outcome')+' is '+fmt(e.optimalObjective)+'.');
+  if (e.availableCapacity?.fraction>0) add('availableCapacity','About '+capacityPercent(e.availableCapacity.fraction)+
+    ' of '+e.availableCapacity.name+' remains unused under the optimized plan.');
   const sample=(key,point,subject)=>{
     if (point?.gain>0) add(key,'At '+pct(point.fraction)+' relaxation, '+subject+' '+action+' by '+fmt(point.gain)+'.');
   };

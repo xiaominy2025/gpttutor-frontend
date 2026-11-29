@@ -42,3 +42,20 @@ export const cases=[
   make('unclear','Which resource should we investigate before making capital commitments?',{
     originalCalculatedObjective:100,improvement:0,classification:'unclear',economic:[]}),
 ];
+
+// Fictional integer production model: margin = 40,000x, starting x = 108,
+// labor x <= 100.8, line x <= 101 or 142. Both current optima are x = 100.
+const assetQuestion='Which operating investments could improve profit?';
+for (const single of [false,true]) {
+  const capacity=single ? 142 : 101;
+  const currentConditions=[{...staff,limit:100.8,value:100,slack:.8,binding:false},{...line,limit:capacity,value:100,slack:capacity-100,binding:false}];
+  const violations=[{...staff,relation:'<=',amount:7.2},...(!single ? [{...line,relation:'<=',amount:7}] : [])];
+  cases.push(make(single ? 'production-single' : 'production-joint',assetQuestion,{
+    originalFeasible:false,originalCalculatedObjective:4320000,optimalObjective:4000000,improvement:null,violations,
+    hasDiscreteDecisions:true,classification:single ? 'single' : 'multiple',primary:single ? staff : null,
+    currentConditions,economic:single ? [staff] : [staff,line],illustrative:staff,
+    availableCapacity:single ? {...line,amount:42,fraction:42/142} : null,
+    bestIndividual:single ? point(.08,320000,4320000) : point(.02,40000,4040000),
+    ...(single ? {} : {coordinatedGroup:[staff,line],bestCoordinated:{...point(.08,320000,4320000),individualGain:40000}}),
+  },'maximize','Production profit'));
+}

@@ -5,10 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { JSDOM } from 'jsdom';
 
-const server=await createServer({configFile:false,optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,ws:false}});
+const server=await createServer({configFile:false,css:{postcss:{plugins:[]}},optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,ws:false}});
 after(()=>server.close());
 
-const {ResponseChart,findings}=await server.ssrLoadModule('/AnalysisPanels.jsx');
+const {ResponseChart,findings,ConstraintCards}=await server.ssrLoadModule('/AnalysisPanels.jsx');
 const {default:AdvisorNarrative}=await server.ssrLoadModule('/AdvisorNarrative.jsx');
 const {default:Worksheet}=await server.ssrLoadModule('/Worksheet.jsx');
 const {printReport}=await server.ssrLoadModule('/exports.jsx');
@@ -46,9 +46,36 @@ test('insights communicate tested gain and the interaction of limits',()=>{
   assert.doesNotMatch(notes.join(' '),/experiment|observed endpoint/);
 });
 
-test('shared workspace and print narrative renders paragraphs and emphasis as safe text',()=>{
-  const markup=make(AdvisorNarrative,{sections:[['Objectives','Compare **automation**.\n\nStart with *a pilot* and check <capacity>.']]});
-  assert.equal(markup,'<article><h3>Objectives</h3><p>Compare <strong>automation</strong>.</p><p>Start with <em>a pilot</em> and check &lt;capacity&gt;.</p></article>');
+test('constraint order and semantic color preserve actual usage and decision bounds',()=>{
+  const condition=(item,index,value,limit,binding=false)=>({...item,kind:'constraint',index,value,limit,
+    slack:limit-value,binding,utilization:value/limit,relation:'<='});
+  const production=condition(output,0,23288,33000);
+  const near=condition({name:'Inspection minimum',ref:{sheet:'Model',cell:'C1'}},2,10,10,true);
+  const staff=condition(labor,1,237598.9,237600);
+  const low={name:'Minimum',ref:{sheet:'Model',cell:'D1'},kind:'lower',index:0,value:3,limit:1,slack:2};
+  const high={...low,name:'Maximum',kind:'upper',limit:5};
+  const metrics={feasible:true,rows:[production,staff,near,low,high]};
+  const single={classification:'single',primary:staff,economic:[staff],candidates:[staff]};
+  const html=make(ConstraintCards,{metrics,assessment:single,primary:'Model',variableLabels:['Custom plan']});
+  const doc=new JSDOM(html).window.document;
+  const cards=[...doc.querySelectorAll('article')];
+  assert.deepEqual(cards.map(card=>card.dataset.conditionTone),['bottleneck','neutral','available','neutral']);
+  assert.match(cards[0].textContent,/Direct labor.*Bottleneck/);
+  assert.equal(cards[2].querySelector('meter').value,23288/33000);
+  assert.match(cards[3].textContent,/Custom plan.*Min 1.*3 optimal.*Max 5/);
+  assert.ok(cards[3].querySelector('.bound-track span').getAttribute('style').includes('50%'));
+  const joint=make(ConstraintCards,{metrics,assessment:{economic:[staff,production]},primary:'Model'});
+  assert.deepEqual([...new JSDOM(joint).window.document.querySelectorAll('article')].map(card=>card.dataset.conditionTone),
+    ['bottleneck','bottleneck','neutral','neutral']);
+  const notes=findings({direction:'maximize'},{baseline:{objective:50},optimized:{objective:60}},metrics,single,'profit');
+  assert.match(notes[0],/achievable profit is 60/);
+  assert.match(notes[1],/About 29% of Total units remains unused.*focus first on Direct labor/);
+});
+
+test('new narrative has no headings, and historical sections remain readable',()=>{
+  const markup=make(AdvisorNarrative,{sections:[['','Compare **automation**.\n\nStart with *a pilot* and check <capacity>.']]});
+  assert.equal(markup,'<article><p>Compare <strong>automation</strong>.</p><p>Start with <em>a pilot</em> and check &lt;capacity&gt;.</p></article>');
+  assert.match(make(AdvisorNarrative,{sections:[['Objectives','Preserve history.']]}),/<h3>Objectives<\/h3>/);
 });
 
 test('both worksheet views use three semantic roles, and every optimized decision is emphasized',()=>{
@@ -89,9 +116,9 @@ test('PDF print document uses the same chart, narrative semantics and insights',
   };
   try {
     await printReport({book:{name:'Example.xlsx'},result,assessment:{...assessment,economic:[]},
-      advisor:{sections:[['Human Judgment','Compare **automation**.\n\nTry *a pilot*.']]},actions:''});
+      advisor:{sections:[['','Compare **automation**.\n\nTry *a pilot*.']]},actions:''});
     assert.match(printed,/Coordinated \+5.02M at 8.36%/);
-    assert.match(printed,/<h3>Human Judgment<\/h3><p>Compare <strong>automation<\/strong>.<\/p><p>Try <em>a pilot<\/em>.<\/p>/);
+    assert.match(printed,/<article><p>Compare <strong>automation<\/strong>.<\/p><p>Try <em>a pilot<\/em>.<\/p>/);
     assert.doesNotMatch(printed,/\*\*automation\*\*/);
     await printReport({book:{name:'Example.xlsx'},result,assessment:{...assessment,economic:[]},
       advisor:{fallback:[['Human Judgment','Evaluate options.']]},actions:'Review feasibility.'});

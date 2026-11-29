@@ -7,6 +7,7 @@ import { compileModel } from './model.js';
 import { solveModel } from './solver.js';
 import { analyze, explore } from './analysis.js';
 import { readWorkbook } from './workbook.js';
+import { openProject, serializeProject } from './project.js';
 
 globalThis.DOMParser = new JSDOM().window.DOMParser;
 const folder = process.env.OPTIMIZATION_BENCHMARKS;
@@ -16,6 +17,19 @@ const row = (sheet, left, relation, right) => ({
   right: typeof right === 'number' ? right : select(sheet, right),
 });
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-5, actual + ' != ' + expected);
+
+test('project save and open preserve current narrative and historical sections',()=>{
+  const book={name:'Example.xlsx',bytes:holdoutWorkbook()};
+  const config={objective:[],variables:[],constraints:[]};
+  const current=[['','Evaluate available capacity.\n\nStart with a pilot.']];
+  const historical=[['Objectives','Plan.'],['Analysis','Compare.'],['Human Judgment','Decide.']];
+  for (const advisor of [{sections:current},{previous:historical}]) {
+    const restored=openProject(serializeProject(book,config,[],'Owner action',advisor,'Reduce cost'));
+    assert.deepEqual(restored.previousAdvice,advisor.sections ?? advisor.previous);
+    assert.equal(restored.actions,'Owner action');
+    assert.equal(restored.managementObjective,'Reduce cost');
+  }
+});
 
 test('two-variable benchmark matches an independently enumerated LP optimum', { skip: !folder }, async () => {
   const sheets = readWorkbook(readFileSync(folder + '/LP model.xlsx'));

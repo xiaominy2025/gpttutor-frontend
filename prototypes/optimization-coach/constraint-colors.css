@@ -1,0 +1,21 @@
+.constraint-card {
+  --condition-color: #677683;
+  print-color-adjust: exact;
+}
+.constraint-card[data-condition-tone="bottleneck"] { --condition-color: #945409; }
+.constraint-card[data-condition-tone="available"] { --condition-color: #087167; }
+.constraint-card header { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.constraint-card header strong { color: var(--condition-color); }
+.constraint-card meter { appearance: none; }
+.constraint-card meter::-webkit-meter-bar {
+  height: 100%;
+  border: 0;
+  border-radius: .25rem;
+  background: #e4ebef;
+}
+.constraint-card meter::-webkit-meter-optimum-value {
+  background: var(--condition-color);
+  border-radius: .25rem;
+}
+.constraint-card meter::-moz-meter-bar { background: var(--condition-color); }
+.constraint-card .bound-track span { background: var(--condition-color); border-color: var(--condition-color); }

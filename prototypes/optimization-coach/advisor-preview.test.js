@@ -8,13 +8,12 @@ import { cases } from './advisor-eval/cases.mjs';
 
 const request=id=>cases.find(item=>item.id===id).request;
 const draft=(analysis,human='Compare implementation costs before committing.')=>
-  'Objectives\nImprove operations.\nAnalysis\n'+analysis+'\nHuman Judgment\n'+human;
+  'Improve operations. '+analysis+'\n\n'+human;
 
 test('normalizes headings, wrapping fences, marker emphasis, and paragraph breaks',()=>{
   const text='~~~markdown\n## **Objectives**\nImprove operations.\n\n**Analysis:**\n**{{bestOutcome}}**.\n\n### human judgment:\n*Compare implementation costs first.*\n~~~'.replaceAll('~~~','\x60\x60\x60');
   assert.deepEqual(validateAdvice(text,request('interacting')),[
-    ['Objectives','Improve operations.'],['Analysis','The best feasible modeled outcome is 2.00M.'],
-    ['Human Judgment','*Compare implementation costs first.*'],
+    ['','Improve operations.\n\nUnder current limits, the best feasible value for Operating margin is 2.00M.\n\n*Compare implementation costs first.*'],
   ]);
 });
 
@@ -23,18 +22,18 @@ test('matches each referenced amount and fraction to its own verified operating 
   const input=JSON.parse(advisorInput(e)[1].content);
   assert.equal(input.evidence.bestCoordinated.fraction,.2);
   assert.ok(!Object.hasOwn(input.evidence,'originalCalculatedObjective'));
-  assert.match(validateAdvice(draft(input.factSentences['{{jointLimits}}']),e)[1][1],/400K/);
-  assert.match(validateAdvice(draft('The best feasible modeled outcome is 2.00M\nCompare both limits.'),e)[1][1],/2.00M\./);
-  assert.match(validateAdvice(draft('The joint trial suggests an opportunity:\n{{jointLimits}}'),e)[1][1],/400K/);
-  assert.match(validateAdvice(draft('{{jointLimits}}\nThe 20.0% trial covers both limits.'),e)[1][1],/That trial covers both limits/);
+  assert.match(validateAdvice(draft(input.factSentences['{{jointLimits}}']),e)[0][1],/400K/);
+  assert.match(validateAdvice(draft(input.factSentences['{{bestOutcome}}'].slice(0,-1)+'\nCompare both limits.'),e)[0][1],/2.00M\./);
+  assert.match(validateAdvice(draft('The joint trial suggests an opportunity:\n{{jointLimits}}'),e)[0][1],/400K/);
+  assert.match(validateAdvice(draft('{{jointLimits}}\nThe 20.0% trial covers both limits.'),e)[0][1],/That trial covers both limits/);
   assert.throws(()=>validateAdvice(draft('{{jointLimits}}\nThe 5% trial covers both limits.'),e),{rule:'unreferenced_quantity'});
-  assert.match(validateAdvice(draft('{{originalFeasibility}} {{oneLimit}} {{jointLimits}}'),e)[1][1],
-    /infeasible.*5%.*100K.*20%.*400K/);
+  assert.match(validateAdvice(draft('{{originalFeasibility}} {{oneLimit}} {{jointLimits}}'),e)[0][1],
+    /violates.*5%.*100K.*20%.*400K/);
   assert.throws(()=>validateAdvice(draft('Labor alone produces {{jointLimits}}'),e),{rule:'fact_reference'});
   assert.throws(()=>validateAdvice(draft('{{oneLimit}}'),request('unclear')),{rule:'fact_reference'});
   assert.throws(()=>validateAdvice(draft('Invest 400K in automation.'),e),{rule:'unreferenced_quantity'});
   assert.throws(()=>validateAdvice(draft('Automation will generate guaranteed savings.'),e),{rule:'unsupported_certainty'});
-  assert.equal(validateAdvice(draft('A trial is not a guarantee that a lease will deliver the same gain.'),e).length,3);
+  assert.equal(validateAdvice(draft('A trial is not a guarantee that a lease will deliver the same gain.'),e).length,1);
 });
 
 test('local Simple LP acceptance keeps feasible profit separate from both relaxation gains',()=>{
@@ -42,10 +41,10 @@ test('local Simple LP acceptance keeps feasible profit separate from both relaxa
     originalFeasible:false,optimalObjective:59700389.1,classification:'multiple',
     violations:[{name:'Direct labor',relation:'<=',amount:2400}],
     illustrative:{name:'Direct labor'},coordinatedGroup:[{name:'Direct labor'},{name:'Production capacity'}],
-    bestIndividual:{fraction:.0101246,gain:359610.9},bestCoordinated:{fraction:.0836094,gain:5016654},
+    bestIndividual:{fraction:.0101246,gain:359610.9},bestCoordinated:{fraction:.08,gain:4800179.1},
   }};
-  const [,analysis]=validateAdvice(draft('{{originalFeasibility}} {{bestOutcome}} {{oneLimit}} {{jointLimits}}'),local);
-  assert.match(analysis[1],/infeasible.*2.40K.*59.7M.*1.01%.*360K.*8.36%.*5.02M/);
+  const [analysis]=validateAdvice(draft('{{originalFeasibility}} {{bestOutcome}} {{oneLimit}} {{jointLimits}}'),local);
+  assert.match(analysis[1],/violates.*2.40K.*59.7M.*1.01%.*360K.*8%.*4.80M/);
   assert.throws(()=>validateAdvice(draft('{{currentPlanGain}}'),local),{rule:'fact_reference'});
 });
 
@@ -56,23 +55,30 @@ test('rejects explicit feasibility and bottleneck contradictions, while allowing
   assert.throws(()=>validateAdvice(draft('Labor is the only bottleneck.'),e),{rule:'bottleneck_classification'});
   assert.throws(()=>validateAdvice(draft('Labor is a dominant bottleneck.'),request('unclear')),{rule:'bottleneck_classification'});
   assert.throws(()=>validateAdvice(draft('The Inspection requirement is the primary bottleneck.'),request('irrelevant-binding')),{rule:'unsupported_bottleneck'});
-  assert.equal(validateAdvice(draft('Both limits can hold back gains.','Compare automation with an equipment upgrade and flexible staffing.'),e).length,3);
+  assert.equal(validateAdvice(draft('Both limits can hold back gains.','Compare automation with an equipment upgrade and flexible staffing.'),e).length,1);
+  assert.match(validateAdvice(draft('{{availableCapacity}}'),request('production-single'))[0][1],/About 30% of Line throughput remains unused/);
+  assert.throws(()=>validateAdvice(draft('{{availableCapacity}}'),request('production-joint')),{rule:'fact_reference'});
+  const normalized=validateAdvice('Focus on staff: the original schedule is not feasible. {{originalFeasibility}} '+
+    'Consider modeled upside, not a guaranteed return: {{oneLimit}}',request('production-single'))[0][1];
+  assert.match(normalized,/Focus on staff\. The original plan violates its requirements/);
+  assert.doesNotMatch(normalized,/original schedule is not feasible/);
+  assert.match(normalized,/not a guaranteed return\. At 8% relaxation/);
 });
 
 test('provider output distinguishes malformed and acceptable messages',()=>{
   assert.throws(()=>advisorOutput({status:'incomplete'}),{category:'format'});
-  assert.throws(()=>validateAdvice('Analysis\nAn incomplete response.',request('single')),{category:'format'});
+  assert.throws(()=>validateAdvice('## Unexpected heading\nAn incomplete response.',request('single')),{category:'format'});
   assert.equal(advisorOutput({status:'completed',output:[{type:'message',role:'assistant',content:[
     {type:'output_text',text:draft('{{bestOutcome}}')},
   ]}]}),draft('{{bestOutcome}}'));
 });
 
 test('a verified management summary works for all representative evidence types',()=>{
-  for (const {request:e} of cases) assert.equal(advisorFallback(e).length,3);
-  assert.match(advisorFallback(request('infeasible'))[1][1],/misses at least one requirement/);
-  assert.match(advisorFallback(request('already-optimal'))[1][1],/already achieves/);
-  assert.match(advisorFallback(request('interacting'))[2][1],/ease the limits together/);
-  assert.match(advisorFallback(request('minimize'))[0][1],/reduce Purchasing cost/);
+  for (const {request:e} of cases) assert.equal(advisorFallback(e).length,1);
+  assert.match(advisorFallback(request('infeasible'))[0][1],/misses at least one requirement/);
+  assert.match(advisorFallback(request('already-optimal'))[0][1],/already achieves/);
+  assert.match(advisorFallback(request('interacting'))[0][1],/ease the limits together/);
+  assert.match(advisorFallback(request('minimize'))[0][1],/Purchasing cost/);
 });
 
 test('local middleware separates configuration, network, format and factual outcomes',async t=>{
@@ -111,5 +117,5 @@ test('local middleware separates configuration, network, format and factual outc
   fetch.mock.mockImplementation(async()=>message(draft('The original plan is infeasible.')));
   assert.equal((await send()).category,'facts');
   fetch.mock.mockImplementation(async()=>message(draft('{{bestOutcome}}')));
-  assert.match((await send()).sections[1][1],/100/);
+  assert.match((await send()).sections[0][1],/100/);
 });

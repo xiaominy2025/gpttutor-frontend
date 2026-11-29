@@ -9,6 +9,7 @@ import { BottleneckAssessment, bottleneckSummary, ConstraintCards, findings, opp
 import { fmt, infeasibilityNote, quantity, sameValue } from './management.js';
 import { recalculate } from './model.js';
 import AdvisorNarrative from './AdvisorNarrative.jsx';
+import constraintColors from './constraint-colors.css?raw';
 
 function reportTables({ result, assessment, primary }) {
   const { model, outcome, metrics, objectiveLabel, variableLabels } = result;
@@ -97,6 +98,7 @@ export async function printReport(snapshot) {
   node(doc.head,'style',`@page{margin:16mm}body{font:11pt/1.45 system-ui;color:#182839}h1,h2{color:#07655c}h2{margin:18pt 0 6pt}
     table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:4pt;border-bottom:1px solid #d5e0e6}
     tr{break-inside:avoid}th:first-child,td:first-child{width:43%}th:not(:first-child),td:not(:first-child){text-align:right}h2,h3{break-after:avoid}p{white-space:pre-wrap;overflow-wrap:anywhere}figure{margin:0;break-inside:avoid}svg{width:100%;max-height:230px}.constraint-card{break-inside:avoid;border:1px solid #d5e0e6;border-radius:4px;padding:5pt;margin:4pt 0}.constraint-card p{margin:3pt 0}.constraint-card header small{display:block}.bound-track{position:relative;height:4px;border-top:1px solid #6c868f;margin:7pt 3pt}.bound-track span{position:absolute;width:8px;height:8px;border:2px solid #087167;border-radius:50%;top:50%;transform:translate(-50%,-50%);background:#087167}.relaxation-chart figcaption span,.relaxation-chart figcaption small{display:block}.chart-note{font-size:11px;font-weight:bold}.economic-limits{padding:0;list-style:none}.economic-limits li{display:flex;justify-content:space-between;gap:10pt;border-bottom:1px solid #d5e0e6;margin-bottom:4pt}.economic-limits small{display:block}.constraint-card meter{width:100%;height:10pt}.constraint-card[data-economic]{border-left:3px solid #087167}`);
+  node(doc.head,'style',constraintColors);
   node(doc.body,'h1','Optimization Decision Report');
   node(doc.body,'p','Economic model · '+book.name);
   for (const [title,rows] of reportTables(snapshot)) {
@@ -149,7 +151,7 @@ export async function printReport(snapshot) {
 
   }
   node(doc.body,'h2','Discover Insights');
-  findings(result.model,result.outcome,result.metrics,assessment,primary,result.variableLabels).forEach(text=>node(doc.body,'p',text));
+  findings(result.model,result.outcome,result.metrics,assessment,result.objectiveLabel).forEach(text=>node(doc.body,'p',text));
   if (managementObjective?.trim()) { node(doc.body,'h2','Management objective'); node(doc.body,'p',managementObjective); }
   if (advisor.sections || advisor.fallback) {
     node(doc.body,'h2',advisor.sections ? 'AI Management Advisor' : 'Management summary (non-AI fallback)');

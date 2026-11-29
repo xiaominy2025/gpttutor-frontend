@@ -42,7 +42,8 @@ export function openProject(text) {
         return Boolean(source) && (source.formula !== undefined || Number.isFinite(source.value)) &&
           (Number.isFinite(item.value) || typeof item.formula === 'string' && item.formula.trim() && item.formula.length <= 2048);
       })) throw Error('Project contains unsupported workbook edits or mappings.');
-  const previousAdvice = Array.isArray(data.previousAdvice) && data.previousAdvice.length === 3 &&
+  const previousAdvice = Array.isArray(data.previousAdvice) &&
+    (data.previousAdvice.length === 3 || data.previousAdvice.length === 1 && data.previousAdvice[0]?.[0] === '') &&
     data.previousAdvice.every(item => Array.isArray(item) && item.length === 2 &&
       item.every(part => typeof part === 'string' && part.length <= 5000)) ? data.previousAdvice : null;
   return { book: { name: data.title, bytes, sheets }, config, confirmed: data.confirmed, actions: data.actions, managementObjective: data.managementObjective ?? '', previousAdvice };

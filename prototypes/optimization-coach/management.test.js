@@ -44,6 +44,6 @@ test('infeasible original provides exact violations and no achievement compariso
 test('Advisor inserts a verified, rounded outcome without accepting free-form amounts',()=>{
   const evidence={evidence:{originalFeasible:false,optimalObjective:59700389.1}};
   const text='Objectives\nPlan capacity.\nAnalysis\n{{bestOutcome}}\nHuman Judgment\nReview implementation cost.';
-  assert.match(validateAdvice(text,evidence)[1][1],/59.7M/);
+  assert.match(validateAdvice(text,evidence)[0][1],/59.7M/);
   assert.throws(()=>validateAdvice(text.replace('{{bestOutcome}}','60.7M is achievable.'),evidence),/evidence check/);
 });

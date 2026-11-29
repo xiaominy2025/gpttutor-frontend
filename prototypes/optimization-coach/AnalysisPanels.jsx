@@ -1,8 +1,9 @@
 import React from 'react';
+import './constraint-colors.css';
 import AdvisorNarrative from './AdvisorNarrative.jsx';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { PanelHeading } from './scenario-ui/PanelHeading.jsx';
-import { conditionLabel, fmt, infeasibilityNote, operational, pct, quantity, sameValue } from './management.js';
+import { capacityAvailable, capacityPercent, conditionLabel, conditionPriority, fmt, infeasibilityNote, operational, pct, quantity, sameValue, unusedCapacity } from './management.js';
 import { address, identifier, improvement, rowName } from './analysis.js';
 
 const clean = label => label?.replace(/^Decision\s*:\s*/i,'');
@@ -19,35 +20,39 @@ export function opportunity(assessment) {
   if (!assessment) return 'The relaxation response is being assessed.';
   const focused=assessment.response?.at(-1);
   const together=assessment.coordinated?.at(-1);
+  const resource=assessment.illustrative ?? assessment.primary;
+  const group=new Intl.ListFormat('en').format((assessment.group ?? []).map(conditionLabel));
   const parts=[];
   if (focused?.gain>0) {
-    parts.push('Easing one limit by '+pct(focused.fraction)+' improved the modeled outcome by '+fmt(focused.gain)+
+    parts.push('Easing '+(resource ? conditionLabel(resource) : 'the individual limit')+' by '+pct(focused.fraction)+' improved the modeled outcome by '+fmt(focused.gain)+
       (assessment.observed ? ', capturing nearly all the gain seen from that change alone.' : '.'));
   }
   if (!assessment.observed && focused?.gain>0 && assessment.furtherPrimary) parts.push('Easing that limit further may offer additional gains.');
-  if (together?.gain>0) parts.push('Easing the limits together by '+pct(together.fraction)+' improved the modeled outcome by '+
-    fmt(together.gain)+(together.individualGain==null ? '.' :
-      ', '+fmt(together.gain-together.individualGain)+' more than easing one limit by the same percentage.'));
+  if (together?.gain>0) parts.push('Easing '+(group || 'the limits')+' together by '+pct(together.fraction)+' improved the modeled outcome by '+
+    fmt(together.gain)+'.'+(!assessment.coordinatedObserved ? ' Further coordinated gains may be possible.' : ''));
   return parts.join(' ') || assessment.reason || 'The tested changes did not establish an improvement.';
 }
 
-function constraintNarrative(assessment) {
+function constraintNarrative(assessment,metrics) {
   if (!assessment?.economic?.length) return assessment?.reason || 'The available tests have yet to identify a clear economic bottleneck.';
   const names=[...new Set(assessment.economic.map(conditionLabel))];
   const primary=assessment.primary && conditionLabel(assessment.primary);
-  return primary ? primary+' offers the clearest opportunity under current conditions.' :
+  const spare=unusedCapacity(metrics.rows ?? [],assessment);
+  return primary ? primary+' is the practical bottleneck under current conditions.'+
+    (spare ? ' About '+capacityPercent(1-spare.utilization)+' of '+conditionLabel(spare)+' remains unused, so focus first on '+primary+' to make better use of existing capacity.' : '') :
     new Intl.ListFormat('en').format(names)+' limit performance together. Easing one limit can leave the other limits holding back gains.';
 }
 
-export function findings(model,outcome,metrics,assessment) {
+export function findings(model,outcome,metrics,assessment,objectiveLabel) {
   if (!outcome.optimized) return [];
   const original=outcome.baseline.objective, optimal=outcome.optimized.objective;
-  const outcomeText='The '+(model.direction==='minimize' ? 'lowest' : 'highest')+' achievable objective is '+fmt(optimal)+'.';
+  const objective=clean(objectiveLabel)?.trim();
+  const outcomeText='The '+(model.direction==='minimize' ? 'lowest' : 'highest')+' achievable '+(objective || 'objective')+' is '+fmt(optimal)+'.';
   const comparison=metrics.feasible ? sameValue(original,optimal) ?
     'The confirmed original plan already achieves the optimum.' :
     'That improves on the original plan by '+fmt(improvement(model,original,optimal))+'.' :
-    infeasibilityNote(metrics);
-  return [outcomeText+' '+comparison,constraintNarrative(assessment),opportunity(assessment)];
+    infeasibilityNote(metrics)+' Use the feasible optimized plan as the baseline for evaluating expansion.';
+  return [outcomeText+' '+comparison,constraintNarrative(assessment,metrics),opportunity(assessment)];
 }
 const questions=['What is the best achievable outcome under my current constraints?',
   'Which constraints are limiting my performance?','How much could I improve performance by relaxing the limiting constraints?'];
@@ -59,32 +64,36 @@ function Table({heads,rows}) {
 function Panel({id,title,open,toggle,children}) {
   return <section><PanelHeading id={id} title={title} open={open} toggle={toggle}/><div id={id} hidden={!open}>{children}</div></section>;
 }
-const role = (row,assessment) => assessment?.primary && identifier(row)===identifier(assessment.primary) ?
-  'Bottleneck' : assessment?.economic?.some(item=>identifier(item)===identifier(row)) ?
-    'Bottleneck' : row.structural ? 'Structural domain' : row.binding ? 'At limit' :
-      row.relation==='<=' ? 'Available capacity' : 'Within limits';
+const role = (row,assessment) => conditionPriority(row,assessment)===0 ? 'Bottleneck' :
+  row.structural ? 'Structural domain' : row.binding ? 'At limit' : conditionPriority(row,assessment)===1 ? 'Near limit' :
+    capacityAvailable(row,assessment) ? 'Available capacity' : 'Within limits';
 
 export function ConstraintCards({metrics,assessment,primary,variableLabels=[]}) {
-  const resources=metrics.rows.filter(row=>row.kind==='constraint');
   const bounds=Map.groupBy(metrics.rows.filter(row=>row.kind!=='constraint'),row=>row.index);
+  const cards=[...metrics.rows.filter(row=>row.kind==='constraint').map(row=>[row]),...bounds.values()]
+    .map(rows=>({rows,priority:Math.min(...rows.map(row=>conditionPriority(row,assessment)))}))
+    .sort((a,b)=>a.priority-b.priority);
   const tooltip=row=>(row.binding ? 'Mathematically binding' : 'Mathematically nonbinding')+' · Slack '+fmt(row.slack);
   const status=row=><strong title={tooltip(row)}>{role(row,assessment)}</strong>;
   return <div className="constraint-cards">
-    {resources.map(row=><article className="constraint-card" key={identifier(row)} title={tooltip(row)}>
+    {cards.map(({rows,priority})=>{
+      const row=rows[0];
+      const tone=priority===0 ? 'bottleneck' : capacityAvailable(row,assessment) ? 'available' : 'neutral';
+      if (row.kind==='constraint') return <article className="constraint-card" data-condition-tone={tone} key={identifier(row)} title={tooltip(row)}>
       <header><span>{clean(row.name) || address(row.ref,primary)}
         {row.name && <small>{address(row.ref,primary)}</small>}</span>{status(row)}</header>
       {row.utilization!=null && <meter min="0" max="1" value={row.utilization} aria-label={'Utilization of '+rowName(row,primary)}/>}
       <p>{operational(row.value)} {row.utilization!=null ? '/' : ({'<=':'≤','>=':'≥','=':'='})[row.relation]} {operational(row.limit)} · {
         row.relation==='=' ? 'Residual '+operational(Math.abs(row.slack)) : row.relation==='>=' ?
           'Above minimum '+operational(row.slack) : operational(row.slack)+' remaining'}</p>
-    </article>)}
-    {[...bounds].map(([index,rows])=>{
+    </article>;
+      const {index}=row;
       const lower=rows.find(row=>row.kind==='lower'),upper=rows.find(row=>row.kind==='upper');
       const item=rows[0], ranged=lower && upper && upper.limit>lower.limit;
       const fill=ranged ? Math.max(0,Math.min(100,(item.value-lower.limit)*100/(upper.limit-lower.limit))) : 0;
-      return <article className="constraint-card" key={'bound-'+index}>
+      return <article className="constraint-card" data-condition-tone={tone} key={'bound-'+index}>
         <header><span>{clean(variableLabels[index]) || 'Decision variable'}<small>{address(item.ref,primary)}{item.structural ? ' · Structural domain' : ''}</small></span>
-          {rows.filter(row=>role(row,assessment).includes('bottleneck')).map(row=><span key={identifier(row)}>{status(row)}</span>)}</header>
+          {status(rows.find(row=>conditionPriority(row,assessment)===priority))}</header>
         {ranged && <div className="bound-track" role="img" aria-label={operational(item.value)+' between '+operational(lower.limit)+' and '+operational(upper.limit)}>
           <span style={{left:fill+'%'}}/></div>}
         <p>{lower ? 'Min '+operational(lower.limit) : 'No minimum'} · <strong>{operational(item.value)} optimal</strong> · {upper ? 'Max '+operational(upper.limit) : 'No maximum'}</p>
@@ -177,7 +186,7 @@ export default function AnalysisPanels({result,assessment,analysisStatus,primary
   const solution=outcome?.optimized;
   const gain=solution && (sameValue(outcome.baseline.objective,solution.objective) ? 0 : improvement(model,outcome.baseline.objective,solution.objective));
   const percent=solution && metrics.feasible && outcome.baseline.objective>0 ? gain/outcome.baseline.objective : null;
-  const insights=solution ? findings(model,outcome,metrics,assessment,primary,variableLabels) : [];
+  const insights=solution ? findings(model,outcome,metrics,assessment,objectiveLabel) : [];
   const pair={results:'results',constraints:'results',assessment:'debottleneck',debottleneck:'debottleneck',insights:'advisor',advisor:'advisor'};
   const panel=(key,title,children)=><Panel id={'optimization-'+key} title={title} open={open[pair[key]]} toggle={()=>toggle(pair[key])}>{children}</Panel>;
   const heads=['Label / Cell','Original','Optimized','Change'];
