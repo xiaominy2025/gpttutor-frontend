@@ -289,10 +289,8 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       {variableBatch ? variableBatch.active ? <MappingPrompt
         editor={{field:'Uncertain variable cell or range', draft:variableBatch.draft, sheet:variableBatch.sheet}}
         sheets={variableBatch.sheets} onChange={variableBatch.change} onConfirm={variableBatch.confirm}
-        onCancel={variableBatch.cancel} error={error}/> : <div className="scenario-table-actions">
-        <IconAction icon="plus" label="Add uncertain variables" disabled={variableBatch.disabled || Boolean(editor || preview) || mapping.variables.length >= 12}
-          onClick={variableBatch.begin}>Add uncertain variables</IconAction>
-      </div> : icon('plus', 'Add variable', () => append('variables', { input: null, label: null },
+        onCancel={variableBatch.cancel} error={error}/> : icon('plus', 'Add uncertain variables', variableBatch.begin,
+        variableBatch.disabled || mapping.variables.length >= 12) : icon('plus', 'Add variable', () => append('variables', { input: null, label: null },
         'scenarios:' + (mapping.variables.length + 1) + ':1'), mapping.variables.length >= 12)}
 
 
