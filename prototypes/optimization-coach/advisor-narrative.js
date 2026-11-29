@@ -1,5 +1,5 @@
 import { advisorError, advisorFacts, checkAdvisorProse } from './advisor-facts.js';
-import { pct } from './management.js';
+import { pct, sameValue } from './management.js';
 
 export const advisorOutputLimit=2600;
 export const advisorSystem = [
@@ -36,7 +36,7 @@ export function advisorInput(value) {
     'No positive gain was verified in this trial.';
   const verified={
     originalFeasible:e.originalFeasible, violations:e.violations?.map(({name,relation})=>({name,relation})),
-    originalAlreadyOptimal:e.originalFeasible && e.improvement===0, classification:e.classification,
+    originalAlreadyOptimal:e.originalFeasible && Number.isFinite(e.improvement) && sameValue(e.improvement,0), classification:e.classification,
     primary:e.primary?.name, economic:e.economic?.map(row=>row.name), illustrative:e.illustrative?.name,
     availableCapacity:e.availableCapacity ? {
       resource:e.availableCapacity.name,
@@ -56,7 +56,7 @@ export function advisorInput(value) {
   })}];
 }
 
-export function validateAdvice(text,request,{requireEconomicAnchor=false}={}) {
+export function validateAdvice(text,request,{requireEconomicAnchor=false,repairMissingAnchor=false}={}) {
   if (typeof text!=='string' || !text.trim() || text.length>4500) throw advisorError('format','invalid_output');
   let content=text.trim().replace(/^\x60{3}(?:markdown|md|text)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}$/i,'$1')
     .replace(/^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:Objectives|Analysis|Human Judgment):?(?:\*\*|__)?[ \t]*:?[ \t]*\r?$/gim,'\n').trim();
@@ -113,7 +113,18 @@ export function validateAdvice(text,request,{requireEconomicAnchor=false}={}) {
   if (/\{\{|\}\}/.test(resolved)) throw advisorError('format','invalid_marker');
   if (used.has('comparison') && used.has('jointLimits')) throw advisorError('facts','repeated_comparison');
   if (used.has('focusedOpportunity') && (used.has('availableCapacity') || used.has('oneLimit'))) throw advisorError('facts','repeated_opportunity');
-  if (requireEconomicAnchor && anchor && !used.has(anchor)) throw advisorError('facts','missing_economic_anchor');
+  if (requireEconomicAnchor && anchor && !used.has(anchor)) {
+    // Repair only an omission in otherwise verified prose, without adding overlapping facts.
+    // Insert the server's approved marker and validate the entire narrative again.
+    if (!repairMissingAnchor) throw advisorError('facts','missing_economic_anchor');
+    const overlapping = anchor === 'comparison' ? /\{\{jointLimits\}\}/ : /\{\{(?:availableCapacity|oneLimit)\}\}/;
+    if (overlapping.test(content)) throw advisorError('facts','missing_economic_anchor');
+    const boundary = content.search(/\n\s*\n/);
+    const marker = '{{'+anchor+'}}';
+    const repaired = boundary < 0 ? content+'\n\n'+marker :
+      content.slice(0,boundary)+'\n\n'+marker+content.slice(boundary);
+    return validateAdvice(repaired,request,{requireEconomicAnchor});
+  }
   return [['',resolved.split(/\n\s*\n/).map(paragraph=>paragraph.trim().replace(/[ \t]*\r?\n[ \t]*/g,' ')).join('\n\n')]];
 }
 

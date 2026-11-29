@@ -136,3 +136,27 @@ test('local middleware separates configuration, network, format and factual outc
   fetch.mock.mockImplementation(async()=>message(draft('{{bestOutcome}}')));
   assert.match((await send()).sections[0][1],/100/);
 });
+
+test('repairs an omitted economic comparison only after validating the draft and original-plan state', () => {
+  const base=request('interacting');
+  const optimal={...base,evidence:{...base.evidence,originalFeasible:true,originalCalculatedObjective:2000000,improvement:0}};
+  const suboptimal={...optimal,evidence:{...optimal.evidence,originalCalculatedObjective:1900000,improvement:100000}};
+  const strict={requireEconomicAnchor:true,repairMissingAnchor:true};
+  for (const [scenario,expected] of [
+    [base,/original plan is infeasible/],
+    [optimal,/already achieves the best/],
+    [suboptimal,/optimization improved the modeled outcome/],
+  ]) {
+    const marker=scenario.evidence.originalFeasible ? '{{currentPlanGain}}' : '{{originalFeasibility}}';
+    const advice=validateAdvice(draft(marker),scenario,strict)[0][1];
+    assert.match(advice,expected);
+    assert.match(advice,/same 20% tested relaxation.*400K.*100K/);
+  }
+  assert.throws(()=>validateAdvice(draft('The original plan is suboptimal.'),optimal,strict),{rule:'original_optimality'});
+  assert.throws(()=>validateAdvice(draft('The original plan is already optimal.'),suboptimal,strict),{rule:'original_optimality'});
+  assert.throws(()=>validateAdvice(draft('The original plan is feasible.'),base,strict),{rule:'original_feasibility'});
+  assert.throws(()=>validateAdvice(draft('Gain will be 90%.'),optimal,strict),{rule:'unreferenced_quantity'});
+  assert.throws(()=>validateAdvice(draft('{{jointLimits}}'),optimal,strict),{rule:'missing_economic_anchor'});
+  const accepted=validateAdvice(draft('{{comparison}}'),optimal,strict)[0][1];
+  assert.equal(accepted.match(/same 20%/g).length,1);
+});

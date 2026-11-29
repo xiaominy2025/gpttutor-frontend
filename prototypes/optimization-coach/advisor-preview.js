@@ -62,7 +62,7 @@ export function advisorPreview() {
             error:configuration ? 'The provider could not use the local AI configuration.' : 'The AI provider could not complete the request.'});
         }
         const text=await upstream.json().then(advisorOutput).catch(()=>{throw advisorError('format','provider_output');});
-        return send(200,{sections:validateAdvice(text,value,{requireEconomicAnchor:true})});
+        return send(200,{sections:validateAdvice(text,value,{requireEconomicAnchor: true, repairMissingAnchor: true})});
       } catch (error) {
         if (error.category) {
           console.info('[Optimization Advisor]',{category:error.category,rule:error.rule});

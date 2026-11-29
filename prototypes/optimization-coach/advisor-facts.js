@@ -62,6 +62,11 @@ export function checkAdvisorProse(text,evidence) {
       const infeasible=/\b(?:infeasible|not feasible|exceeds? .*\blimit|violates? .*\bconstraint)\b/i.test(clause);
       const feasible=/\b(?:is|was|remains|already) feasible\b|\b(?:fits|respects|meets) (?:all |the |existing |current )*(?:limits|constraints)\b/i.test(clause);
       if (evidence.originalFeasible ? infeasible : feasible && !infeasible) throw advisorError('facts','original_feasibility');
+      const optimal=/\b(?:is|was) (?:already )?optimal\b|\balready (?:achieves?|attains?) the (?:best|maximum|minimum)\b/i.test(clause);
+      const suboptimal=/\b(?:is|was) (?:suboptimal|not optimal)\b/i.test(clause);
+      const knownOptimal=evidence.originalFeasible && Number.isFinite(evidence.improvement) && sameValue(evidence.improvement,0);
+      if ((optimal && (!evidence.originalFeasible || (Number.isFinite(evidence.improvement) && !knownOptimal))) ||
+          (suboptimal && knownOptimal)) throw advisorError('facts','original_optimality');
     }
     if (evidence.classification==='multiple' && /\b(?:is|are) (?:the |a )?(?:only|sole|unique|single|lone|dominant|primary) (?:\w+ ){0,3}bottleneck\b/i.test(clause) &&
       !/\b(?:assuming|if|not|rather than)\b/i.test(clause)) throw advisorError('facts','bottleneck_classification');

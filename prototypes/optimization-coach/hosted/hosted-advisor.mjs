@@ -86,8 +86,21 @@ export function createHostedAdvisor({ apiId, origin, enabled, provider, admissio
       }
       await finish('completed');
       let narrative;
-      try { narrative = validateAdvice(advisorOutput(response), request, { requireEconomicAnchor: true }); }
-      catch { /* The strict schema is checked again before showing advice. */ }
+      try { narrative = validateAdvice(advisorOutput(response), request, { requireEconomicAnchor: true, repairMissingAnchor: true }); }
+      catch (error) {
+        const rules = new Set([
+          'provider_output', 'invalid_output', 'narrative', 'invalid_marker', 'unreferenced_quantity',
+          'original_feasibility', 'original_optimality', 'denied_tested_gain', 'bottleneck_classification',
+          'unsupported_bottleneck', 'unsupported_certainty', 'fact_reference', 'repeated_comparison',
+          'repeated_opportunity', 'missing_economic_anchor',
+        ]);
+        console.info(JSON.stringify({
+          event: 'optimization_advisor_validation_rejected',
+          requestId,
+          category: error.category === 'facts' ? 'facts' : 'format',
+          rule: rules.has(error.rule) ? error.rule : 'unexpected',
+        }));
+      }
       if (!narrative) {
         return sendError(502, 'The advice could not be verified against the optimization results. Discover Insights remains available.');
       }
