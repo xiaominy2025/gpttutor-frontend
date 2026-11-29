@@ -53,6 +53,7 @@ function useValidation(sheets, project, configurationOnly) {
 export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, distributionPanel, renderSimulationGroups, simulationViews, onSimulationRun }) {
   const configurationOnly = Boolean(distributionPanel);
   const [parameterEditor, setParameterEditor] = useState(null);
+  const [addingVariables, setAddingVariables] = useState(false);
   const distributions = project.distributions ?? {};
   function openParameters(input, label, kind) {
     if (!input || !Number.isFinite(resolve(input)) || inspect(input)?.formula !== undefined) {
@@ -60,11 +61,15 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       return;
     }
     const key = keyOf(input);
-    const current = distributions[key];
+    const current = parameterEditor?.key === key ? parameterEditor : distributions[key];
     const compatible = current && parameterFields[current.kind] === parameterFields[kind];
     clearSelection();
+    const history = parameterEditor?.key === key ? parameterEditor.history : [];
+    const priorType = current && current.kind !== kind
+      ? [{kind:current.kind, parameters:current.parameters, sources:current.sources ?? {}}] : [];
     setParameterEditor({ key, label, kind, units:inspect(input)?.format?.includes('%') ? 'percent' : 'number',
-      parameters: compatible ? {...current.parameters} : {}, sources: compatible ? {...current.sources} : {}, history:[] });
+      parameters: compatible ? {...current.parameters} : {}, sources: compatible ? {...current.sources} : {},
+      history:[...history, ...priorType] });
     return !compatible;
   }
   function changeParameters(parameters, sources) {
@@ -142,7 +147,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const canDecide = Boolean(configured?.inputs.length);
   const available = configurationOnly ? { model:true, results:project.confirmed, decision:project.confirmed, advisor:true } :
     { model: true, results: Boolean(analysis), decision: canDecide && !hasPending, advisor: Boolean(analysis) };
-  const modelLocked = Boolean(groups.model && (targets.length || preview || hasPending));
+  const modelLocked = Boolean(groups.model && (addingVariables || parameterEditor || targets.length || preview || hasPending));
   const inputsOpen = available.results && Boolean(groups.results);
   const sensitivityOpen = available.results && Boolean(groups.sensitivity ?? groups.results);
   const decisionsOpen = available.decision && Boolean(groups.decision);
@@ -184,7 +189,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     catch (error) { return { viewError: error.message }; }
   }, [analysis, baseline]);
   const { live, viewError } = outcome;
-  const selected = selection.at(-1);
+  const selected = addingVariables ? selection.findLast(ref => ref.sheet === sheetName) : selection.at(-1);
   const sheet = validation.sheets.find((item) => item.name === sheetName);
   const selectionKeys = new Set(selection.map(keyOf));
   const roles = useMemo(() => configurationOnly ? roleHighlights(project.mapping, distributions) : null,
@@ -213,6 +218,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       next = locations;
     } else next = [ref];
     const additive = configurationOnly && (event.ctrlKey || event.metaKey);
+    if (addingVariables && !additive) next = [...selection.filter(location => location.sheet !== sheetName), ...next];
     if (additive) {
       const previous = new Map(selection.map(location => [keyOf(location), location]));
       const remove = next.every(location => previous.has(keyOf(location)));
@@ -221,12 +227,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         else previous.set(keyOf(location), location);
       }
       next = [...previous.values()];
-      if (next.length > 500) { setError('Select up to 500 cells.'); return; }
     }
-    setDisjoint(Boolean(additive || (disjoint && targets.length)));
+    if (next.length > 500) { setError('Select up to 500 cells.'); return; }
+    setDisjoint(Boolean(addingVariables || additive || (disjoint && targets.length)));
     setSelection(next);
     if (!event.shiftKey) setAnchor({ sheet: sheetName, row, col });
-    if (!additive && !(disjoint && targets.length)) selectSource(next, event.shiftKey);
+    if (!addingVariables && !additive && !(disjoint && targets.length)) selectSource(next, event.shiftKey);
+    if (addingVariables) setError('');
   }
   const resolve = (ref) => !ref ? undefined : current ? current.get(ref)
     : validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.value;
@@ -240,7 +247,40 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   function clearSelection() {
     setTargets([]); setSelection([]); setDisjoint(false); setAnchor(null); setPreview(null); setError('');
   }
+  function beginVariableBatch() {
+    if (hasPending || preview || parameterEditor) return;
+    clearSelection();
+    showModel();
+    setAddingVariables(true);
+  }
+  function cancelVariableBatch() {
+    setAddingVariables(false);
+    clearSelection();
+  }
+  function confirmVariableBatch() {
+    if (!selection.length) return;
+    try {
+      if (project.mapping.variables.length + selection.length > 12) throw Error('Add up to 12 uncertain variables in total.');
+      const existing = new Set([...project.mapping.variables, ...project.mapping.inputs].map(({input}) => keyOf(input)));
+      const variables = selection.map(input => {
+        const address = addressOf(input);
+        if (existing.has(keyOf(input))) throw Error(address + ' is already mapped as an input.');
+        const cell = inspect(input);
+        if (!cell || cell.formula !== undefined || !Number.isFinite(resolve(input))) {
+          throw Error(address + ' must contain an editable numerical worksheet value.');
+        }
+        const [, letters, row] = /^([A-Z]+)([0-9]+)$/.exec(input.cell);
+        const col = [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0);
+        const neighbor = col > 1 ? {sheet:input.sheet, cell:columnName(col - 1) + row} : null;
+        const label = neighbor && typeof resolve(neighbor) === 'string' && resolve(neighbor).trim() ? neighbor : null;
+        return {input, label};
+      });
+      changeMapping({...project.mapping, variables:[...project.mapping.variables, ...variables]});
+      setAddingVariables(false);
+    } catch (failure) { setError(failure.message); }
+  }
   function chooseTarget(target, event, registry, start = targets[0]) {
+    if (addingVariables) return;
     if (preview) { setError('Review or cancel the current mapping first.'); return; }
     if (target.type !== 'parameter' && parameterEditor) closeParameters();
     const first = start;
@@ -453,14 +493,16 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   useEffect(() => {
     const escape = (event) => {
-      if (event.key !== 'Escape' || (!targets.length && !selection.length && !preview && !(correcting && edit))) return;
+      if (event.key !== 'Escape' || (!addingVariables && !parameterEditor && !targets.length && !selection.length && !preview && !(correcting && edit))) return;
       event.preventDefault();
       if (correcting && edit !== null) { setEdit(null); setError(''); return; }
+      if (addingVariables) { cancelVariableBatch(); return; }
+      if (parameterEditor) { closeParameters(); return; }
       setTargets([]); setSelection([]); setDisjoint(false); setAnchor(null); setPreview(null); setError('');
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [targets.length, selection.length, correcting, edit, preview]);
+  }, [targets.length, selection.length, correcting, edit, preview, addingVariables, parameterEditor]);
   function applyEdit(event) {
     event.preventDefault();
     if (!correcting || edit === null) return;
@@ -501,6 +543,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     } catch (failure) { setError(failure.message); }
   }
   function validatedConfiguration() {
+    if (addingVariables) throw Error('Confirm or cancel the variable selection first.');
     if (hasPending) throw Error('Confirm or discard worksheet corrections first.');
     if (!validation.engine) throw Error(validation.workbookError);
     const mapping = selectSinglePrimary(project.mapping, (ref) => Number.isFinite(resolve(ref)));
@@ -529,7 +572,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     return Object.fromEntries(mapping.variables.map(({input}) => {
       const key = keyOf(input);
       const distribution = distributions[key];
-      if (!distribution) throw Error('Apply distribution parameters for ' + addressOf(input) + '.');
+      if (!distribution) throw Error('Choose and apply a distribution for ' + addressOf(input) + '.');
       const units = inspect(input)?.format?.includes('%') ? 'percent' : 'number';
       if (distribution.units && distribution.units !== units) throw Error('Review the distribution units for ' + addressOf(input) + '.');
       return [key, {...distribution, ...resolvedDistribution(distribution, resolve), units}];
@@ -609,9 +652,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
 
   let readyToRun = false;
+  let runIssue;
   if (configurationOnly && !preview && !targets.length) {
     try { validatedDistributions(validatedConfiguration()); readyToRun = true; }
-    catch { /* Confirmation can show the unmet requirement. */ }
+    catch (failure) { runIssue = failure.message; }
   }
 
   const exportToolbar = document.getElementById('scenario-project-exports');
@@ -665,7 +709,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         data-independent-control tabIndex={0} {...layout.pointer('divider')} onKeyDown={layout.dividerKeys}
         onDoubleClick={layout.resetDivider}/>}
       <div className="workspace-controls">
-      <Configuration configurationOnly={configurationOnly} parameterConfig={configurationOnly ? {
+      <Configuration variableBatch={configurationOnly ? {active:addingVariables, begin:beginVariableBatch,
+        cancel:cancelVariableBatch, confirm:confirmVariableBatch, selection, disabled:hasPending} : undefined}
+        configurationOnly={configurationOnly} parameterConfig={configurationOnly ? {
         distributions, editor:parameterEditor, openParameters, closeParameters, applyParameters, undoParameters,
         changeParameters, setError,
       } : undefined} open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
@@ -682,7 +728,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         simulationSettings={configurationOnly ? {drawText:project.simulationRuns ?? defaultSimulationRuns,
           change:simulationRuns => update({...project, simulationRuns, confirmed:false}),
-          independenceStatement, ready:readyToRun} : undefined}
+          independenceStatement, ready:readyToRun, issue:runIssue} : undefined}
         confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={configurationError}/>
       {configurationOnly && project.confirmed && confirmedValidation.engine && distributionPanel({
         mapping: project.mapping, edits: project.edits, resolve, inspect, slots: simulationSlots, distributions,
@@ -706,14 +752,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
 
           <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={(event) => {
             if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
-            setSheetName(event.target.value); setSelection([]); setAnchor(null);
+            setSheetName(event.target.value); if (!addingVariables) setSelection([]); setAnchor(null);
           }}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
             <output aria-label="Selected cell">{edit?.ref.cell ?? selected?.cell ?? '—'}</output>
             <input aria-label="Formula / value"
               data-correction-state={correctionState}
               data-tooltip={correctionState === 'confirmed' ? 'Confirmed model correction' :
-                correctionState === 'applied' ? 'Edit applied. Confirm model corrections to update the project.' : undefined} readOnly={!correcting || (!edit && (!selected || selection.length !== 1))}
+                correctionState === 'applied' ? 'Edit applied. Confirm model corrections to update the project.' : undefined} readOnly={addingVariables || Boolean(parameterEditor) || !correcting || (!edit && (!selected || selection.length !== 1))}
               value={edit?.value ?? (selectedCell?.formula !== undefined ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')}
               onChange={(event) => setEdit({ ...edit, ref: edit?.ref ?? selected, value: event.target.value })}/>
             <IconAction data-independent-control icon="reset" label="Undo model correction" disabled={!corrections.length} onClick={undoCorrection}/>
@@ -762,12 +808,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
                     aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => {
-                      if (event.detail === 1) inlineCandidate.current = !targets.length && !preview && !parameterEditor ? keyOf(ref) : null;
+                      if (event.detail === 1) inlineCandidate.current = !addingVariables && !targets.length && !preview && !parameterEditor ? keyOf(ref) : null;
                       choose(row + 1, col + 1, event);
                     }}
                     onDoubleClick={configurationOnly ? event => {
                       if (event.shiftKey || event.ctrlKey || event.metaKey || inlineCandidate.current !== keyOf(ref) ||
-                          !correcting || targets.length || preview || parameterEditor || edit || selection.length !== 1 ||
+                          addingVariables || !correcting || targets.length || preview || parameterEditor || edit || selection.length !== 1 ||
                           !selectionKeys.has(keyOf(ref))) return;
                       const source = inspect(ref);
                       const value = source?.formula === undefined ? String(source?.value ?? '') : '=' + source.formula.replace(/^=/, '');

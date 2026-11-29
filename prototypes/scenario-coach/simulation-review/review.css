@@ -113,15 +113,19 @@
 #simulationDecision .mapping-table { width:100%; table-layout:fixed; }
 #simulationDecision .mapping-table :is(th,td) { overflow-wrap:anywhere; }
 .simulation-file-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; }
-.simulation-parameter-editor { position:fixed; z-index:35; width:min(26rem, 45vw); max-height:55vh; overflow:auto; padding:.75rem; background:white; border:1px solid #829eac; border-radius:8px; box-shadow:0 4px 18px #243b362b; }
+.simulation-distribution-edit-row > td { padding: .3rem; background: #f3f8f7; }
+.simulation-distribution-table .simulation-distribution-type { margin: 0; padding: .14rem; min-height: 30px; font: inherit; }
+.simulation-parameter-editor { padding: .55rem; border: 1px solid #a1b8b4; border-radius: 6px; background: white; }
+.simulation-parameter-editor h3 { margin: 0 0 .35rem; font-size: .9rem; }
+.simulation-parameter-editor .simulation-density { max-height: 100px; }
+.simulation-variable-batch { padding: .45rem; margin-block: .35rem; border: 1px solid #a1b8b4; border-radius: 6px; overflow-wrap:anywhere; }
+.simulation-variable-batch button { margin: .2rem .3rem 0 0; }
+.simulation-review .configuration-confirm > p { flex: 1; min-width: 0; }
 .simulation-parameter-editor .mapping-table { width:100%; table-layout:fixed; }
 .simulation-parameter-editor .mapping-entry { white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
 .simulation-parameter-actions { display:flex; flex-wrap:wrap; gap:.4rem; }
 .simulation-distribution-cell[tabindex] { cursor:pointer; }
 .simulation-distribution-cell[tabindex]:is(:hover,:focus-visible) { background:#edf6f5; }
-.simulation-distribution-picker { display:grid; gap:.2rem; position:fixed; inset:auto; margin:0; padding:.25rem; background:white; border:1px solid #829eac; border-radius:4px; box-shadow:0 4px 12px #243b362b; }
-.simulation-distribution-picker select { border:0; padding:.15rem; min-width:8rem; }
-.simulation-distribution-picker option { padding:.21rem .4rem; }
 .simulation-mapping-guidance { pointer-events:none; z-index:42; }
 .simulation-distribution-hover.mapping-preview { pointer-events:none; width:min(20rem, calc(100vw - 16px)); }
 .simulation-density { display:block; width:min(100%, 25rem); margin-inline:auto; }
@@ -132,9 +136,6 @@
 .density-base { stroke:#829eac; }
 
 .simulation-parameter-summary { font-size:.85rem; text-align:left; }
-@media(max-width:810px) {
-  .simulation-parameter-editor { width:calc(100vw - 2rem); max-height:42vh; }
-}
 .simulation-parameter-editor h3 { margin-top:0; }
 .simulation-parameter-editor .mapping-entry { padding:.45rem; }
 .simulation-review .configuration-panel :is(.simulation-distribution-table, [aria-label="Decision Variables"], [aria-label="Objectives and Outputs"]) {
