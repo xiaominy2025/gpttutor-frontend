@@ -19,6 +19,7 @@ test('hand-verified continuous response and integer plateaus',async()=>{
   assert.equal(continuous.result.optimized.objective,20);
   assert.equal(continuous.assessment.primary.name,'capacity');
   const continuousEnd=continuous.assessment.response.at(-1);
+  assert.equal(continuousEnd.fraction,.5);
   assert.ok(Math.abs(continuousEnd.gain-20*continuousEnd.fraction)<1e-9);
   const integer=await check({type:'integer',constraints:[row('capacity','<=',19.3)]});
   assert.equal(integer.result.optimized.objective,38);
@@ -71,6 +72,7 @@ test('a sequential limit narrows the individual chart and produces verified coor
   assert.ok(assessment.response.at(-1).fraction<.012);
   assert.ok(assessment.group.some(item=>item.name==='Next limit' && item.emerges));
   const paired=assessment.coordinated.at(-1);
+  assert.equal(assessment.response.at(-1).fraction,assessment.observed.upper);
   assert.ok(Math.abs(paired.gain-200*paired.fraction)<1e-8);
   assert.equal(paired.individualGain,2);
   const changed=relaxedModel(compiled,assessment.group,paired.fraction);

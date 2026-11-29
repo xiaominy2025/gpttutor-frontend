@@ -133,6 +133,22 @@ export async function explore(model,result,rows,solve,active=()=>true,progress=(
       points:points.filter(item=>!observed || item.fraction<=observed.upper).sort((a,b)=>a.fraction-b.fraction)};
   }
 
+  async function chartPoints(trace,group) {
+    const {points,observed,incomplete}=trace;
+    const last=points.at(-1);
+    const earlier=points.at(-3);
+    if (observed || incomplete || !earlier || last.gain-earlier.gain<=cutoff) return points;
+    // Choose the leading significant digit within the verified exploration range.
+    const scale=10**Math.floor(Math.log10(last.fraction));
+    const fraction=Number((Math.floor(last.fraction/scale)*scale).toPrecision(1));
+    if (fraction>=last.fraction || fraction<=earlier.fraction) return points;
+    const retained=points.filter(point=>point.fraction<fraction);
+    const endpoint=await sample(group,fraction);
+    if (endpoint.status!=='optimal' || endpoint.gain==null || endpoint.gain<=cutoff ||
+        endpoint.gain+cutoff<retained.at(-1).gain || endpoint.gain>last.gain+cutoff) return points;
+    return [...retained,endpoint];
+  }
+
   try {
     const diagnostics=[];
     for (const row of candidates) {
@@ -189,23 +205,28 @@ export async function explore(model,result,rows,solve,active=()=>true,progress=(
     const eligible=verified.filter(item=>!coordinated || group.some(row=>identifier(row)===identifier(item.row)));
     const illustrative=primary ?? (eligible.find(item=>item.row.practical) ?? eligible[0])?.row ?? null;
     const individual=diagnostics.find(item=>illustrative && identifier(item.row)===identifier(illustrative));
-    const checked=[];
-    if(coordinated) {
-      const levels=[...new Set([...coordinated.points.map(point=>point.fraction),
+    const response=individual ? await chartPoints(individual,[illustrative]) : [];
+    async function pairedPoints(points) {
+      const checked=[];
+      const levels=[...new Set([...points.map(point=>point.fraction),
         ...(individual?.observed ? [individual.observed.upper] : [])])]
-        .filter(fraction=>fraction<=coordinated.points.at(-1).fraction).sort((a,b)=>a-b);
+        .filter(fraction=>fraction<=points.at(-1).fraction).sort((a,b)=>a-b);
       for(const fraction of levels) {
         const full=fraction===0 ? zero : await sample(group,fraction);
         const alone=illustrative ? (fraction===0 ? zero : await sample([illustrative],fraction)) : null;
         if(full.gain==null || illustrative && (alone?.gain==null || full.gain+cutoff<alone.gain)) {
-          checked.length=0; break;
+          return [];
         }
         checked.push({...visible(full),individualGain:alone?.gain});
       }
+      return checked;
     }
+    const chart=coordinated ? await chartPoints(coordinated,group) : [];
+    let checked=coordinated ? await pairedPoints(chart) : [];
+    if (coordinated && !checked.length && chart!==coordinated.points) checked=await pairedPoints(coordinated.points);
     return {classification:single ? 'single' : 'multiple',primary,illustrative,candidates,economic:[...economic.values()],
       diagnostics:diagnostics.map(item=>({...item,points:item.points.map(visible)})),omissionChecks,
-      response:individual?.points.map(visible) ?? [],observed:individual?.observed ?? null,
+      response:response.map(visible),observed:individual?.observed ?? null,
       testedBoundary:coordinated?.testedBoundary ?? individual?.testedBoundary,
       coordinatedObserved:coordinated?.observed ?? null,
       furtherPrimary:Boolean(individual && !individual.observed),group:checked.length ? group : [],coordinated:checked,

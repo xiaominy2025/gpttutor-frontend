@@ -36,14 +36,15 @@ test('two-variable benchmark matches an independently enumerated LP optimum', { 
 test('production benchmark matches an independent integer enumeration', { skip: !folder }, async () => {
   const sheets = readWorkbook(readFileSync(folder + '/Simple LP.xlsx'));
   const tab = 'Business model with LP Opt';
-  const model = compileModel(sheets, {
+  const config = {
     direction: 'maximize', objective: select(tab, 'D32'),
     variables: [
       { ...select(tab, 'B20'), type: 'integer', lower: select(tab,'B14'), upper: select(tab,'B13') },
       { ...select(tab, 'C20'), type: 'integer', lower: select(tab,'C14'), upper: select(tab,'C13') },
     ],
     constraints: [row(tab, 'D20', '<=', 'G20'), row(tab, 'D24', '<=', 'G24')],
-  });
+  };
+  const model = compileModel(sheets,config);
   const solution = await solveModel(model);
   assert.equal(solution.status, 'optimal');
   function enumerate(capacity, hoursTimesTen, minimumA) {
@@ -66,6 +67,10 @@ test('production benchmark matches an independent integer enumeration', { skip: 
   assert.equal(labor.binding,false); assert.equal(labor.practical,true);
   close(production.value,23000); close(production.slack,0);
   assert.ok(assessment.observed.upper<.011 && assessment.observed.lower>.009);
+  assert.equal(assessment.response.at(-1).fraction,assessment.observed.upper);
+  assert.equal(assessment.coordinatedObserved,null);
+  close(assessment.testedBoundary,9.7/(2*237600)*2**12);
+  assert.equal(assessment.coordinated.at(-1).fraction,.08);
   for (const point of assessment.coordinated) {
     const fraction=point.fraction;
     const capacity=Math.floor(23000*(1+fraction)+1e-7);
@@ -75,6 +80,29 @@ test('production benchmark matches an independent integer enumeration', { skip: 
   }
   assert.deepEqual(assessment.group.map(row=>row.ref.cell).sort(),['D20','D24']);
   assert.ok(assessment.omissionChecks.some(item=>item.row.kind==='lower' && item.row.ref.cell==='B20' && !item.retained));
+
+  const sheet=sheets.find(item=>item.name===tab);
+  sheet.cells.G20={value:33000};
+  const expanded=compileModel(sheets,config);
+  const expandedSolution=await solveModel(expanded);
+  const trials=[];
+  const single=await explore(expanded,expandedSolution,analyze(expanded,expandedSolution).rows,variant=>{
+    trials.push(variant.constraints[1].rightForm.value);
+    return solveModel(variant);
+  });
+  assert.equal(single.classification,'single',JSON.stringify({optimal:expandedSolution.optimized,
+    candidates:single.candidates.map(r=>[r.kind,r.ref.cell,r.limit,r.slack]),
+    economic:single.economic?.map(r=>[r.kind,r.ref.cell]), boundary:single.testedBoundary}));
+  assert.equal(single.primary.ref.cell,'D24');
+  assert.equal(single.observed,null);
+  close(single.testedBoundary,assessment.testedBoundary);
+  const endpoint=single.response.at(-1);
+  assert.equal(endpoint.fraction,.08);
+  assert.ok(trials.some(limit=>Math.abs(limit-237600*1.08)<1e-5));
+  const singleBase=enumerate(33000,2376000,10000);
+  close(expandedSolution.optimized.objective,singleBase);
+  close(endpoint.gain,enumerate(33000,2376000*1.08,10000)-singleBase);
+  console.log('Production chart gains at 8%:',endpoint.gain,assessment.coordinated.at(-1).gain);
 });
 
 test('different sheet layout supports cross-sheet mapping and rejects nonlinear dependencies', async () => {

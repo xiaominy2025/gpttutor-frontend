@@ -128,7 +128,8 @@ export function ResponseChart({assessment,discrete=false}) {
   const label='Verified objective improvement by constraint relaxation';
   const endpoint=assessment?.observed?.upper;
   const focused=individual.find(item=>item.fraction===endpoint) ?? individual.at(-1);
-  const method='Points show verified samples. Lines connect samples as visual guides.'+
+  const method='Points show verified samples. An endpoint without an observed transition shows a tested opportunity within the exploration range.'+
+    ' Lines connect samples as visual guides.'+
     (dual ? ' The shaded area shows the difference at matching tested levels.' : '');
   const annotation=(item,name,color,offset)=>{
     if (!item || item.gain<=0) return null;
@@ -166,6 +167,7 @@ export function ResponseChart({assessment,discrete=false}) {
       {Boolean(individual.length) && assessment.illustrative && <span className="chart-series" data-series="individual"><strong>Individual</strong> · {conditionLabel(assessment.illustrative)} alone</span>}
       {coordinated.length>0 && <span className="chart-series" data-series="coordinated"><strong>Coordinated</strong> · {assessment.group.map(conditionLabel).join(', ')}.</span>}
       {coordinated.length>0 && !assessment.coordinatedObserved && <small>Further coordinated improvement may be possible.</small>}
+      {!coordinated.length && assessment.furtherPrimary && <small>Further improvement may be possible.</small>}
     </figcaption>
   </figure>;
 }

@@ -35,14 +35,14 @@ function reportTables({ result, assessment, primary }) {
       ['Assessment',bottleneckSummary(assessment,primary)],['Opportunity',opportunity(assessment,primary)],
       ['Observed saturation bracket lower fraction',assessment?.observed?.lower],
       ['Observed saturation bracket upper fraction',assessment?.observed?.upper],
-      ['Furthest tested fraction',assessment?.testedBoundary],
+      ['Adaptive exploration boundary fraction',assessment?.testedBoundary],
       [], ['Current candidate','Usage','Limit','Slack','Mathematically binding','Discrete single-move scale'],
       ...(assessment?.candidates ?? []).map(row=>[rowName(row,primary),row.value,row.limit,row.slack,row.binding ? 'Yes' : 'No',row.step])]],
     ['Group verification', [['Condition','Retained in trial group','Relaxation fraction','Gain lost if omitted','Materiality cutoff'],
       ...(assessment?.omissionChecks ?? []).flatMap(item=>item.checks.map(check=>[
         rowName(item.row,primary),item.retained ? 'Yes' : 'No',check.fraction,check.difference,check.cutoff]))]],
     ['Debottlenecking', [['Basis','Current slack and decision granularity establish candidates. Adaptive solver tests verify economic significance.'],
-      ['Chart method','Lines connect verified samples as visual guides. The shaded area shows the difference at matching tested levels. Intermediate values were not independently verified.'],
+      ['Chart method','A round exploration endpoint is independently solved within the adaptive search range. Observed transitions retain their calculated levels. Lines connect verified samples as visual guides.'],
       ['Individual illustration',assessment?.illustrative ? rowName(assessment.illustrative,primary) : assessment?.reason ?? 'Assessment unavailable'],
       [], ...response, [], ['Coordinated relaxation fraction','Coordinated objective','Coordinated gain','Individual gain','Status'],
       ...(assessment?.coordinated ?? []).map(item=>[item.fraction,item.objective,item.gain,item.individualGain,item.status]),
@@ -135,7 +135,7 @@ export async function printReport(snapshot) {
     }
     if (title === 'Debottlenecking') {
       render(doc.body,<ResponseChart assessment={assessment} discrete={result.model.variables.some(item=>item.type!=='continuous')}/>);
-      node(doc.body,'p','Chart lines connect verified samples as visual guides. Where shown, the shaded area compares matching tested levels.');
+      node(doc.body,'p','Chart lines connect verified samples as visual guides. An endpoint without an observed transition shows a tested opportunity within the exploration range. Where shown, the shaded area compares matching tested levels.');
       continue;
     }
     const table = node(doc.body,'table');
