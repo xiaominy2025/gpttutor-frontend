@@ -309,10 +309,11 @@
     display: grid; grid-area: 2 / 1 / 3 / 4; width: calc(100% + var(--model-extra, 0px));
     grid-template-columns: minmax(0, var(--model-configuration-width, 45fr)) 14px minmax(0, 55fr);
   }
-  .simulation-review .workspace-group[data-group="model"] > .workspace-controls { grid-area: 1 / 1; align-content: stretch; }
+  .simulation-review .workspace-group[data-group="model"] > .workspace-controls { grid-area: 1 / 1; }
+  .simulation-review .workspace-group[data-group="model"]:has(#configuration-content:not([hidden])) > .workspace-controls { align-content: stretch; }
   .simulation-review .workspace-group[data-group="model"] > .workspace-output { grid-area: 1 / 3; }
   .simulation-review .simulation-model-divider { grid-area: 1 / 2; }
-  .simulation-review .workspace-group[data-group="model"] > :is(.workspace-controls, .workspace-output) {
+  .simulation-review .workspace-group[data-group="model"]:has(#configuration-content:not([hidden])) > :is(.workspace-controls, .workspace-output) {
     min-height: var(--model-height, 0px);
   }
   .simulation-review [data-workspace-panel="model"]:has(.simulation-resize-corner) { position: relative; padding-bottom: 1.6rem; }
