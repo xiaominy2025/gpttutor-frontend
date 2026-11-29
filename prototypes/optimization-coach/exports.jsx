@@ -8,6 +8,7 @@ import { address, improvement, rowName } from './analysis.js';
 import { BottleneckAssessment, bottleneckSummary, ConstraintCards, findings, opportunity, ResponseChart } from './AnalysisPanels.jsx';
 import { fmt, infeasibilityNote, quantity, sameValue } from './management.js';
 import { recalculate } from './model.js';
+import AdvisorNarrative from './AdvisorNarrative.jsx';
 
 function reportTables({ result, assessment, primary }) {
   const { model, outcome, metrics, objectiveLabel, variableLabels } = result;
@@ -41,6 +42,7 @@ function reportTables({ result, assessment, primary }) {
       ...(assessment?.omissionChecks ?? []).flatMap(item=>item.checks.map(check=>[
         rowName(item.row,primary),item.retained ? 'Yes' : 'No',check.fraction,check.difference,check.cutoff]))]],
     ['Debottlenecking', [['Basis','Current slack and decision granularity establish candidates. Adaptive solver tests verify economic significance.'],
+      ['Chart method','Lines connect verified samples as visual guides. The shaded area shows the difference at matching tested levels. Intermediate values were not independently verified.'],
       ['Individual illustration',assessment?.illustrative ? rowName(assessment.illustrative,primary) : assessment?.reason ?? 'Assessment unavailable'],
       [], ...response, [], ['Coordinated relaxation fraction','Coordinated objective','Coordinated gain','Individual gain','Status'],
       ...(assessment?.coordinated ?? []).map(item=>[item.fraction,item.objective,item.gain,item.individualGain,item.status]),
@@ -132,7 +134,8 @@ export async function printReport(snapshot) {
       continue;
     }
     if (title === 'Debottlenecking') {
-      render(doc.body,<ResponseChart assessment={assessment} primary={primary} discrete={result.model.variables.some(item=>item.type!=='continuous')}/>);
+      render(doc.body,<ResponseChart assessment={assessment} discrete={result.model.variables.some(item=>item.type!=='continuous')}/>);
+      node(doc.body,'p','Chart lines connect verified samples as visual guides. Where shown, the shaded area compares matching tested levels.');
       continue;
     }
     const table = node(doc.body,'table');
@@ -150,7 +153,7 @@ export async function printReport(snapshot) {
   if (managementObjective?.trim()) { node(doc.body,'h2','Management objective'); node(doc.body,'p',managementObjective); }
   if (advisor.sections) {
     node(doc.body,'h2','AI Management Advisor');
-    for (const [heading,text] of advisor.sections) { node(doc.body,'h3',heading); node(doc.body,'p',text); }
+    render(doc.body,<AdvisorNarrative sections={advisor.sections}/>);
   }
   if (actions.trim()) {
     node(doc.body,'h2','Management Actions');

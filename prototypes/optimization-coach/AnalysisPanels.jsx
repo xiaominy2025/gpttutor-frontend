@@ -1,10 +1,10 @@
 import React from 'react';
+import AdvisorNarrative from './AdvisorNarrative.jsx';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { PanelHeading } from './scenario-ui/PanelHeading.jsx';
-import { approximatePct, conditionLabel, fmt, infeasibilityNote, operational, pct, quantity, sameValue } from './management.js';
+import { conditionLabel, fmt, infeasibilityNote, operational, pct, quantity, sameValue } from './management.js';
 import { address, identifier, improvement, rowName } from './analysis.js';
 
-const highest = samples => samples?.reduce((best,item)=>item.gain > (best?.gain ?? -Infinity) ? item : best,null);
 const clean = label => label?.replace(/^Decision\s*:\s*/i,'');
 const formatLabel = (label,ref,primary) => <>{clean(label) || address(ref,primary)}{label && <small>{address(ref,primary)}</small>}</>;
 
@@ -17,17 +17,17 @@ export function bottleneckSummary(assessment) {
 
 export function opportunity(assessment) {
   if (!assessment) return 'The relaxation response is being assessed.';
-  const focused=highest(assessment.response);
-  const together=highest(assessment.coordinated);
+  const focused=assessment.response?.at(-1);
+  const together=assessment.coordinated?.at(-1);
   const parts=[];
   if (focused?.gain>0) {
-    parts.push(assessment.observed ? 'At '+approximatePct(assessment.observed.upper)+' relaxation, the individual experiment delivered '+fmt(focused.gain)+
-      ', nearly all of its observed gain.' : 'The individual experiment improved the objective by '+fmt(focused.gain)+' at '+pct(focused.fraction)+' relaxation.');
+    parts.push('Easing one limit by '+pct(focused.fraction)+' improved the modeled outcome by '+fmt(focused.gain)+
+      (assessment.observed ? ', capturing nearly all the gain seen from that change alone.' : '.'));
   }
-  if (!assessment.observed && focused?.gain>0 && assessment.furtherPrimary) parts.push('The gain had yet to level off over the range tested.');
-  if (together?.gain>0) parts.push('At '+pct(together.fraction)+' relaxation, changing the limits together improved the objective by '+
+  if (!assessment.observed && focused?.gain>0 && assessment.furtherPrimary) parts.push('Easing that limit further may offer additional gains.');
+  if (together?.gain>0) parts.push('Easing the limits together by '+pct(together.fraction)+' improved the modeled outcome by '+
     fmt(together.gain)+(together.individualGain==null ? '.' :
-      ', or '+fmt(together.gain-together.individualGain)+' more than the individual experiment.'));
+      ', '+fmt(together.gain-together.individualGain)+' more than easing one limit by the same percentage.'));
   return parts.join(' ') || assessment.reason || 'The tested changes did not establish an improvement.';
 }
 
@@ -35,13 +35,8 @@ function constraintNarrative(assessment) {
   if (!assessment?.economic?.length) return assessment?.reason || 'The available tests have yet to identify a clear economic bottleneck.';
   const names=[...new Set(assessment.economic.map(conditionLabel))];
   const primary=assessment.primary && conditionLabel(assessment.primary);
-  const others=names.filter(name=>name!==primary);
-  const statement=primary ? primary+' is the practical limit under current conditions.' :
-    'The tests indicate that '+names.join(', ')+' limit performance together.';
-  const additional=primary && others.length ? ' Other important limits include '+others.join(', ')+'.' : '';
-  const practical=assessment.economic.some(row=>row.practical) ?
-    ' Some resources have too little capacity left to support a one-unit increase in a decision tied to them.' : '';
-  return statement+additional+practical;
+  return primary ? primary+' offers the clearest opportunity under current conditions.' :
+    new Intl.ListFormat('en').format(names)+' limit performance together. Easing one limit can leave the other limits holding back gains.';
 }
 
 export function findings(model,outcome,metrics,assessment) {
@@ -109,46 +104,68 @@ export function BottleneckAssessment({assessment,primary}) {
         assessment.classification==='single' ? 'The tests support focusing first on this limit.' : 'Consider coordinated changes because these limits can hold back improvement together.'}</p>}</>;
 }
 
-export function ResponseChart({assessment,primary,discrete=false}) {
+function roundTicks(maximum) {
+  const span=maximum/6;
+  const magnitude=10**Math.floor(Math.log10(span));
+  const step=[1,2,2.5,5,10].map(unit=>unit*magnitude).find(value=>value>=span);
+  return Array.from({length:Math.floor(maximum/step+1e-12)+1},(_,i)=>i*step);
+}
+
+const tickLabel=new Intl.NumberFormat('en-US',{notation:'compact',maximumSignificantDigits:4});
+
+export function ResponseChart({assessment,discrete=false}) {
   const coordinated=assessment?.coordinated ?? [];
   const dual=coordinated.length && coordinated.every(item=>item.individualGain != null);
-  const individual=dual ? coordinated.map(item=>({...item,gain:item.individualGain})) :
-    coordinated.length ? [] : assessment?.response ?? [];
+  const matched=dual ? coordinated.map(item=>({...item,gain:item.individualGain})) : [];
+  const individual=[...new Map([...(assessment?.response ?? []),...matched].map(item=>[item.fraction,item])).values()]
+    .sort((a,b)=>a.fraction-b.fraction);
   const series=[...individual,...coordinated].filter(item=>item.gain != null);
   if (series.length<2) return null;
-  const maxX=Math.max(...series.map(item=>item.fraction));
+  const maxX=Math.max(...series.map(item=>item.fraction),1e-8);
   const maxY=Math.max(...series.map(item=>item.gain),1e-8);
-  const xy=item=>[95+335*item.fraction/maxX,112-88*item.gain/maxY];
+  const xy=item=>[80+345*item.fraction/maxX,134-94*item.gain/maxY];
   const line=list=>list.map(item=>xy(item).join(',')).join(' ');
   const label='Verified objective improvement by constraint relaxation';
-  const top=highest(coordinated.length ? coordinated : individual);
   const endpoint=assessment?.observed?.upper;
-  const endpointX=endpoint==null ? null : xy({fraction:endpoint,gain:0})[0];
+  const focused=individual.find(item=>item.fraction===endpoint) ?? individual.at(-1);
+  const method='Points show verified samples. Lines connect samples as visual guides.'+
+    (dual ? ' The shaded area shows the difference at matching tested levels.' : '');
+  const annotation=(item,name,color,offset)=>{
+    if (!item || item.gain<=0) return null;
+    const [x,y]=xy(item);
+    return <g fill={color}>
+      <circle cx={x} cy={y} r="3.5"/>
+      <text x={Math.max(84,Math.min(x,415))} y={y+offset} textAnchor={x>235 ? 'end' : 'start'}
+        stroke="white" strokeWidth="3" paintOrder="stroke" className="chart-note">{name} +{fmt(item.gain)} at {pct(item.fraction)}</text>
+    </g>;
+  };
   return <figure className="relaxation-chart">
-    <svg viewBox="0 0 465 155" className="curve compact-curve" role="img" aria-label={label}>
-      <path d="M95 20V112H430" stroke="currentColor" fill="none"/>
-      <text x="4" y="16">Objective improvement</text><text x="260" y="151" textAnchor="middle">Limit relaxation</text>
-      {[0,.5,1].map(fraction=><g key={fraction}>
-        <path d={'M91 '+(112-88*fraction)+'H95'} stroke="currentColor"/>
-        <text x="87" y={116-88*fraction} textAnchor="end">{fmt(maxY*fraction)}</text>
-        <path d={'M'+(95+335*fraction)+' 112v4'} stroke="currentColor"/>
-        <text x={95+335*fraction} y="138" textAnchor={fraction===0 ? 'start' : fraction===1 ? 'end' : 'middle'}>{pct(maxX*fraction)}</text>
-      </g>)}
-      {top?.gain>0 && <text x="428" y="20" textAnchor="end" className="chart-note">Gain {fmt(top.gain)}</text>}
-      {Boolean(dual) && <polygon points={line(coordinated)+' '+line([...individual].reverse())} fill="#cdebe5"/>}
+    <svg viewBox="0 0 465 178" className="curve compact-curve" role="img" aria-label={label}>
+      <title>{method}</title>
+      <path d="M80 32V134H425" stroke="currentColor" fill="none"/>
+      <text x="4" y="16">Objective improvement</text><text x="253" y="170" textAnchor="middle">Limit relaxation</text>
+      {roundTicks(maxY).map(gain=>{
+        const [,y]=xy({fraction:0,gain});
+        return <g key={gain}><path d={'M76 '+y+'H80'} stroke="currentColor"/>
+          <text x="72" y={y+4} textAnchor="end">{tickLabel.format(gain)}</text></g>;
+      })}
+      {roundTicks(maxX).map(fraction=>{
+        const [x]=xy({fraction,gain:0});
+        return <g key={fraction}><path d={'M'+x+' 134v4'} stroke="currentColor"/>
+          <text x={x} y="152" textAnchor="middle">{pct(fraction)}</text></g>;
+      })}
+      {Boolean(dual) && <polygon points={line(coordinated)+' '+line([...matched].reverse())} fill="#cdebe5"/>}
       {[[individual,'#315674','Individual'],[coordinated,'#087167','Coordinated']].map(([data,color,name])=>
         <g key={name}>{data.length>0 && <polyline points={line(data)} stroke={color} strokeWidth="2" strokeDasharray={discrete ? '4 3' : undefined} fill="none"/>
           }{data.map((item,index)=>{const [x,y]=xy(item);return <circle key={item.fraction} cx={x} cy={y}
-            r={index===data.length-1 ? 4 : 7} fill={index===data.length-1 ? color : 'transparent'}><title>{name} {item.fraction*100}% · {item.gain}</title></circle>;})}</g>)}
-      {endpointX!=null && <><path d={'M'+endpointX+' 22V112'} stroke="#526e82" strokeDasharray="3 4"/>
-        <text x={Math.min(345,endpointX+5)} y="125" className="chart-note">{approximatePct(endpoint)} observed endpoint</text></>}
+            r={index===data.length-1 ? 4 : 7} fill={index===data.length-1 ? color : 'transparent'}><title>{name+' '+item.fraction*100+'% · '+item.gain}</title></circle>;})}</g>)}
+      {annotation(focused,'Individual','#315674',focused?.gain/maxY>.2 && coordinated.length ? 15 : -9)}
+      {annotation(coordinated.at(-1),'Coordinated','#087167',-13)}
     </svg>
     <figcaption>
-      {assessment.illustrative && <span className="chart-series" data-series="individual"><strong>Individual</strong> · {conditionLabel(assessment.illustrative)} alone{individual.length>0 && ' · '+fmt(individual.at(-1).gain)+' gain at the last sample'}</span>}
+      {Boolean(individual.length) && assessment.illustrative && <span className="chart-series" data-series="individual"><strong>Individual</strong> · {conditionLabel(assessment.illustrative)} alone</span>}
       {coordinated.length>0 && <span className="chart-series" data-series="coordinated"><strong>Coordinated</strong> · {assessment.group.map(conditionLabel).join(', ')}.</span>}
-      {(coordinated.length>0 ? !assessment.coordinatedObserved : endpoint==null) && <small>Saturation was not established through the tested {coordinated.length ? 'coordinated' : 'individual'} boundary.</small>}
-      {Boolean(dual) && <small title="The band connects the gaps at verified sample points.">Shaded area shows the additional opportunity at the tested points.</small>}
-      {discrete && <small>Dashed guides connect tested points. Changes between them were not measured.</small>}
+      {coordinated.length>0 && !assessment.coordinatedObserved && <small>Further coordinated improvement may be possible.</small>}
     </figcaption>
   </figure>;
 }
@@ -179,7 +196,7 @@ export default function AnalysisPanels({result,assessment,analysisStatus,primary
       <BottleneckAssessment assessment={assessment} primary={primary}/>
     </>)}
     {panel('debottleneck','Debottlenecking Analysis', assessment?.response?.length>1 || assessment?.coordinated?.length>1 ?
-      <ResponseChart assessment={assessment} primary={primary} discrete={model?.variables.some(item=>item.type!=='continuous')}/> :
+      <ResponseChart assessment={assessment} discrete={model?.variables.some(item=>item.type!=='continuous')}/> :
       <p>{assessment?.reason || 'Verified relaxation results will appear here.'}</p>)}
     {panel('insights','Discover Insights',insights.length ? questions.map((question,i)=>
       <article key={question} className="discovery-item"><strong>{question}</strong><p>{insights[i]}</p></article>) : <p>Run optimization to generate insights.</p>)}
@@ -194,8 +211,8 @@ export default function AnalysisPanels({result,assessment,analysisStatus,primary
       </form>
       {advisor.error && <p role="alert">{advisor.error}</p>}
       {advisor.previous && <details><summary>Previous saved advice</summary><p>Regenerate advice for the current analysis.</p>
-        {advisor.previous.map(([heading,text])=><article key={heading}><h3>{heading}</h3><p>{text}</p></article>)}</details>}
-      {advisor.sections?.map(([heading,text])=><article key={heading}><h3>{heading}</h3><p>{text}</p></article>)}
+        <AdvisorNarrative sections={advisor.previous}/></details>}
+      <AdvisorNarrative sections={advisor.sections}/>
       <label className="management-actions">Management Actions<textarea aria-label="Management Actions" value={actions} maxLength={16000} onChange={event=>setActions(event.target.value)}/></label>
       {actions && actionsReview && <p>These actions were recorded before the current model changes.</p>}
     </>)}

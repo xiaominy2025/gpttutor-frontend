@@ -12,7 +12,7 @@ import { compileModel, recalculate } from './model.js';
 import { shape } from './formula.js';
 import { solveModel } from './solve-browser.js';
 import AnalysisPanels, { findings } from './AnalysisPanels.jsx';
-import { advisorEvidence } from './management.js';
+import { advisorEvidence, sameValue } from './management.js';
 import { analyze, explore } from './analysis.js';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { downloadProject, writeLocalProject } from './local-project-save.js';
@@ -581,7 +581,12 @@ function App() {
           <div className="workspace-output">
             <Worksheet key={book.id} shown={Boolean(panels.model)} toggle={() => togglePair('model')} readOnly={optimizedView} viewAvailable={Boolean(result?.outcome.optimized) && !stale}
               onViewChange={setOptimizedView}
-              changed={optimizedView ? result.model.variables.filter((item,index) => item.original !== result.outcome.optimized.variables[index]) : []} sheets={currentSheets} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
+              changed={optimizedView ? result.model.variables.filter((item,index) => {
+                const value=result.outcome.optimized.variables[index];
+                const whole=Math.round(value);
+                const displayed=item.type!=='continuous' && Math.abs(value-whole)<=1e-6 ? whole : value;
+                return !sameValue(item.original,displayed);
+              }) : []} sheets={currentSheets} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
               navigation={navigation} roles={roles} highlights={batch ? batch.replacements : editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
               onPick={pick}
               onSheetChange={sheet => {

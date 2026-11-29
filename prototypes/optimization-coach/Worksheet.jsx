@@ -132,7 +132,7 @@ export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChang
       {Object.values(sheet.cells).some(item => item.recalculationError) && <p className="note">Cells marked with a dash have unsupported or unavailable recalculation. Hover over a cell for details.</p>}
       <div className="model-legend" aria-label="Worksheet role colors">
         <span data-role="decision">Decision variable</span><span data-role="objective">Objective</span>
-        <span data-role="constraint">Constraint or linked limit</span>{readOnly && <span data-role="changed">Changed decision</span>}
+        <span data-role="constraint">Constraint or linked limit</span>{readOnly && <span data-role="changed">Changed from original</span>}
       </div>
       <WorksheetGrid sheet={sheet} widths={widths} worksheetZoom={worksheetZoom} setColumnWidth={setColumnWidth}
         sheetDrag={sheetDrag} roles={roles} changed={new Set(changed.filter(item => item.sheet === sheetName).map(item => item.cell))} highlighted={highlighted} selectedPoints={selectedPoints} selected={selected} selection={selection} choose={choose}
