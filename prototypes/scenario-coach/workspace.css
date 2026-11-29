@@ -62,7 +62,7 @@ main { max-width: 1440px; }
 .mapped-workspace .table-wrap { margin-block: .5rem; }
 .mapped-workspace td, .mapped-workspace th { padding: .45rem; vertical-align: top; }
 .mapped-workspace .sheet-grid td, .mapped-workspace .sheet-grid th { padding: 0; }
-.mapped-workspace th small { display: block; font-weight: 400; color: #425a68; }
+.mapped-workspace :is(th, td.scenario-assumption) > small { display: block; font-weight: 400; color: #425a68; }
 .mapping-heading { display: flex; justify-content: end; }
 .exploration-heading { align-items: center; justify-content: space-between; }
 .configuration-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -284,7 +284,7 @@ main { max-width: 1440px; }
 .configuration-panel .table-wrap { position: relative; max-width: 100%; }
 .configuration-panel details > .table-wrap { overflow-x: auto; overflow-y: hidden; padding-block: 2px; }
 .configuration-panel .table-wrap, .sheet-scroll { scrollbar-width: thin; scrollbar-color: #9aabae #eef2f3; }
-.compact-mapping[aria-label="Uncertain Variables and Scenarios"] :is(th, td):nth-child(n+3) { min-width: 5.25rem; }
+.compact-mapping[aria-label="Uncertain Variables and Scenarios"] :is(th, td):nth-child(n+3) { min-width: 4rem; }
 .scenario-table-actions { float: right; margin-inline-start: .5rem; }
 .scenario-table-actions:empty { display: none; }
 .configuration-panel .mapping-entry small { max-width: 8rem; white-space: normal; overflow-wrap: anywhere; }

@@ -89,10 +89,11 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     const range = endpoints ? inRectangle(...endpoints, table, row, col) :
       active && focus.length === (Math.abs(focus[0].row - focus.at(-1).row) + 1) *
         (Math.abs(focus[0].col - focus.at(-1).col) + 1) ? inRectangle(focus[0], focus.at(-1), table, row, col) : null;
-    const text = show ?? (scenario && Number.isFinite(value) ? formatExcelValue(value, inspect(ref)?.format) : ref?.cell) ?? '—';
+    const scenarioValue = scenario && Number.isFinite(value);
+    const text = show ?? (scenarioValue ? formatExcelValue(value, inspect(ref)?.format) : ref?.cell) ?? '—';
     const label = title + ': ' + text + ' · ' + status;
     const detail = ref ? formatExcelValue(value, inspect(ref)?.format) : '';
-    const display = <>{text}{(show || scenario) && ref && <small>{ref.cell}</small>}
+    const display = <>{text}{(show || scenarioValue) && ref && <small>{ref.cell}</small>}
       {ref && contextSheet && ref.sheet !== contextSheet && <sup aria-hidden="true">↗</sup>}
       {invalid && <small>Invalid reference</small>}</>;
     const Tag = scope ? 'th' : 'td';
@@ -101,7 +102,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       if (!column) choose(target, event, registry);
       else chooseColumn([...registry.values()].filter((item) => item.table === table && item.col === col && item.row > 0), target);
     };
-    return <Tag scope={scope} key={target.id} className={['mapping-entry', className].filter(Boolean).join(' ')}
+    return <Tag scope={scope} key={target.id} className={['mapping-entry', scenario && 'scenario-assumption', className].filter(Boolean).join(' ')}
       data-status={status} data-review={review.includes(target.id) || undefined}
       data-mapping-id={target.id} data-range={range ?? undefined}
       tabIndex={0} aria-label={label + (ref ? ' · ' + addressOf(ref) : '')}
