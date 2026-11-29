@@ -10,7 +10,7 @@ const pointFrom = node => ({ row: Number(node.dataset.sheetRow), col: Number(nod
 const editable = cell => cell?.formula !== undefined || Number.isFinite(cell?.value);
 const clampWidth = width => Math.min(1200, Math.max(28, Math.round(width)));
 
-export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChange, mapping, navigation, highlights, roles, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm, shown, toggle }) {
+export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChange, mapping, navigation, highlights, roles, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm, shown, toggle, resetLayout, layoutChanged }) {
   const [sheetName, setSheetName] = useState(sheets[0].name);
   const [worksheetZoom, setWorksheetZoom] = useState(100);
   const [columnWidths, setColumnWidths] = useState({});
@@ -31,6 +31,7 @@ export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChang
   }, [navigation]);
   useEffect(() => {
     function clear(event) {
+      if (event.target.closest?.('[data-layout-control]')) return;
       if (!mapping && !edit && (!workspace.current?.contains(event.target) || event.key === 'Escape')) { setPoints([]); setScattered([]); }
     }
     document.addEventListener('pointerdown',clear); document.addEventListener('keydown',clear);
@@ -104,6 +105,7 @@ export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChang
         <IconAction icon="minus" label="Zoom out worksheet" disabled={worksheetZoom === 60} onClick={() => setWorksheetZoom(value => value - 10)}/>
         <output aria-label="Current worksheet zoom">{worksheetZoom}%</output>
         <IconAction icon="plus" label="Zoom in worksheet" disabled={worksheetZoom === 150} onClick={() => setWorksheetZoom(value => value + 10)}/>
+        {resetLayout && <IconAction icon="reset" label="Reset Layout" data-layout-control disabled={!layoutChanged} onClick={resetLayout}/>}
       </div>}
     </PanelHeading>
     <div id="economic-model-content" hidden={!shown}>

@@ -18,6 +18,7 @@ import IconAction from './scenario-ui/IconAction.jsx';
 import { downloadProject, writeLocalProject } from './local-project-save.js';
 import { openProject, serializeProject } from './project.js';
 import { downloadExcel, printReport } from './exports.jsx';
+import { useModelLayout } from './model-layout.js';
 const stages = {
   model: ['Economic Model',['model']],
   results: ['Optimization Results',['results']],
@@ -33,7 +34,7 @@ function App() {
   const [book, setBook] = useState(null);
   const [stage, setStage] = useState('model');
   const [panels, setPanels] = useState({ model: true });
-  const [split, setSplit] = useState(45);
+  const modelLayout=useModelLayout(book?.id);
   const [assessment, setAssessment] = useState(null);
   const [analysisStatus, setAnalysisStatus] = useState('');
   const [optimizedView, setOptimizedView] = useState(false);
@@ -115,7 +116,6 @@ function App() {
       else await printReport(snapshot);
     } catch (error) { setStatus(error.message); }
   }
-  const workspace = useRef(null);
   function go(next, keepModel = false) {
     setStage(next);
     setPanels(Object.fromEntries([...stages[next][1], ...(keepModel ? ['model'] : [])].map(key => [key,true])));
@@ -534,7 +534,7 @@ function App() {
     <EngentHeader logoUrl={logo} pageName="Optimization Coach" status="Guest"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Tools</a>}/>
     <main className="engent-workspace optimization-workspace" onPointerDown={event => {
-      if (!event.target.closest('.mapping-table, .optimization-prompt, .configuration-confirm, [aria-label="Remap selected references"], [data-workspace-panel="model"]')) {
+      if (!event.target.closest('.mapping-table, .optimization-prompt, .configuration-confirm, [aria-label="Remap selected references"], [data-workspace-panel="model"], [data-layout-control]')) {
         if (editor && !editor.adding || batch) cancelEdit();
         setSelected([]);
       }
@@ -568,8 +568,8 @@ function App() {
         </div>
       </div>
       {status && <p role="status">{status}</p>}
-      {book && <div className="workbench mapped-workspace" ref={workspace} style={{ "--optimization-split": split + "fr", "--optimization-rest": (100-split) + "fr" }}>
-        <div className="workspace-group" data-group="model">
+      {book && <div className="workbench mapped-workspace" ref={modelLayout.workspace}>
+        <div className="workspace-group" data-group="model" style={modelLayout.style}>
           <div className="workspace-controls">
             <Configuration shown={Boolean(panels.model)} toggle={() => togglePair('model')} config={config} sheets={book.sheets} editor={editor} batch={batch} begin={begin} select={select} selectMany={selectMany} editError={editError}
               onChange={changePrompt} onConfirm={confirm} onCancel={cancelEdit} clearBound={clearBound} startBatch={startBatch} finishBatch={finishBatch}
@@ -583,7 +583,7 @@ function App() {
           </div>
           <div className="workspace-output">
             <Worksheet key={book.id} shown={Boolean(panels.model)} toggle={() => togglePair('model')} readOnly={optimizedView} viewAvailable={Boolean(result?.outcome.optimized) && !stale}
-              onViewChange={setOptimizedView}
+              onViewChange={setOptimizedView} layoutChanged={modelLayout.changed} resetLayout={modelLayout.reset}
               sheets={currentSheets} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
               navigation={navigation} roles={roles} highlights={batch ? batch.replacements : editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
               onPick={pick}
@@ -603,16 +603,14 @@ function App() {
               onUndo={() => { setDraft(draft.slice(0, -1)); invalidate(); }}
               onDiscard={() => { setDraft([]); invalidate(); }}
               onConfirm={() => { dirty.current = true; setConfirmed([...confirmed, ...draft]); setDraft([]); invalidate(); }}/>
+            {panels.model && <div className="model-resize-corner" data-layout-control title="Resize Economic Model workspace"
+              aria-hidden="true" {...modelLayout.pointer('corner')}/>}
           </div>
+          {panels.model && <div className="optimization-divider" data-layout-control role="separator" aria-label="Resize model panels"
+            aria-orientation="vertical" aria-valuenow={modelLayout.dividerPercent} tabIndex={0}
+            onDoubleClick={modelLayout.resetDivider}
+            onKeyDown={modelLayout.dividerKeys} {...modelLayout.pointer('divider')}/>}
         </div>
-        {panels.model && <div className="optimization-divider" role="separator" aria-label="Resize model panels" aria-orientation="vertical" tabIndex={0}
-          onDoubleClick={() => setSplit(45)} onKeyDown={event => {
-            if (event.key === 'Home') setSplit(45);
-            if (['ArrowLeft','ArrowRight'].includes(event.key)) { event.preventDefault(); setSplit(Math.min(70,Math.max(30,split+(event.key === 'ArrowLeft' ? -3 : 3)))); }
-          }} onPointerDown={event => event.currentTarget.setPointerCapture(event.pointerId)}
-          onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-            const box = workspace.current.getBoundingClientRect(); setSplit(Math.min(70,Math.max(30,(event.clientX-box.left)*100/box.width)));
-          } }}/> }
         <div className="optimization-results-row">{stale && <p role="status">Previous optimization results are stale. Run optimization again.</p>}<AnalysisPanels result={stale ? null : result} primary={primary} open={panels} toggle={togglePair} assessment={assessment} analysisStatus={analysisStatus} actions={actions} setActions={value => { dirty.current = true; setActions(value); setActionsReview(false); }} advisor={advisor} managementObjective={managementObjective} setManagementObjective={value => {
           dirty.current = true; adviceRevision.current++; setManagementObjective(value); setAdvisor({});
         }} requestAdvice={requestAdvice} actionsReview={actionsReview}/></div>
