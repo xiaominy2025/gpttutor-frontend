@@ -26,6 +26,7 @@ import { printDecisionReport } from './DecisionReport.jsx';
 import { buildInsights } from './insights.js';
 import { useModelLayout } from './model-layout.js';
 import { appendMappings, missingConfiguration } from './configuration-add.js';
+import { formatMappingReferences, parseMappingReferences } from './mapping-references.js';
 
 const worksheetRoles = {
   decision: 'Decision variable',
@@ -71,6 +72,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const correcting = activePanel === 'model';
   const [targets, setTargets] = useState([]);
   const [adding, setAdding] = useState(null);
+  const [mappingDraft, setMappingDraft] = useState('');
   const [preview, setPreview] = useState(null);
   const [history, setHistory] = useState([]);
   const review = project.review ?? [];
@@ -199,7 +201,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     setScattered(Boolean(extend));
     setSelection(next);
     if (!event.shiftKey) setAnchor({ sheet: sheetName, row, col });
-    if (adding) setError('');
+    if (adding) { setMappingDraft(formatMappingReferences(next, sheetName)); setError(''); }
     else selectSource(next, event.shiftKey && !extend, extend);
   }
   const resolve = (ref) => !ref ? undefined : current ? current.get(ref)
@@ -216,13 +218,31 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     if (hasPending || preview) return;
     clearSelection();
     setAdding(category);
+    setMappingDraft('');
     showModel();
   }
   function confirmAdd() {
     if (!adding || hasPending) return;
     try {
-      changeMapping(appendMappings(project.mapping, adding, selection, resolve, inspect));
+      const refs = parseMappingReferences(mappingDraft, sheetName, validation.sheets);
+      changeMapping(appendMappings(project.mapping, adding, refs, resolve, inspect));
     } catch (failure) { setError(failure.message); }
+  }
+  function chooseSheet(name) {
+    if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
+    setSheetName(name);
+    setAnchor(null);
+    if (adding && selection.length) setMappingDraft(formatMappingReferences(selection, name));
+    else if (!adding && targets.length < 2) setSelection([]);
+  }
+  function changePrompt({ sheet, draft }) {
+    if (sheet !== undefined) { chooseSheet(sheet); return; }
+    setMappingDraft(draft);
+    setError('');
+    setScattered(true);
+    setAnchor(null);
+    try { setSelection(parseMappingReferences(draft, sheetName, validation.sheets)); }
+    catch { setSelection([]); }
   }
   function chooseTarget(target, event, registry, start = targets[0]) {
     if (adding || hasPending) return;
@@ -564,7 +584,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     <div className="workspace-group" data-group="model" data-model-open={Boolean(groups.model)} style={layout.style}>
       <div className="workspace-controls">
       <Configuration open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
-        adding={adding} beginAdd={beginAdd} confirmAdd={confirmAdd} pickCount={selection.length}
+        adding={adding} beginAdd={beginAdd} confirmAdd={confirmAdd}
+        sheets={validation.sheets} promptSheet={sheetName} mappingDraft={mappingDraft} changePrompt={changePrompt}
+        promptError={adding ? error : ''}
         decisionChoices={analysis ? decisions : null} setDecisionChoice={setDecisionChoice}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
@@ -578,7 +600,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         }}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
         confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending && !incomplete && !adding}
-        error={adding ? error : !correcting && (error || validation.workbookError || validation.mappingError || viewError)}
+        error={!adding && !correcting && (error || validation.workbookError || validation.mappingError || viewError)}
         incomplete={incomplete}/>
       </div>
       <div className="workspace-output">
@@ -597,10 +619,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         <div id="economic-model-content" hidden={!groups.model}>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
 
-          <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={(event) => {
-            if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
-            setSheetName(event.target.value); setAnchor(null); if (!adding && targets.length < 2) setSelection([]);
-          }}>
+          <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={(event) => chooseSheet(event.target.value)}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
             <output aria-label="Selected cell">{edit?.ref.cell ?? selected?.cell ?? '—'}</output>
             <input aria-label="Formula / value" data-correction-state={correctionState}

@@ -1,6 +1,7 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import IconAction from './IconAction.jsx';
 import MappingPreview from './MappingPreview.jsx';
+import MappingPrompt from './MappingPrompt.jsx';
 import { PanelHeading } from './WhatIfWorkspace.jsx';
 import { inRectangle, useGridDrag } from './grid-selection.js';
 import { addressOf, keyOf } from './mapped-analysis.js';
@@ -55,20 +56,10 @@ const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, 
 
 export default function Configuration({ project, resolve, inspect, editing, focus, choose, chooseColumn, preview,
   applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
-  open, collapseDisabled, togglePanel, adding, beginAdd, confirmAdd, pickCount, incomplete, decisionChoices, setDecisionChoice }) {
+  open, collapseDisabled, togglePanel, adding, beginAdd, confirmAdd, sheets, promptSheet, mappingDraft, changePrompt, promptError, incomplete, decisionChoices, setDecisionChoice }) {
   const mapping = project.mapping;
   const registry = new Map();
   const section = useRef(null);
-  const pendingSelection = useRef(null);
-  useLayoutEffect(() => {
-    if (!pendingSelection.current) return;
-    const id = pendingSelection.current;
-    pendingSelection.current = null;
-    const target = registry.get(id);
-    if (!target) return;
-    choose(target);
-    section.current.querySelector('[data-mapping-id="' + id + '"]')?.focus();
-  });
   const drag = useGridDrag('[data-mapping-id]', (first, last) => {
     const anchor = registry.get(first.dataset.mappingId), target = registry.get(last.dataset.mappingId);
     if (anchor && target) choose(target, { shiftKey: true }, registry, anchor);
@@ -126,15 +117,12 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     const { label, limit } = addCategories[category];
     const remaining = limit - countMappings(mapping, category);
     if (adding !== category) return icon('plus', 'Add ' + label.toLowerCase(), () => beginAdd(category), remaining <= 0);
-    return <div className="configuration-inline-form" role="group" aria-label={'Add ' + label.toLowerCase()}>
-      <span role="status">{pickCount} selected · {remaining} available</span>
-      <IconAction icon="check" label="Add selected cells" disabled={!pickCount || pickCount > remaining} onClick={confirmAdd}/>
-      <IconAction icon="close" label="Cancel selection" onClick={cancelPreview}/>
-    </div>;
-  }
-  function append(category, item, selection) {
-    pendingSelection.current = selection;
-    change({ ...mapping, [category]: [...mapping[category], item] });
+    return <MappingPrompt editor={{
+      field: category === 'scenarios' ? 'Scenario name cell' : 'Variable / Cell Range',
+      sheet: promptSheet,
+      draft: mappingDraft,
+    }} sheets={sheets} onChange={changePrompt} onConfirm={(event) => { event.preventDefault(); confirmAdd(); }}
+      onCancel={cancelPreview} error={promptError}/>;
   }
   const changeMeasure = (i, action) => (prior, value) => i === 0
     ? { ...prior, objective: action(prior.objective, value) }
@@ -146,7 +134,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     data-dragging={Boolean(drag.extension)} data-extending={focus.length > 1} {...drag.handlers}>
     <PanelHeading title="Analysis Configuration" id="configuration-content" open={open} disabled={collapseDisabled} toggle={togglePanel}>
       {open && <div className="configuration-header">
-      <p className={error ? 'configuration-error' : 'note'} role={error ? 'alert' : 'status'}>{error || (adding ? 'Select worksheet cells. Use Shift for ranges and Ctrl or Cmd to add cells.' : editing ?
+      <p className={error ? 'configuration-error' : 'note'} role={error ? 'alert' : 'status'}>{error || (adding ? 'Type references or pick worksheet cells. Use Shift for ranges and Ctrl or Cmd to add cells.' : editing ?
         focus.length === 1 ? 'Select ' + (focus[0].type === 'label' ? 'an Excel text cell.' : 'a numeric Excel cell.') :
         focus.length ? 'Select a matching Excel range.' : review.length ? 'Mappings updated. Review the highlighted cells.' : 'Select a configuration cell.' :
         project.confirmed ? '' : review.length ? 'Review highlighted cells before confirming.' : 'Review the suggested configuration')}</p>
@@ -163,10 +151,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     {preview && <MappingPreview preview={preview} panel={section} apply={applyPreview} cancel={cancelPreview}
       toggle={toggleSuggestion} resolve={resolve} inspect={inspect}/>}
     <details open><summary>Uncertain Variables &amp; Scenarios</summary>
-      <div className="scenario-table-actions">
-        {icon('plus', 'Add scenario', () => append('scenarios', { name: null, sources: {} },
-          'scenarios:0:' + (mapping.scenarios.length + 2)), mapping.scenarios.length >= 20)}
-      </div>
+      <div className={adding === 'scenarios' ? undefined : 'scenario-table-actions'}>{addRows('scenarios')}</div>
       {primarySheet && <p className="note mapping-worksheet">Worksheet: {primarySheet}</p>}
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Uncertain Variables and Scenarios">
         <thead><tr><th className="mapping-group" scope="colgroup" colSpan={2}>Variables</th>

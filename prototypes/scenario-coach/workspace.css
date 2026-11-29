@@ -450,3 +450,6 @@ main { max-width: 1440px; }
 .configuration-inline-form .configuration-error { flex-basis: 100%; }
 .configuration-direction { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-inline-start: .5rem; }
 .configuration-direction select, .inline-choice-value { min-height: 30px; margin: 0; padding: .2rem .4rem; }
+
+.mapping-add-prompt select { flex: 1 1 8rem; min-width: 0; max-width: 100%; }
+.mapping-add-prompt input { flex: 2 1 10rem; min-width: 0; }

@@ -6,6 +6,7 @@ export const addCategories = {
   variables: { label: 'Scenario variables', limit: 12 },
   inputs: { label: 'Decision variables', limit: 12 },
   outputs: { label: 'Decision outcomes', limit: 6 },
+  scenarios: { label: 'Scenarios', limit: 20 },
 };
 
 export function countMappings(mapping, category) {
@@ -19,6 +20,17 @@ export function appendMappings(mapping, category, refs, resolve, inspect) {
   const limit = addCategories[category].limit;
   if (countMappings(mapping, category) + refs.length > limit) {
     throw Error('This category supports up to ' + limit + ' mapped cells.');
+  }
+  if (category === 'scenarios') {
+    const [name] = refs;
+    const value = resolve(name);
+    if (refs.length !== 1 || typeof value !== 'string' || !value.trim()) {
+      throw Error('Select one worksheet text cell for the shared scenario name.');
+    }
+    if (mapping.scenarios.some(item => keyOf(item.name) === keyOf(name))) {
+      throw Error(addressOf(name) + ' is already mapped as a scenario name.');
+    }
+    return { ...mapping, scenarios: [...mapping.scenarios, { name, sources: {} }] };
   }
   const outcomes = category === 'outputs';
   const mapped = new Set((outcomes
