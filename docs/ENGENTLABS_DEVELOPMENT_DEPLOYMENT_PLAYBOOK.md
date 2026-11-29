@@ -1,7 +1,7 @@
 # Engent Labs — Development and Deployment Playbook
 
-**Version:** 2.6 (UI design guidance and reference implementations)  
-**Updated:** November 27, 2026  
+**Version:** 2.7 (provisional analytical workspace guidance)  
+**Updated:** November 29, 2026  
 **Status:** Canonical current engineering guidance on the default branch. This document records accepted engineering standards and standing authorization boundaries. It does not independently authorize material deviations from those boundaries.
 
 ## 1. Purpose and operating principles
@@ -64,7 +64,20 @@ Individual Coach teams own their specialized workspace design. Optimize panel pr
 
 For spreadsheet-based analytical Coaches, make the source model and variable configuration understandable: distinguish **controllable decisions** from **uncertain conditions**, display units and formula/variable relationships where supported, and let users inspect the effects on model outputs. Do not imply full Excel functionality where it is not implemented. Preserve enough space for interpreting results rather than exposing only raw configuration.
 
-The **45:55 two-panel layout, compact mapping tables, worksheet zoom, inline editing and decision dials** are proven reference patterns for appropriate Coaches, **not universal requirements**.
+The **45:55 two-panel layout, compact mapping tables, worksheet zoom, inline editing and decision dials** are reference patterns for appropriate Coaches, **not universal requirements**.
+
+### 3.3a Reusable spreadsheet workspace interaction practices
+
+For spreadsheet-based Coaches, consider these **recommended patterns** when relevant to the analytical workflow:
+
+- Let users select the relevant model configuration and worksheets, including **nonadjacent/disjoint worksheet selections** where supported; make the active selection clear.
+- Support **inline correction and remapping** of variable roles and worksheet/range references, with explicit Apply/Cancel behavior and safeguards against unintended edits.
+- Treat the **source workbook as the single source of model data**, rather than maintaining competing copies; preserve formula relationships and **cross-sheet references** within the Coach's stated workbook support.
+- Make temporary worksheet/panel **resizing, zoom and restoration** predictable without silently discarding selections, mappings or unsaved work.
+- Use accessible **semantic role highlighting** (for decisions, uncertain inputs, outputs, constraints or other method-specific roles), informative tooltips and understandable labels; do not rely on color alone.
+- Guard editing and replacement with clear selection feedback, validation, confirmation, undo/cancel or recovery as appropriate to the operation.
+
+Choose only the interactions that improve a Coach's analytical purpose. Do not imply unsupported Excel fidelity or require identical interfaces, technical dependencies or code.
 
 Do not impose identical layouts, visualizations, source code or a centralized component library.
 
@@ -77,6 +90,8 @@ Before significant UI development, examine accepted implementations and identify
 - **Decision Tree:** reference its graphical modeling and visualization interactions.
 - **Decision Process:** reference structured coaching and authenticated navigation.
 - **Navigator and Homepage/Explore:** reference discovery, platform header, user status and established brand presentation.
+
+- **Optimization (provisional technical handoff):** [Issue #28 workspace reference handoff](https://github.com/xiaominy2025/gpttutor-frontend/issues/28#issuecomment-7261212129) describes configuration/remapping, disjoint worksheet selection, workbook data ownership and cross-sheet handling, temporary resize/restore, role highlighting, tooltips and editing safeguards. Its local `prototypes/optimization-coach/docs/ANALYTICAL_WORKSPACE_REFERENCE.md` is **not yet accessible on GitHub**, and the cited local commits `d6aa535` (documentation) / `3992842` (implementation) could not be independently inspected here. These are **handoff-reported candidate practices, not formally verified or accepted Optimization implementation details**. After final acceptance and publication, inspect the exact source and add immutable commit-qualified document/source links. Do not promote the reference merely because this guidance mentions it.
 
 Incorporate Simulation and Optimization lessons as their implementations are accepted. References provide tested ideas, not templates that must be copied wholesale.
 
@@ -201,6 +216,7 @@ Earlier v1.0–v1.5 proposals established the basic lifecycle, Type A/B/C header
 | **v2.4** | **Nov 27, 2026** | Clarified standing authorization for local live AI development and optimization, distinct from bounded hosted deployment canaries; preserved execution-tool approvals and hosted policies |
 | **v2.5** | **Nov 27, 2026** | Clarified abuse-first AI safeguards, local development flexibility, authorization wording, credential/data hygiene, reusable evaluation evidence and Coach-specific rollback scope |
 | **v2.6** | **Nov 27, 2026** | Consolidated flexible UI guidance, shared interactions, Excel-based analytical workflows and the accepted Scenario Production reference; documentation only |
+| **v2.7** | **Nov 29, 2026** | Added concise recommended spreadsheet workspace interactions and explicitly provisional Optimization Issue #28 reference; no unverified source links or acceptance claims |
 
 ---
 
