@@ -118,8 +118,6 @@
 .simulation-parameter-editor { padding: .55rem; border: 1px solid #a1b8b4; border-radius: 6px; background: white; }
 .simulation-parameter-editor h3 { margin: 0 0 .35rem; font-size: .9rem; }
 .simulation-parameter-editor .simulation-density { max-height: 100px; }
-.simulation-variable-batch { padding: .45rem; margin-block: .35rem; border: 1px solid #a1b8b4; border-radius: 6px; overflow-wrap:anywhere; }
-.simulation-variable-batch button { margin: .2rem .3rem 0 0; }
 .simulation-review .configuration-confirm > p { flex: 1; min-width: 0; }
 .simulation-parameter-editor .mapping-table { width:100%; table-layout:fixed; }
 .simulation-parameter-editor .mapping-entry { white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
@@ -326,3 +324,7 @@
     cursor: nwse-resize; touch-action: none;
   }
 }
+
+.simulation-review .mapping-add-prompt { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .45rem; }
+.simulation-review .mapping-add-prompt :is(input,select) { flex: 1 1 8rem; width: auto; min-width: 0; margin: 0; }
+.simulation-review .mapping-add-prompt small { flex: 1 0 100%; }

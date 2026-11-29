@@ -3,6 +3,7 @@ import DistributionCurve, { chartDistribution } from './simulation-review/Distri
 import { MappingGuidance, useConfigurationPopup } from './simulation-review/ConfigurationPopup.jsx';
 import { distributionNames, displayParameter, parameterFields, readParameter } from './simulation-review/distributions.js';
 import IconAction from './IconAction.jsx';
+import MappingPrompt from './MappingPrompt.jsx';
 import MappingPreview from './MappingPreview.jsx';
 import { PanelHeading } from './WhatIfWorkspace.jsx';
 import { inRectangle, useGridDrag } from './grid-selection.js';
@@ -285,14 +286,10 @@ export default function Configuration({ project, resolve, inspect, editing, focu
           })}</tr>{rowEditing && <tr className="simulation-distribution-edit-row"><td colSpan={4}>{renderParameterEditor()}</td></tr>}</React.Fragment>;
         })}</tbody>
       </table></div>
-      {variableBatch ? variableBatch.active ? <div className="simulation-variable-batch" role="group" aria-label="Add uncertain variables">
-        <p className="note">Select numerical input cells in Data & Model. Drag or Shift-select a range. Use Ctrl/Cmd to add or remove cells.</p>
-        <p className="note" role="status">{variableBatch.selection.length} selected
-          {variableBatch.selection.length > 0 && ': ' + variableBatch.selection.map(addressOf).join(', ')}</p>
-        {error && <p role="alert" className="configuration-error">{error}</p>}
-        <button type="button" disabled={!variableBatch.selection.length} onClick={variableBatch.confirm}>Add selected variables</button>
-        <button type="button" onClick={variableBatch.cancel}>Cancel selection</button>
-      </div> : <div className="scenario-table-actions">
+      {variableBatch ? variableBatch.active ? <MappingPrompt
+        editor={{field:'Uncertain variable cell or range', draft:variableBatch.draft, sheet:variableBatch.sheet}}
+        sheets={variableBatch.sheets} onChange={variableBatch.change} onConfirm={variableBatch.confirm}
+        onCancel={variableBatch.cancel} error={error}/> : <div className="scenario-table-actions">
         <IconAction icon="plus" label="Add uncertain variables" disabled={variableBatch.disabled || Boolean(editor || preview) || mapping.variables.length >= 12}
           onClick={variableBatch.begin}>Add uncertain variables</IconAction>
       </div> : icon('plus', 'Add variable', () => append('variables', { input: null, label: null },

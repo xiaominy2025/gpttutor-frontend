@@ -17,6 +17,7 @@ import { parameterFields, resolvedDistribution } from './simulation-review/distr
 import { defaultSimulationRuns, independenceStatement, simulationRuns } from './simulation-review/run-settings.js';
 import { validateSimulationWorkload } from './simulation-review/simulation-engine.js';
 import { carryReview, selectSinglePrimary } from './configuration-review.js';
+import { formatMappingReferences, parseMappingReferences } from './mapping-references.js';
 import { matchMappingCells } from './mapping-selection.js';
 import { planRelatedMappings } from './variable-pairing.js';
 import { replaceInputs, trackPrimary, validateUniqueInputs } from './mapping-transaction.js';
@@ -54,6 +55,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const configurationOnly = Boolean(distributionPanel);
   const [parameterEditor, setParameterEditor] = useState(null);
   const [addingVariables, setAddingVariables] = useState(false);
+  const [mappingDraft, setMappingDraft] = useState('');
   const distributions = project.distributions ?? {};
   function openParameters(input, label, kind) {
     if (!input || !Number.isFinite(resolve(input)) || inspect(input)?.formula !== undefined) {
@@ -233,7 +235,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     setSelection(next);
     if (!event.shiftKey) setAnchor({ sheet: sheetName, row, col });
     if (!addingVariables && !additive && !(disjoint && targets.length)) selectSource(next, event.shiftKey);
-    if (addingVariables) setError('');
+    if (addingVariables) { setMappingDraft(formatMappingReferences(next, sheetName)); setError(''); }
   }
   const resolve = (ref) => !ref ? undefined : current ? current.get(ref)
     : validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.value;
@@ -251,18 +253,20 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     if (hasPending || preview || parameterEditor) return;
     clearSelection();
     showModel();
+    setMappingDraft('');
     setAddingVariables(true);
   }
   function cancelVariableBatch() {
     setAddingVariables(false);
     clearSelection();
   }
-  function confirmVariableBatch() {
-    if (!selection.length) return;
+  function confirmVariableBatch(event) {
+    event.preventDefault();
     try {
-      if (project.mapping.variables.length + selection.length > 12) throw Error('Add up to 12 uncertain variables in total.');
+      const refs = parseMappingReferences(mappingDraft, sheetName, validation.sheets);
+      if (project.mapping.variables.length + refs.length > 12) throw Error('Add up to 12 uncertain variables in total.');
       const existing = new Set([...project.mapping.variables, ...project.mapping.inputs].map(({input}) => keyOf(input)));
-      const variables = selection.map(input => {
+      const variables = refs.map(input => {
         const address = addressOf(input);
         if (existing.has(keyOf(input))) throw Error(address + ' is already mapped as an input.');
         const cell = inspect(input);
@@ -278,6 +282,22 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
       changeMapping({...project.mapping, variables:[...project.mapping.variables, ...variables]});
       setAddingVariables(false);
     } catch (failure) { setError(failure.message); }
+  }
+  function chooseSheet(name) {
+    if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
+    setSheetName(name);
+    setAnchor(null);
+    if (!addingVariables) setSelection([]);
+    else if (selection.length) setMappingDraft(formatMappingReferences(selection, name));
+  }
+  function changeVariablePrompt({ sheet, draft }) {
+    if (sheet !== undefined) { chooseSheet(sheet); return; }
+    setError('');
+    setAnchor(null);
+    setDisjoint(true);
+    setMappingDraft(draft);
+    try { setSelection(parseMappingReferences(draft, sheetName, validation.sheets)); }
+    catch { setSelection([]); }
   }
   function chooseTarget(target, event, registry, start = targets[0]) {
     if (addingVariables) return;
@@ -710,7 +730,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         onDoubleClick={layout.resetDivider}/>}
       <div className="workspace-controls">
       <Configuration variableBatch={configurationOnly ? {active:addingVariables, begin:beginVariableBatch,
-        cancel:cancelVariableBatch, confirm:confirmVariableBatch, selection, disabled:hasPending} : undefined}
+        cancel:cancelVariableBatch, confirm:confirmVariableBatch, change:changeVariablePrompt,
+        sheets:validation.sheets, sheet:sheetName, draft:mappingDraft, disabled:hasPending} : undefined}
         configurationOnly={configurationOnly} parameterConfig={configurationOnly ? {
         distributions, editor:parameterEditor, openParameters, closeParameters, applyParameters, undoParameters,
         changeParameters, setError,
@@ -750,10 +771,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         <div id="economic-model-content" hidden={!groups.model}>
           <form className="data-model-toolbar" onSubmit={applyEdit}>
 
-          <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={(event) => {
-            if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
-            setSheetName(event.target.value); if (!addingVariables) setSelection([]); setAnchor(null);
-          }}>
+          <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={event => chooseSheet(event.target.value)}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
             <output aria-label="Selected cell">{edit?.ref.cell ?? selected?.cell ?? '—'}</output>
             <input aria-label="Formula / value"
