@@ -24,8 +24,20 @@ export function advisorFacts({evidence:e,direction,objective}) {
     if (point?.gain>0) add(key,'At '+pct(point.fraction)+' relaxation, '+subject+' '+action+' by '+fmt(point.gain)+'.');
   };
   sample('oneLimit',e.bestIndividual,e.illustrative ? 'easing the constraint on '+businessCondition(e.illustrative)+' alone' : 'easing one constraint');
+  if (e.classification==='single' && facts.availableCapacity && facts.oneLimit && e.illustrative) {
+    add('focusedOpportunity','With about '+capacityPercent(e.availableCapacity.fraction)+' of '+businessCondition(e.availableCapacity)+
+      ' unused in the optimized plan, the '+pct(e.bestIndividual.fraction)+' test of '+businessCondition(e.illustrative)+' alone '+action+
+      ' by '+fmt(e.bestIndividual.gain)+'.');
+  }
   const group=e.coordinatedGroup?.map(businessCondition);
   sample('jointLimits',e.bestCoordinated,group?.length ? 'easing '+new Intl.ListFormat('en').format(group)+' together' : 'easing the limits together');
+  const joint=e.bestCoordinated;
+  if (joint?.gain>0 && Number.isFinite(joint.individualGain) && joint.individualGain>=0 &&
+      joint.gain>joint.individualGain && !sameValue(joint.gain,joint.individualGain) && e.illustrative && group?.length>1) {
+    add('comparison','At the same '+pct(joint.fraction)+' tested relaxation, the modeled gain was '+fmt(joint.gain)+
+      ' with coordinated relief across '+new Intl.ListFormat('en').format(group)+', versus '+
+      fmt(joint.individualGain)+' with relief of '+businessCondition(e.illustrative)+' alone.');
+  }
   return facts;
 }
 
@@ -38,6 +50,12 @@ export function checkAdvisorProse(text,evidence) {
   const original=/\b(?:original|starting|initial) (?:production |operating |decision )?(?:plan|mix|decision)\b/i;
   const clauses=text.split(/(?<=[.!?;])\s+|\n/);
   for (const clause of clauses) {
+    const deniesGain=/\b(?:no (?:modeled |tested |verified )?(?:gain|improvement)(?: was)? (?:found|observed|verified|shown)|(?:did not|does not) (?:show|produce|verify) (?:any |a )?(?:modeled )?(?:gain|improvement))\b/i;
+    if (deniesGain.test(clause) && !/\b(?:small|smaller|first|initial|isolated|between|beyond)\b/i.test(clause)) {
+      const gain=/\b(?:joint|coordinated|together)\b/i.test(clause) ? evidence.bestCoordinated?.gain :
+        /\b(?:individual|alone|one constraint)\b/i.test(clause) ? evidence.bestIndividual?.gain : null;
+      if (gain>0) throw advisorError('facts','denied_tested_gain');
+    }
     if (original.test(clause)) {
       const infeasible=/\b(?:infeasible|not feasible|exceeds? .*\blimit|violates? .*\bconstraint)\b/i.test(clause);
       const feasible=/\b(?:is|was|remains|already) feasible\b|\b(?:fits|respects|meets) (?:all |the |existing |current )*(?:limits|constraints)\b/i.test(clause);

@@ -21,9 +21,15 @@ test('normalizes headings, wrapping fences, marker emphasis, and paragraph break
 test('matches each referenced amount and fraction to its own verified operating scenario',()=>{
   const e=request('interacting');
   const input=JSON.parse(advisorInput(e)[1].content);
-  assert.equal(input.evidence.bestCoordinated.fraction,.2);
+  assert.equal(input.evidence.bestCoordinated,undefined);
   assert.ok(!Object.hasOwn(input.evidence,'originalCalculatedObjective'));
-  assert.match(input.factMarkers['{{jointLimits}}'],/coordinated/);
+  assert.equal(input.factMarkers['{{jointLimits}}'],undefined);
+  assert.match(input.factMarkers['{{comparison}}'],/coordinated/);
+  assert.match(input.evidence.testedResponses.coordinated,/positive modeled gain.*Further improvement/);
+  assert.match(validateAdvice(draft('{{comparison}}'),e)[0][1],/same 20%.*400K.*100K/);
+  assert.throws(()=>validateAdvice(draft('{{comparison}} {{jointLimits}}'),e),{rule:'repeated_comparison'});
+  assert.equal((validateAdvice(draft('{{oneLimit}} {{jointLimits}} {{comparison}}'),e)[0][1].match(/400K/g)??[]).length,1);
+  assert.throws(()=>validateAdvice(draft('The coordinated trial did not show any gain.'),e),{rule:'denied_tested_gain'});
   assert.match(validateAdvice(draft(advisorFacts(e).jointLimits),e)[0][1],/400K/);
   assert.match(validateAdvice(draft(advisorFacts(e).bestOutcome.slice(0,-1)+'\nCompare both limits.'),e)[0][1],/2.00M\./);
   assert.match(validateAdvice(draft('The joint trial suggests an opportunity:\n{{jointLimits}}'),e)[0][1],/400K/);
@@ -59,6 +65,8 @@ test('rejects explicit feasibility and bottleneck contradictions, while allowing
   assert.throws(()=>validateAdvice(draft('The Inspection requirement is the primary bottleneck.'),request('irrelevant-binding')),{rule:'unsupported_bottleneck'});
   assert.equal(validateAdvice(draft('Both limits can hold back gains.','Compare automation with an equipment upgrade and flexible staffing.'),e).length,1);
   assert.match(validateAdvice(draft('{{availableCapacity}}'),request('production-single'))[0][1],/About 30% of Line throughput remains unused/);
+  assert.match(validateAdvice(draft('{{focusedOpportunity}}'),request('production-single'))[0][1],/30%.*8%.*320K/);
+  assert.throws(()=>validateAdvice(draft('{{focusedOpportunity}} {{oneLimit}}'),request('production-single')),{rule:'repeated_opportunity'});
   assert.throws(()=>validateAdvice(draft('{{availableCapacity}}'),request('production-joint')),{rule:'fact_reference'});
   const normalized=validateAdvice('Focus on staff: the original schedule is not feasible. {{originalFeasibility}} '+
     'Consider modeled upside, not a guaranteed return: {{oneLimit}}',request('production-single'))[0][1];
@@ -101,7 +109,7 @@ test('local middleware separates configuration, network, format and factual outc
     let cookie;
     await middleware({method:'GET',url:'/',headers:{host,accept:'text/html'},socket},
       {setHeader:(_,value)=>{cookie=value.split(';')[0];}},()=>{});
-    const data={...request('single'),insights:['One','Two','Three'],decisions:[]};
+    const data=request('single');
     const req=Object.assign(Readable.from([Buffer.from(JSON.stringify(data))]),{
       method:'POST',url:'/api/optimization/management-perspective',socket,
       headers:{host,origin:'http://'+host,cookie,'content-type':'application/json'},

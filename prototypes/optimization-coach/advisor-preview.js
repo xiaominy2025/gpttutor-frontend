@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { advisorError } from './advisor-facts.js';
-import { advisorInput, advisorOutput, validateAdvice } from './advisor-narrative.js';
+import { advisorInput, advisorOutput, advisorOutputLimit, validateAdvice } from './advisor-narrative.js';
 export { validateAdvice } from './advisor-narrative.js';
 
 const route = '/api/optimization/management-perspective';
@@ -43,10 +43,8 @@ export function advisorPreview() {
         const text = (item,length) => typeof item === 'string' && item.trim() && item.length <= length;
         if ((value?.managementObjective !== undefined && (typeof value.managementObjective !== 'string' || value.managementObjective.length > 600)) ||
             !text(value?.objective,350) || !value.evidence || typeof value.evidence.originalFeasible !== 'boolean' ||
-            !Number.isFinite(value.evidence.originalCalculatedObjective) || !Number.isFinite(value.evidence.optimalObjective) || !['maximize','minimize'].includes(value.direction) ||
-            value.insights?.length !== 3 || !value.insights.every(item => text(item,1500)) ||
-            !Array.isArray(value.decisions) || value.decisions.length > 12 || value.decisions.some(item =>
-              !text(item?.label,350) || !Number.isFinite(item.original) || !Number.isFinite(item.optimized))) throw Error();
+            !Number.isFinite(value.evidence.originalCalculatedObjective) || !Number.isFinite(value.evidence.optimalObjective) ||
+            !['maximize','minimize'].includes(value.direction)) throw Error();
       } catch { return send(400,{error:'The analytical context is invalid.'}); }
       if (pending || Date.now()-last < 1000) return send(429,{error:'An Advisor request is already in progress or just completed.'});
       pending = true; last = Date.now();
@@ -55,7 +53,7 @@ export function advisorPreview() {
         const upstream = await fetch('https://api.openai.com/v1/responses', {
           method:'POST', redirect:'error', signal:AbortSignal.timeout(25000),
           headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-          body:JSON.stringify({model,max_output_tokens:1500,store:false,
+          body:JSON.stringify({model,max_output_tokens:advisorOutputLimit,store:false,
             input:advisorInput(value)}),
         });
         if (!upstream.ok) {

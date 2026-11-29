@@ -4,6 +4,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { JSDOM } from 'jsdom';
+import { validateAdvice } from './advisor-narrative.js';
+import { cases } from './advisor-eval/cases.mjs';
 
 const server=await createServer({configFile:false,css:{postcss:{plugins:[]}},optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,ws:false}});
 after(()=>server.close());
@@ -76,6 +78,17 @@ test('new narrative has no headings, and historical sections remain readable',()
   const markup=make(AdvisorNarrative,{sections:[['','Compare **automation**.\n\nStart with *a pilot* and check <capacity>.']]});
   assert.equal(markup,'<article><p>Compare <strong>automation</strong>.</p><p>Start with <em>a pilot</em> and check &lt;capacity&gt;.</p></article>');
   assert.match(make(AdvisorNarrative,{sections:[['Objectives','Preserve history.']]}),/<h3>Objectives<\/h3>/);
+});
+
+test('Advisor rendering expands only the selected comparison and preserves advice paragraphs',()=>{
+  const request=cases.find(item=>item.id==='production-joint').request;
+  const draft='Test a combined improvement before buying capacity. {{comparison}}\n\nMeasure saleable output and profit before expanding.';
+  const sections=validateAdvice(draft,request);
+  const markup=make(AdvisorNarrative,{sections});
+  assert.equal((markup.match(/<p>/g) ?? []).length,2);
+  assert.equal((markup.match(/320K/g) ?? []).length,1);
+  assert.match(markup,/versus 40.0K/);
+  assert.doesNotMatch(markup,/\{\{|4.00M|<h3>/);
 });
 
 test('both worksheet views use three semantic roles, and every optimized decision is emphasized',()=>{

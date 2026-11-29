@@ -11,7 +11,7 @@ import { readWorkbook } from './workbook.js';
 import { compileModel, recalculate } from './model.js';
 import { shape } from './formula.js';
 import { solveModel } from './solve-browser.js';
-import AnalysisPanels, { findings } from './AnalysisPanels.jsx';
+import AnalysisPanels from './AnalysisPanels.jsx';
 import { advisorEvidence, advisorFallback } from './management.js';
 import { analyze, explore } from './analysis.js';
 import IconAction from './scenario-ui/IconAction.jsx';
@@ -518,10 +518,7 @@ function App() {
     try {
       const response = await fetch('/api/optimization/management-perspective', { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...context,
-          insights: findings(result.model,result.outcome,result.metrics,assessment,result.objectiveLabel),
-          decisions: result.model.variables.slice(0,12).map((item,index) => ({
-            label: (result.variableLabels[index] || item.cell).slice(0,120), original: item.original, optimized: result.outcome.optimized.variables[index] })) }) });
+        body: JSON.stringify(context) });
       const body = await response.json().catch(()=>null);
       if (!response.ok || !Array.isArray(body?.sections)) throw Error(body?.error || 'The local AI service is unavailable.');
       if (version === revision.current && adviceVersion === adviceRevision.current) { dirty.current = true; setAdvisor({ sections: body.sections }); }

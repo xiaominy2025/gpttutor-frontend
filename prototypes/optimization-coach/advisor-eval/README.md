@@ -1,5 +1,39 @@
 # Optimization Advisor local evaluation
 
+## Autonomous communication evaluation
+
+The comparison uses seven fictional cases. The baseline is commit `ccbc00238a86457b12b9dfb68c396f0900c8fe48`. Raw drafts and resolved sections can be inspected with `node advisor-eval/live.mjs --baseline` or `--revised`. This runner is for fictional fixtures only.
+
+The baseline coordinated response said the original plan violated both limits immediately before the feasibility marker. It also introduced the operating baseline immediately before the marker that stated it. Expansion exposed each repetition. The JSX renderer only rendered the resulting paragraphs and supplied no additional statements. The baseline browser request also included the deterministic insights and decision rows alongside the structured evidence. The revised browser request excludes these fields, and the provider receives a concise qualitative brief that distinguishes a tested gain from an open-ended experiment. Verified numbers remain local and available via optional markers. The matched comparison and the single-bottleneck opportunity each have a combined marker, so the provider can cite one grounded sentence without restating its component facts.
+
+### Factual and editorial review
+
+- **Production, interacting limits.** Baseline passed the guard but repeated infeasibility and the baseline. A first revision wrongly equated no established transition with no tested gain. Trial status now states the gain separately. Later drafts exposed redundant comparison markers and an invented marker. The final live draft passed, framed a coordinated pilot against an assembly-only alternative, identified the integration trade-off, and ended with realized profit as a decision criterion. It omitted exact modeled gains and the original violation while still identifying a feasible reference.
+- **Production, single bottleneck.** Baseline rejected an unreferenced slack amount. The final live draft passed, deferred line-capacity expansion, compared setup and workforce changes against targeted equipment, and specified profit and throughput checks. It omitted the exact spare-capacity share and the original violation. An earlier accepted round used the verified share and tested gain but rendered them in a stand-alone evidence paragraph.
+- **Lease a packing bay.** Baseline and first revision were incomplete. With the revised output allowance, the live response passed, distinguished orders filled from the modeled margin, and used incremental margin after lease and labor costs to decide whether to expand.
+- **Small addition with a plateau.** Baseline was rejected for free-form percentages. The accepted revised draft deferred the smaller change and distinguished the larger tested opportunity. It still used several facts together in its opening.
+- **Reduce purchasing cost.** Baseline failed fact-marker placement, and the first revision was incomplete. The accepted revision addressed the supplier minimum, concessions, and total cost at comparable output.
+- **Capital commitments without a clear bottleneck.** Both baseline and revised drafts passed. The revised draft deferred selecting an asset and called for a resource-specific feasibility and margin comparison. It remained general because the evidence did not identify a resource.
+- **No supplied objective.** Both baseline and revised drafts passed. The revised opening selected a targeted operating test rather than inventing a business objective. Its alternatives remained generic where no specific constraint was available.
+
+All seven cases produced an accepted live draft in the later evaluation rounds. The two principal final drafts were accepted on dispatch. A single call is still used, with no automatic retries. The deterministic fallback remains available if a draft fails. These are representative observations rather than a guarantee of first-pass acceptance. Neither production draft included an unverified numerical or investment claim.
+
+### Final coordinated response
+
+Prioritize a coordinated pilot to relieve assembly-hour and line-throughput constraints, while comparing it with an assembly-only option. Both tested approaches produced a modeled profit gain, but the evidence does not establish that coordinated relief performs better in practice or that any gain has been realized.
+
+Use a feasible operating baseline under the current constraints for comparison. Candidate changes include added assembly capacity through equipment or shift redesign, and line balancing or automation to raise throughput. Assembly-only relief may be simpler to implement, but could leave throughput as a limit; coordinated changes may address both constraints, with greater integration and disruption risk. Targeted workforce or scheduling changes can complement either investment.
+
+Measure realized production profit against the feasible baseline during the pilot. Proceed to broader investment only if the gain is sustained in operations and justifies the implementation burden; otherwise defer expansion and revise the constraint-relief plan.
+
+### Final single-bottleneck response
+
+Prioritize easing the assembly-hours bottleneck, then put existing unused line throughput to work before expanding capacity. The modeled gain is a real operating opportunity, not evidence that a change has been implemented; use a feasible baseline under current constraints for comparison.
+
+Start with line balancing, setup reduction, and cross-training or redeployment. These can free assembly hours with less capital commitment, but require engineering and training and may shift labor from other tasks. If those changes are insufficient, consider targeted assembly tooling, a parallel station, or automation; these add assembly capacity but require capital and may disrupt installation. Additional staffing or overtime can complement the changes, at recurring labor cost.
+
+Track realized profit against the feasible baseline, alongside assembly hours and use of line throughput. Proceed with a process and workforce trial if it turns freed assembly time into profitable throughput; defer capital investment until the bottleneck persists, and expand targeted assembly capacity only if realized profit improves and assembly hours remain limiting.
+
 ## Final usability follow-up
 
 The same two fictional production cases were evaluated again. The first drafts copied numeric sentences after their own captions, so the provider payload now advertises marker meanings without exposing prewritten sentences. Exact model evidence remains available. The coordinated draft passed the revised guard on dispatch. The single draft used verified markers as sentence fragments. It passed offline replay after narrowly normalizing baseline, tested opportunity and spare-capacity lead-ins. The guard still rejects unsupported numbers and a coordinated fact presented as an individual gain.

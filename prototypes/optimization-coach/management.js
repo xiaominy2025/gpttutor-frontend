@@ -99,6 +99,7 @@ export function advisorEvidence(result,assessment) {
     economic:(assessment?.economic ?? []).slice(0,8).map(row=>({...condition(row),slack:row.slack,binding:row.binding})),
     coordinatedGroup:(assessment?.group ?? []).map(condition),
     observed:assessment?.observed ?? null,
+    furtherPrimary:Boolean(assessment?.furtherPrimary),
     exploredBoundary:assessment?.testedBoundary ?? null,
     coordinatedObserved:assessment?.coordinatedObserved ?? null,
     individualSamples:selectedSamples(assessment?.response), coordinatedSamples:selectedSamples(assessment?.coordinated),

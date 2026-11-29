@@ -41,6 +41,8 @@ export const cases=[
   // Max 100, independent of x, x<=10. No change can improve the objective.
   make('unclear','Which resource should we investigate before making capital commitments?',{
     originalCalculatedObjective:100,improvement:0,classification:'unclear',economic:[]}),
+  make('no-objective','',{
+    originalCalculatedObjective:100,improvement:0,classification:'unclear',economic:[]}),
 ];
 
 // Fictional integer production model: margin = 40,000x, starting x = 108,
@@ -55,6 +57,7 @@ for (const single of [false,true]) {
     hasDiscreteDecisions:true,classification:single ? 'single' : 'multiple',primary:single ? staff : null,
     currentConditions,economic:single ? [staff] : [staff,line],illustrative:staff,
     availableCapacity:single ? {...line,amount:42,fraction:42/142} : null,
+    furtherPrimary:single,
     bestIndividual:single ? point(.08,320000,4320000) : point(.02,40000,4040000),
     ...(single ? {} : {coordinatedGroup:[staff,line],bestCoordinated:{...point(.08,320000,4320000),individualGain:40000}}),
   },'maximize','Production profit'));
