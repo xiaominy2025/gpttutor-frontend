@@ -140,7 +140,7 @@ export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChang
         isEditable={cell => editable(sheet.cells[cell])}/>
       {corrections > 0 && <div className="configuration-confirm model-confirm">
         <IconAction icon="close" label="Discard all pending corrections" onClick={onDiscard}/>
-        <IconAction icon="check" label="Confirm all corrections" onClick={onConfirm}/>
+        <IconAction icon="check" label="Confirm all corrections" data-next-action onClick={onConfirm}/>
       </div>}
       {error && <p role="alert" className="configuration-error">{error}</p>}
     </div>

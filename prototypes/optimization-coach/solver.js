@@ -27,14 +27,14 @@ export function toLp(model) {
   ].join('\n');
 }
 
-export async function solveModel(model, runtimeOptions) {
+export async function solveModel(model, runtimeOptions, preparedSolver) {
   for (const form of [model.objective, ...model.constraints.map(item => item.form)]) {
     if (!Number.isFinite(form.value) || Math.abs(form.value) >= 1e20 ||
         [...form.terms.values()].some(value => Math.abs(value) <= 1e-9 || Math.abs(value) >= 1e15)) {
       throw Error('Model coefficients exceed supported numerical limits. Rescale the affected formulas.');
     }
   }
-  const highs = await loadHighs(runtimeOptions);
+  const highs = preparedSolver ?? await loadHighs(runtimeOptions);
   const result = highs.solve(toLp(model), {
     output_flag: false, time_limit: 5, mip_rel_gap: 0, mip_abs_gap: 0,
   });

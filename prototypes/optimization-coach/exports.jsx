@@ -34,18 +34,19 @@ function reportTables({ result, assessment, primary }) {
       ['Assessment',bottleneckSummary(assessment,primary)],['Opportunity',opportunity(assessment,primary)],
       ['Observed saturation bracket lower fraction',assessment?.observed?.lower],
       ['Observed saturation bracket upper fraction',assessment?.observed?.upper],
-      [], ['Endpoint condition','Remaining slack','Newly binding'],
-      ...(assessment?.endpointConditions ?? []).map(item=>[rowName(item.row,primary),item.slack,item.newlyBinding ? 'Yes' : 'No'])]],
+      ['Furthest tested fraction',assessment?.testedBoundary],
+      [], ['Current candidate','Usage','Limit','Slack','Mathematically binding','Discrete single-move scale'],
+      ...(assessment?.candidates ?? []).map(row=>[rowName(row,primary),row.value,row.limit,row.slack,row.binding ? 'Yes' : 'No',row.step])]],
     ['Group verification', [['Condition','Retained in trial group','Relaxation fraction','Gain lost if omitted','Materiality cutoff'],
       ...(assessment?.omissionChecks ?? []).flatMap(item=>item.checks.map(check=>[
         rowName(item.row,primary),item.retained ? 'Yes' : 'No',check.fraction,check.difference,check.cutoff]))]],
-    ['Debottlenecking', [['Basis','Individual 5% relaxations of positive, fixed limits. Observed samples only.'],
-      ['Primary condition',assessment?.primary ? rowName(assessment.primary,primary) : assessment?.reason ?? 'Assessment unavailable'],
+    ['Debottlenecking', [['Basis','Current slack and decision granularity establish candidates. Adaptive solver tests verify economic significance.'],
+      ['Individual illustration',assessment?.illustrative ? rowName(assessment.illustrative,primary) : assessment?.reason ?? 'Assessment unavailable'],
       [], ...response, [], ['Coordinated relaxation fraction','Coordinated objective','Coordinated gain','Individual gain','Status'],
       ...(assessment?.coordinated ?? []).map(item=>[item.fraction,item.objective,item.gain,item.individualGain,item.status]),
       [], ['Conditions tested together'], ...(assessment?.group ?? []).map(row=>[rowName(row,primary)]),
-      [], ['Condition','Tested limit','Improvement','Status'],
-      ...(assessment?.comparisons ?? []).map(item => [rowName(item.row,primary),item.limit,item.gain,item.status])]],
+      [], ['Condition','Adaptive relaxation fraction','Objective','Improvement','Status'],
+      ...(assessment?.diagnostics ?? []).flatMap(item=>item.points.map(point=>[rowName(item.row,primary),point.fraction,point.objective,point.gain,point.status]))]],
   ];
 }
 
@@ -119,11 +120,11 @@ export async function printReport(snapshot) {
         metrics.feasible ? sameValue(outcome.baseline.objective,solution.objective) ? 0 : improvement(model,outcome.baseline.objective,solution.objective) : null]]);
       table('Decision Variables',model.variables.map((item,i)=>[(variableLabels[i] ?? '').replace(/^Decision\s*:\s*/i,''),
         item,item.original,solution.variables[i],solution.variables[i]-item.original,item.type]));
-      if (!metrics.feasible) node(doc.body,'p',infeasibilityNote(metrics,outcome.baseline.objective,true));
+      if (!metrics.feasible) node(doc.body,'p',infeasibilityNote(metrics));
       continue;
     }
     if (title === 'Constraint Analysis') {
-      render(doc.body,<ConstraintCards metrics={result.metrics} assessment={assessment} primary={primary}/>);
+      render(doc.body,<ConstraintCards metrics={result.metrics} assessment={assessment} primary={primary} variableLabels={result.variableLabels}/>);
       continue;
     }
     if (title === 'Bottleneck Assessment') {

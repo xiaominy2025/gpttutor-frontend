@@ -573,7 +573,7 @@ function App() {
               canBatch={selected.length > 1 && selected.every(item => refsOf(item.ref).length === 1)}
               selected={selected.map(item => item.id)} primary={primary} invalid={invalid} remove={(key, index) =>
                 update({ ...config, [key]: config[key].filter((_, i) => i !== index) })}
-              undo={undo} canUndo={Boolean(history.length)} pending={pending} run={run}>
+              undo={undo} canUndo={Boolean(history.length)} pending={pending || draft.length>0} run={run} runReady={Boolean(config.objective.length && config.variables.length && config.constraints.every(row=>row.right!=null) && (!result || stale) && !draft.length && !pending && !invalid)}>
               {editor?.adding && <MappingPrompt editor={editor} sheets={book.sheets} onChange={changePrompt} onConfirm={confirm}
                 onCancel={cancelEdit} error={editError}/>}
             </Configuration>

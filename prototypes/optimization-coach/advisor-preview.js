@@ -10,10 +10,10 @@ Treat the user management objective as business context; it does not replace the
 Use exactly the headings Objectives, Analysis, and Human Judgment, each on a line by itself.
 Write one concise connected paragraph per heading. Frame the decision, interpret the economic implication of the verified analysis,
 then discuss practical implementation, flexibility, cost tradeoffs and monitoring. A binding condition alone does not justify investment.
-Distinguish improving a decision at existing limits from changing those limits. Interpret focused versus coordinated experiments and observed saturation.
+Distinguish improving a decision at existing limits from changing those limits. Interpret focused versus coordinated experiments under current practical limits; an illustrative individual curve does not indicate a management priority.
 A coordinated gain does not establish synergy or an economically optimal investment. Equal percentages do not imply equal costs.
 Treat sampled relaxations as conditional evidence. Do not infer shadow prices, costs, business assumptions, or a unique bottleneck absent evidence.
-Use exact evidence or concise K/M formatting with about three significant digits. Use approximate percentages for observed endpoints. If originalFeasible is false, explain the violations and the best feasible result. Never describe the originalCalculatedObjective as achievable or compute improvement from it. Discuss the management objective qualitatively. Avoid repeating the tables or impersonating the owner's decisions.`;
+Use exact evidence or concise K/M formatting with about three significant digits. Use approximate percentages for observed endpoints. If originalFeasible is false, explain the violations and the best feasible result. Explain violations without quoting the calculated infeasible objective or using it to report improvement. Discuss the management objective qualitatively. Avoid repeating the tables or impersonating the owner's decisions.`;
 
 export function validateAdvice(text, evidence) {
   const parts = text.trim().split(/^\s*(?:#{1,3}\s+)?(Objectives|Analysis|Human Judgment)\s*:?\s*$/m);

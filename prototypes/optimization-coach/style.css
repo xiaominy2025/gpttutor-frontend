@@ -98,3 +98,11 @@
 .economic-limits li { display: flex; justify-content: space-between; gap: .6rem; border-bottom: 1px solid #d5e0e6; }
 .economic-limits small { display: block; color: #425a68; }
 .economic-limits strong { text-align: right; font-size: .82rem; }
+
+.optimization-workspace .scenario-icon-action[data-next-action]:enabled {
+  color: white; background: #087167; border-color: #087167;
+}
+.compact-curve text { font-size: 11px; }
+.compact-curve .chart-note { font-size: 10px; }
+.chart-series::before { content: ''; display: inline-block; width: .8rem; height: .16rem; margin-right: .4rem; vertical-align: middle; background:#315674; }
+.chart-series[data-series="coordinated"]::before { background:#087167; }

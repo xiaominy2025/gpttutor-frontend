@@ -29,10 +29,10 @@ test('infeasible original provides exact violations and no achievement compariso
   assert.equal(metrics.feasible,false);
   assert.equal(metrics.violations.length,4);
   assert.deepEqual(metrics.violations.map(item=>item.kind),['constraint','constraint','integrality','upper']);
-  const note=infeasibilityNote(metrics,outcome.baseline.objective,true);
-  assert.match(note,/Capacity \(Model!A1\) exceeded by 0.5/);
-  assert.match(note,/Exact delivery \(Model!A2\) missed by 0.00011/);
-  assert.match(note,/calculated objective was 10.5/);
+  const note=infeasibilityNote(metrics);
+  assert.match(note,/Capacity exceeded by 0.5/);
+  assert.match(note,/Exact delivery missed by 0.00011/);
+  assert.doesNotMatch(note,/10.5/);
   const evidence=advisorEvidence({model,outcome,metrics},null);
   assert.equal(evidence.originalCalculatedObjective,10.5);
   assert.equal(evidence.originalFeasible,false);

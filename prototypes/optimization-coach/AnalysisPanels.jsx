@@ -1,30 +1,18 @@
 import React from 'react';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { PanelHeading } from './scenario-ui/PanelHeading.jsx';
-import { approximatePct, conditionLabel, fmt, infeasibilityNote, pct, quantity, sameValue } from './management.js';
+import { approximatePct, conditionLabel, fmt, infeasibilityNote, operational, pct, quantity, sameValue } from './management.js';
 import { address, identifier, improvement, rowName } from './analysis.js';
 
 const highest = samples => samples?.reduce((best,item)=>item.gain > (best?.gain ?? -Infinity) ? item : best,null);
 const clean = label => label?.replace(/^Decision\s*:\s*/i,'');
 const formatLabel = (label,ref,primary) => <>{clean(label) || address(ref,primary)}{label && <small>{address(ref,primary)}</small>}</>;
 
-export function bottleneckSummary(assessment,primary) {
+export function bottleneckSummary(assessment) {
   if (!assessment) return 'Economic bottleneck assessment is pending.';
-  const named = assessment.primary && rowName(assessment.primary,primary);
-  if (assessment.classification==='single') return named+' offers the strongest verified individual opportunity within the tested scope.';
-  if (assessment.classification==='multiple') {
-    const others=(assessment.economic ?? []).filter(row=>!assessment.primary || identifier(row)!==identifier(assessment.primary))
-      .map(row=>rowName(row,primary));
-    return named ? named+' offers the largest individual gain. '+(others.length ? 'Other limiting conditions include '+others.join(', ')+'.' : '') :
-      (others.length ? others.join(', ')+' limit performance in the tested scope. ' : '')+'The evidence does not identify one primary constraint.';
-  }
-  return assessment.reason || 'The available evidence does not establish a clear economic bottleneck.';
-}
-
-function observedNote(assessment) {
-  const observed=assessment?.observed;
-  if (!observed) return '';
-  return 'Most of the individual gain was reached by '+approximatePct(observed.upper)+' relaxation.';
+  if (assessment.classification==='single') return conditionLabel(assessment.primary)+' is the identified practical bottleneck.';
+  if (assessment.classification==='multiple') return assessment.economic.map(conditionLabel).join(' and ')+' limit performance within the conditions tested.';
+  return assessment.reason || 'The evidence does not establish a clear economic bottleneck.';
 }
 
 export function opportunity(assessment) {
@@ -33,13 +21,13 @@ export function opportunity(assessment) {
   const together=highest(assessment.coordinated);
   const parts=[];
   if (focused?.gain>0) {
-    parts.push(assessment.observed ? 'At '+approximatePct(assessment.observed.upper)+' relaxation, the primary limit delivered '+fmt(focused.gain)+
-      ', nearly all of its observed gain.' : 'Relaxing the primary limit improved the objective by '+fmt(focused.gain)+' at '+pct(focused.fraction)+' relaxation.');
+    parts.push(assessment.observed ? 'At '+approximatePct(assessment.observed.upper)+' relaxation, the individual experiment delivered '+fmt(focused.gain)+
+      ', nearly all of its observed gain.' : 'The individual experiment improved the objective by '+fmt(focused.gain)+' at '+pct(focused.fraction)+' relaxation.');
   }
   if (!assessment.observed && focused?.gain>0 && assessment.furtherPrimary) parts.push('The gain had yet to level off over the range tested.');
   if (together?.gain>0) parts.push('At '+pct(together.fraction)+' relaxation, changing the limits together improved the objective by '+
     fmt(together.gain)+(together.individualGain==null ? '.' :
-      ', or '+fmt(together.gain-together.individualGain)+' more than changing the primary limit alone.'));
+      ', or '+fmt(together.gain-together.individualGain)+' more than the individual experiment.'));
   return parts.join(' ') || assessment.reason || 'The tested changes did not establish an improvement.';
 }
 
@@ -48,11 +36,11 @@ function constraintNarrative(assessment) {
   const names=[...new Set(assessment.economic.map(conditionLabel))];
   const primary=assessment.primary && conditionLabel(assessment.primary);
   const others=names.filter(name=>name!==primary);
-  const statement=primary ? primary+' offers the largest individual opportunity.' :
+  const statement=primary ? primary+' is the practical limit under current conditions.' :
     'The tests indicate that '+names.join(', ')+' limit performance together.';
   const additional=primary && others.length ? ' Other important limits include '+others.join(', ')+'.' : '';
-  const practical=assessment.economic.some(row=>!row.binding) ?
-    ' Some of these limits still hold back performance even though they have capacity left at the optimum.' : '';
+  const practical=assessment.economic.some(row=>row.practical) ?
+    ' Some resources have too little capacity left to support a one-unit increase in a decision tied to them.' : '';
   return statement+additional+practical;
 }
 
@@ -63,7 +51,7 @@ export function findings(model,outcome,metrics,assessment) {
   const comparison=metrics.feasible ? sameValue(original,optimal) ?
     'The confirmed original plan already achieves the optimum.' :
     'That improves on the original plan by '+fmt(improvement(model,original,optimal))+'.' :
-    infeasibilityNote(metrics,original);
+    infeasibilityNote(metrics);
   return [outcomeText+' '+comparison,constraintNarrative(assessment),opportunity(assessment)];
 }
 const questions=['What is the best achievable outcome under my current constraints?',
@@ -77,11 +65,11 @@ function Panel({id,title,open,toggle,children}) {
   return <section><PanelHeading id={id} title={title} open={open} toggle={toggle}/><div id={id} hidden={!open}>{children}</div></section>;
 }
 const role = (row,assessment) => assessment?.primary && identifier(row)===identifier(assessment.primary) ?
-  'Primary bottleneck' : assessment?.economic?.some(item=>identifier(item)===identifier(row)) ?
-    'Additional bottleneck' : row.structural ? 'Structural domain' : row.binding ? 'At limit' :
+  'Bottleneck' : assessment?.economic?.some(item=>identifier(item)===identifier(row)) ?
+    'Bottleneck' : row.structural ? 'Structural domain' : row.binding ? 'At limit' :
       row.relation==='<=' ? 'Available capacity' : 'Within limits';
 
-export function ConstraintCards({metrics,assessment,primary}) {
+export function ConstraintCards({metrics,assessment,primary,variableLabels=[]}) {
   const resources=metrics.rows.filter(row=>row.kind==='constraint');
   const bounds=Map.groupBy(metrics.rows.filter(row=>row.kind!=='constraint'),row=>row.index);
   const tooltip=row=>(row.binding ? 'Mathematically binding' : 'Mathematically nonbinding')+' · Slack '+fmt(row.slack);
@@ -91,21 +79,21 @@ export function ConstraintCards({metrics,assessment,primary}) {
       <header><span>{clean(row.name) || address(row.ref,primary)}
         {row.name && <small>{address(row.ref,primary)}</small>}</span>{status(row)}</header>
       {row.utilization!=null && <meter min="0" max="1" value={row.utilization} aria-label={'Utilization of '+rowName(row,primary)}/>}
-      <p>{fmt(row.value)} {({'<=':'≤','>=':'≥','=':'='})[row.relation]} {fmt(row.limit)} · {
-        row.relation==='=' ? 'Residual '+fmt(Math.abs(row.slack)) : row.relation==='>=' ?
-          'Above minimum '+fmt(row.slack) : 'Remaining '+fmt(row.slack)}</p>
+      <p>{operational(row.value)} {row.utilization!=null ? '/' : ({'<=':'≤','>=':'≥','=':'='})[row.relation]} {operational(row.limit)} · {
+        row.relation==='=' ? 'Residual '+operational(Math.abs(row.slack)) : row.relation==='>=' ?
+          'Above minimum '+operational(row.slack) : operational(row.slack)+' remaining'}</p>
     </article>)}
     {[...bounds].map(([index,rows])=>{
       const lower=rows.find(row=>row.kind==='lower'),upper=rows.find(row=>row.kind==='upper');
       const item=rows[0], ranged=lower && upper && upper.limit>lower.limit;
       const fill=ranged ? Math.max(0,Math.min(100,(item.value-lower.limit)*100/(upper.limit-lower.limit))) : 0;
       return <article className="constraint-card" key={'bound-'+index}>
-        <header><span>{address(item.ref,primary)} · {item.structural ? 'Structural domain' : 'Decision bounds'}</span>
+        <header><span>{clean(variableLabels[index]) || 'Decision variable'}<small>{address(item.ref,primary)}{item.structural ? ' · Structural domain' : ''}</small></span>
           {rows.filter(row=>role(row,assessment).includes('bottleneck')).map(row=><span key={identifier(row)}>{status(row)}</span>)}</header>
-        {ranged && <div className="bound-track" role="img" aria-label={fmt(item.value)+' between '+fmt(lower.limit)+' and '+fmt(upper.limit)}>
+        {ranged && <div className="bound-track" role="img" aria-label={operational(item.value)+' between '+operational(lower.limit)+' and '+operational(upper.limit)}>
           <span style={{left:fill+'%'}}/></div>}
-        <p>{lower ? 'Min '+fmt(lower.limit) : 'No minimum'} · <strong>{fmt(item.value)} optimal</strong> · {upper ? 'Max '+fmt(upper.limit) : 'No maximum'}</p>
-        {!item.structural && <small>{rows.map(row=><span key={identifier(row)} title={tooltip(row)}>{row.kind==='lower' ? 'Above minimum ' : 'Below maximum '}{fmt(row.slack)}{' · '}</span>)}</small>}
+        <p>{lower ? 'Min '+operational(lower.limit) : 'No minimum'} · <strong>{operational(item.value)} optimal</strong> · {upper ? 'Max '+operational(upper.limit) : 'No maximum'}</p>
+        {!item.structural && <small>{rows.map(row=><span key={identifier(row)} title={tooltip(row)}>{row.kind==='lower' ? 'Above minimum ' : 'Below maximum '}{operational(row.slack)}{' · '}</span>)}</small>}
       </article>;
     })}
   </div>;
@@ -118,8 +106,7 @@ export function BottleneckAssessment({assessment,primary}) {
         <strong>{role(row,assessment)}{row.kind==='lower' || row.relation==='>=' ? ' · Minimum commitment' : ''}</strong>
       </li>)}</ul>}
       {assessment && <p>{assessment.classification==='unclear' ? bottleneckSummary(assessment,primary) :
-        [observedNote(assessment),assessment.coordinated?.length>0 ? 'Changing the limits together produced a larger verified gain.' :
-          assessment.classification==='single' ? 'The tests support focusing on the primary limit.' : 'Consider the limits together when planning improvements.'].filter(Boolean).join(' ')}</p>}</>;
+        assessment.classification==='single' ? 'The tests support focusing first on this limit.' : 'Consider coordinated changes because these limits can hold back improvement together.'}</p>}</>;
 }
 
 export function ResponseChart({assessment,primary,discrete=false}) {
@@ -138,9 +125,9 @@ export function ResponseChart({assessment,primary,discrete=false}) {
   const endpoint=assessment?.observed?.upper;
   const endpointX=endpoint==null ? null : xy({fraction:endpoint,gain:0})[0];
   return <figure className="relaxation-chart">
-    <svg viewBox="0 0 465 165" className="curve" role="img" aria-label={label}>
+    <svg viewBox="0 0 465 155" className="curve compact-curve" role="img" aria-label={label}>
       <path d="M95 20V112H430" stroke="currentColor" fill="none"/>
-      <text x="4" y="16">Improvement</text>
+      <text x="4" y="16">Objective improvement</text><text x="260" y="151" textAnchor="middle">Limit relaxation</text>
       {[0,.5,1].map(fraction=><g key={fraction}>
         <path d={'M91 '+(112-88*fraction)+'H95'} stroke="currentColor"/>
         <text x="87" y={116-88*fraction} textAnchor="end">{fmt(maxY*fraction)}</text>
@@ -148,10 +135,6 @@ export function ResponseChart({assessment,primary,discrete=false}) {
         <text x={95+335*fraction} y="138" textAnchor={fraction===0 ? 'start' : fraction===1 ? 'end' : 'middle'}>{pct(maxX*fraction)}</text>
       </g>)}
       {top?.gain>0 && <text x="428" y="20" textAnchor="end" className="chart-note">Gain {fmt(top.gain)}</text>}
-      {coordinated.length > 0 && <>
-        <circle cx="102" cy="151" r="4" fill="#087167"/><text x="112" y="156">Coordinated</text>
-        {Boolean(dual) && <><circle cx="245" cy="151" r="4" fill="#315674"/><text x="255" y="156">Individual</text></>}
-      </>}
       {Boolean(dual) && <polygon points={line(coordinated)+' '+line([...individual].reverse())} fill="#cdebe5"/>}
       {[[individual,'#315674','Individual'],[coordinated,'#087167','Coordinated']].map(([data,color,name])=>
         <g key={name}>{data.length>0 && <polyline points={line(data)} stroke={color} strokeWidth="2" strokeDasharray={discrete ? '4 3' : undefined} fill="none"/>
@@ -161,8 +144,9 @@ export function ResponseChart({assessment,primary,discrete=false}) {
         <text x={Math.min(345,endpointX+5)} y="125" className="chart-note">{approximatePct(endpoint)} observed endpoint</text></>}
     </svg>
     <figcaption>
-      {assessment.primary && <span><strong>Individual</strong> · {rowName(assessment.primary,primary)} alone.</span>}
-      {coordinated.length>0 && <span><strong>Coordinated</strong> · {assessment.group.map(row=>rowName(row,primary)).join(', ')}.</span>}
+      {assessment.illustrative && <span className="chart-series" data-series="individual"><strong>Individual</strong> · {conditionLabel(assessment.illustrative)} alone{individual.length>0 && ' · '+fmt(individual.at(-1).gain)+' gain at the last sample'}</span>}
+      {coordinated.length>0 && <span className="chart-series" data-series="coordinated"><strong>Coordinated</strong> · {assessment.group.map(conditionLabel).join(', ')}.</span>}
+      {(coordinated.length>0 ? !assessment.coordinatedObserved : endpoint==null) && <small>Saturation was not established through the tested {coordinated.length ? 'coordinated' : 'individual'} boundary.</small>}
       {Boolean(dual) && <small title="The band connects the gaps at verified sample points.">Shaded area shows the additional opportunity at the tested points.</small>}
       {discrete && <small>Dashed guides connect tested points. Changes between them were not measured.</small>}
     </figcaption>
@@ -180,16 +164,16 @@ export default function AnalysisPanels({result,assessment,analysisStatus,primary
   const heads=['Label / Cell','Original','Optimized','Change'];
   return <div className="optimization-analysis">
     {panel('results','Optimization Results',!outcome ? <p>Run the economic model to see results.</p> : <>
-      <p><strong>{solution ? 'Proven optimal solution' : outcome.status==='uncertain' ? 'Solve unsuccessful or optimum unverified' : outcome.status}</strong>{outcome.solverStatus && ' · '+outcome.solverStatus}</p>
+      {!solution && <p role="status"><strong>{outcome.status==='uncertain' ? 'Solve unsuccessful or optimum unverified' : outcome.status}</strong>{outcome.solverStatus && ' · '+outcome.solverStatus}</p>}
       {solution && <>
         <h3>Objective: {model.direction==='maximize' ? 'Maximize' : 'Minimize'}</h3><Table heads={heads} rows={[[formatLabel(objectiveLabel,objectiveRef,primary),metrics.feasible ? fmt(outcome.baseline.objective) : 'Infeasible',fmt(solution.objective),
           metrics.feasible ? fmt(gain)+(percent==null ? '' : ' ('+pct(percent)+')') : '—']]}/>
         <h3>Decision Variables</h3><Table heads={heads} rows={model.variables.map((item,i)=>[formatLabel(variableLabels[i],item,primary),quantity(item.original,item.type),
           quantity(solution.variables[i],item.type),quantity(solution.variables[i]-item.original,item.type)])}/>
-        <p>{metrics.feasible ? insights[0] : infeasibilityNote(metrics,outcome.baseline.objective,true)}</p>
+        <p>{metrics.feasible ? insights[0] : infeasibilityNote(metrics)}</p>
       </>}
     </>)}
-    {panel('constraints','Constraint Analysis', solution ? <ConstraintCards metrics={metrics} assessment={assessment} primary={primary}/> : <p>Optimization results are required.</p>)}
+    {panel('constraints','Constraint Analysis', solution ? <ConstraintCards metrics={metrics} assessment={assessment} primary={primary} variableLabels={variableLabels}/> : <p>Optimization results are required.</p>)}
     {panel('assessment','Bottleneck Assessment', <>
       {analysisStatus && <p role="status">{analysisStatus}</p>}
       <BottleneckAssessment assessment={assessment} primary={primary}/>

@@ -1,10 +1,9 @@
+import loadHighs from 'highs';
 import wasmUrl from 'highs/runtime?url';
 import { solveModel } from './solver.js';
 
-self.onmessage = async ({ data }) => {
-  try {
-    self.postMessage({ result: await solveModel(data, { locateFile: () => wasmUrl }) });
-  } catch (error) {
-    self.postMessage({ error: error.message });
-  }
+const highs=loadHighs({locateFile:()=>wasmUrl});
+self.onmessage=async({data:{id,model}})=>{
+  try { self.postMessage({id,result:await solveModel(model,undefined,await highs)}); }
+  catch(error) { self.postMessage({id,error:error.message}); }
 };

@@ -84,7 +84,7 @@ export function MappingPrompt({ editor, sheets, onChange, onConfirm, onCancel, e
 }
 
 export default function Configuration({ config, sheets, editor, begin, select, selectMany, selected, remove, undo,
-  canUndo, pending, run, invalid, primary, children, batch, canBatch, startBatch, finishBatch,
+  canUndo, pending, runReady, run, invalid, primary, children, batch, canBatch, startBatch, finishBatch,
   editError, onChange, onConfirm, onCancel, clearBound, shown, toggle }) {
   const anchor = useRef(null);
   function selectionBetween(first, last, extend) {
@@ -175,7 +175,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
       {editor && !editor.adding && sourceFields.includes(editor.field) &&
         <p className="note" role="status">Select a replacement in Data &amp; Model. Esc cancels.</p>}
       <div className="configuration-confirm">
-        <IconAction icon="play" label="Run Optimization" disabled={pending || Boolean(editor || batch)} onClick={run}/>
+        <IconAction icon="play" label="Run Optimization" data-next-action={runReady || undefined} disabled={pending || Boolean(editor || batch)} onClick={run}/>
       </div>
     </div>
   </section>;

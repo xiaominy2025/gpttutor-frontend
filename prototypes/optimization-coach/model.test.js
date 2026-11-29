@@ -58,16 +58,23 @@ test('production benchmark matches an independent integer enumeration', { skip: 
   close(solution.optimized.objective,best);
   const assessment = await explore(model,solution,analyze(model,solution).rows,solveModel);
   assert.equal(assessment.classification,'multiple');
-  assert.equal(assessment.primary.ref.cell,'D24');
-  assert.ok(assessment.observed.upper<=.0125);
-  const point=assessment.coordinated.find(item=>item.fraction===.05);
-  const together=enumerate(24150,2494800,10000);
-  close(together,enumerate(24150,2494800,9500));
+  assert.equal(assessment.primary,null);
+  assert.equal(assessment.illustrative.ref.cell,'D24');
+  const labor=assessment.candidates.find(row=>row.ref.cell==='D24');
+  const production=assessment.candidates.find(row=>row.ref.cell==='D20');
+  close(labor.value,237598.9); close(labor.limit,237600); close(labor.slack,1.1);
+  assert.equal(labor.binding,false); assert.equal(labor.practical,true);
+  close(production.value,23000); close(production.slack,0);
+  assert.ok(assessment.observed.upper<.011 && assessment.observed.lower>.009);
+  for (const point of assessment.coordinated) {
+    const fraction=point.fraction;
+    const capacity=Math.floor(23000*(1+fraction)+1e-7);
+    const hours=2376000*(1+fraction)+1e-7;
+    close(point.objective,enumerate(capacity,hours,10000));
+    close(point.individualGain,enumerate(23000,hours,10000)-best);
+  }
   assert.deepEqual(assessment.group.map(row=>row.ref.cell).sort(),['D20','D24']);
   assert.ok(assessment.omissionChecks.some(item=>item.row.kind==='lower' && item.row.ref.cell==='B20' && !item.retained));
-  const laborOnly=enumerate(23000,2494800,10000);
-  close(point.objective,together);
-  close(point.individualGain,laborOnly-best);
 });
 
 test('different sheet layout supports cross-sheet mapping and rejects nonlinear dependencies', async () => {
