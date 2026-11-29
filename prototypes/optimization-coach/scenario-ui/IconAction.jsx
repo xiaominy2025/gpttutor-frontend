@@ -17,6 +17,7 @@ const paths = {
   saveAs: 'M12 3H4v18h16v-8M8 21v-7h6m0-6 5-5 2 2-5 5h-2z',
   save: 'M5 4h12l3 3v13H4V4Zm3 0v6h8V4M8 20v-6h8v6',
   reset: 'M4 11a8 8 0 1 1 2 6M4 4v7h7',
+  restoreSize: 'M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6M8 8h8v8H8Z',
   play: 'm8 5 11 7-11 7Z',
   sparkle: 'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z',
   loading: 'M20 12a8 8 0 1 1-8-8',
@@ -27,8 +28,8 @@ export function Glyph({ icon }) {
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[icon]}/></svg>;
 }
 
-export default function IconAction({ icon, label, type = 'button', children, ...props }) {
-  return <button type={type} className={'scenario-icon-action' + (children ? ' has-label' : '')} aria-label={label} data-tooltip={children ? undefined : label} {...props}>
+export default function IconAction({ icon, label, tooltip = label, type = 'button', children, className, ...props }) {
+  return <button type={type} className={['scenario-icon-action',children && 'has-label',className].filter(Boolean).join(' ')} aria-label={label} data-tooltip={tooltip} {...props}>
     <Glyph icon={icon}/>{children}
   </button>;
 }

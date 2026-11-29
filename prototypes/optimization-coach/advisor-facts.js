@@ -1,4 +1,4 @@
-import { capacityPercent, fmt, pct, sameValue } from './management.js';
+import { achievableObjective, businessCondition, capacityPercent, fmt, pct, sameValue } from './management.js';
 
 export function advisorFacts({evidence:e,direction,objective}) {
   const facts={};
@@ -11,20 +11,20 @@ export function advisorFacts({evidence:e,direction,objective}) {
       add('currentPlanGain','The original plan already achieves the best modeled outcome under the existing limits.');
     }
   } else {
-    const details=e.violations?.map(item=>item.name+': '+(item.relation==='<=' ? 'above the limit by ' :
-      item.relation==='>=' ? 'below the minimum by ' : 'off target by ')+fmt(item.amount));
-    add('originalFeasibility',details?.length ? 'The original plan violates its requirements ('+details.join(', ')+').' :
+    const details=e.violations?.map(item=>businessCondition(item)+(item.relation==='<=' ? ' was exceeded by ' :
+      item.relation==='>=' ? ' fell short by ' : ' was missed by ')+fmt(item.amount)+(item.unit==='hours' ? ' hours' : ''));
+    add('originalFeasibility',details?.length ? 'The original plan is infeasible because '+new Intl.ListFormat('en').format(details)+'.' :
       'The original plan is infeasible.');
   }
-  add('bestOutcome',objective ? 'Under current limits, the best feasible value for '+objective+' is '+fmt(e.optimalObjective)+'.' :
+  add('bestOutcome',objective ? 'Under current constraints, the '+achievableObjective(objective,direction)+' is '+fmt(e.optimalObjective)+'.' :
     'The best feasible modeled '+(direction==='minimize' ? 'cost' : 'outcome')+' is '+fmt(e.optimalObjective)+'.');
   if (e.availableCapacity?.fraction>0) add('availableCapacity','About '+capacityPercent(e.availableCapacity.fraction)+
-    ' of '+e.availableCapacity.name+' remains unused under the optimized plan.');
+    ' of '+businessCondition(e.availableCapacity)+' remains unused under the optimized plan.');
   const sample=(key,point,subject)=>{
     if (point?.gain>0) add(key,'At '+pct(point.fraction)+' relaxation, '+subject+' '+action+' by '+fmt(point.gain)+'.');
   };
-  sample('oneLimit',e.bestIndividual,e.illustrative ? 'easing '+e.illustrative.name+' alone' : 'easing one limit');
-  const group=e.coordinatedGroup?.map(item=>item.name);
+  sample('oneLimit',e.bestIndividual,e.illustrative ? 'easing the constraint on '+businessCondition(e.illustrative)+' alone' : 'easing one constraint');
+  const group=e.coordinatedGroup?.map(businessCondition);
   sample('jointLimits',e.bestCoordinated,group?.length ? 'easing '+new Intl.ListFormat('en').format(group)+' together' : 'easing the limits together');
   return facts;
 }

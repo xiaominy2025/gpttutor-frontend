@@ -105,7 +105,7 @@ export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChang
         <IconAction icon="minus" label="Zoom out worksheet" disabled={worksheetZoom === 60} onClick={() => setWorksheetZoom(value => value - 10)}/>
         <output aria-label="Current worksheet zoom">{worksheetZoom}%</output>
         <IconAction icon="plus" label="Zoom in worksheet" disabled={worksheetZoom === 150} onClick={() => setWorksheetZoom(value => value + 10)}/>
-        {resetLayout && <IconAction icon="reset" label="Reset Layout" data-layout-control disabled={!layoutChanged} onClick={resetLayout}/>}
+        {resetLayout && <IconAction icon="restoreSize" label="Restore Layout" tooltip="Restore default workspace size and divider" data-layout-control disabled={!layoutChanged} onClick={resetLayout}/>}
       </div>}
     </PanelHeading>
     <div id="economic-model-content" hidden={!shown}>
@@ -128,7 +128,7 @@ export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChang
           value={edit?.value ?? (item?.formula === undefined ? item?.value ?? '' : '=' + item.formula.replace(/^=/, ''))}
           onChange={event => setEdit({ ref: selected, value: event.target.value })}
           onKeyDown={event => { if (event.key === 'Escape') { setEdit(null); setError(''); } }}/>
-        <IconAction icon="reset" label="Undo last correction" disabled={!corrections || Boolean(edit)} onClick={onUndo}/>
+        <IconAction icon="reset" label="Undo last worksheet correction" disabled={!corrections || Boolean(edit)} onClick={onUndo}/>
         {edit && <IconAction icon="check" label="Apply model edit" type="submit"/>}
       </form>
       {Object.values(sheet.cells).some(item => item.recalculationError) && <p className="note">Cells marked with a dash have unsupported or unavailable recalculation. Hover over a cell for details.</p>}

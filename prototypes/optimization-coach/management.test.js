@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advisorEvidence, approximatePct, fmt, infeasibilityNote, pct, quantity } from './management.js';
+import { achievableObjective, advisorEvidence, approximatePct, businessCondition, fmt, infeasibilityNote, pct, quantity } from './management.js';
 import { analyze } from './analysis.js';
 import { compileModel } from './model.js';
 import { solveModel } from './solver.js';
@@ -13,6 +13,17 @@ test('management display keeps significant digits, small slack and exact integer
   assert.equal(fmt(.000000036),'3.60e-8');
   assert.equal(quantity(11847.000000000002,'integer'),'11,847');
   assert.equal(quantity(0.25,'integer'),'0.25');
+});
+
+test('business wording uses constraint semantics while preserving ambiguous labels',()=>{
+  const upper=name=>({name,kind:'constraint',relation:'<='});
+  assert.equal(businessCondition(upper('Direct labour person-hours')),'labor availability');
+  assert.equal(businessCondition(upper('Units to manufacture')),'production capacity');
+  assert.equal(businessCondition({...upper('Units to manufacture'),relation:'>='}),'Units to manufacture');
+  assert.equal(businessCondition(upper('Total units')),'Total units');
+  assert.equal(businessCondition(upper('Labor cost budget')),'Labor cost budget');
+  assert.equal(achievableObjective('Total Profit','maximize'),'maximum achievable profit');
+  assert.equal(achievableObjective('Operating Costs','minimize'),'minimum achievable operating costs');
 });
 
 test('infeasible original provides exact violations and no achievement comparison',async()=>{

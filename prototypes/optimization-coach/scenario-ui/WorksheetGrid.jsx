@@ -22,6 +22,7 @@ export default function WorksheetGrid({ sheet, widths, worksheetZoom, setColumnW
               <thead><tr><th>Row</th>{widths.map((width, i) => <th scope="col" key={i}>{columnName(i + 1)}
                 <span className="column-resize" role="separator" tabIndex={0} aria-orientation="vertical"
                   aria-label={'Resize column ' + columnName(i + 1)} aria-valuemin={28} aria-valuemax={1200} aria-valuenow={width}
+                  data-tooltip={'Resize column '+columnName(i+1)+'. Use Left or Right arrow, or drag.'}
                   onPointerDown={(event) => {
                     if (event.button !== 0) return;
                     event.preventDefault(); event.stopPropagation();

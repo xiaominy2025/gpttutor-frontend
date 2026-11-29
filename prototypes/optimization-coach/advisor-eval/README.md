@@ -1,5 +1,29 @@
 # Optimization Advisor local evaluation
 
+## Final usability follow-up
+
+The same two fictional production cases were evaluated again. The first drafts copied numeric sentences after their own captions, so the provider payload now advertises marker meanings without exposing prewritten sentences. Exact model evidence remains available. The coordinated draft passed the revised guard on dispatch. The single draft used verified markers as sentence fragments. It passed offline replay after narrowly normalizing baseline, tested opportunity and spare-capacity lead-ins. The guard still rejects unsupported numbers and a coordinated fact presented as an individual gain.
+
+The single narrative leads with automation, equipment and redesign for the bottleneck, with workforce options as complements and spare downstream capacity as the reason to defer line expansion. The coordinated narrative centers investment on changes that benefit both resources. Both present a staged evaluation and avoid asserting payback. The coordinated draft is slightly longer and repeats the point that one constraint can still limit output. Generic fixture labels such as Assembly hours are retained when their precise resource meaning cannot be inferred from the label. The actual workbook was used only for local UI and deterministic checks.
+
+### Coordinated case — actual accepted provider narrative
+
+Prioritize investments that address assembly hours and line throughput together, rather than expanding only one resource. The original plan is infeasible because Assembly hours was exceeded by 7.2 and Line throughput was exceeded by 7. Under current constraints, the maximum achievable production profit is 4.00M. Use this feasible baseline—not the original plan—to evaluate expansion.
+
+For assets, assess targeted assembly equipment, line automation, and process redesign for their ability to increase effective assembly capacity and throughput in tandem. At 2% relaxation, easing the constraint on Assembly hours alone improved the modeled outcome by 40.0K. At 8% relaxation, easing Assembly hours and Line throughput together improved the modeled outcome by 320K. The coordinated result makes a stronger case for testing interventions that relieve both limits; it does not establish that any particular asset will deliver that gain. Costs and implementation requirements are not provided, so compare options on capital needs, achievable capacity, integration risk, and disruption during rollout.
+
+Extra capacity elsewhere cannot compensate if either assembly time or line throughput still constrains production. Targeted staffing, scheduling, or training changes may be lower-cost ways to recover assembly time or reduce line interruptions, and could be tested before capital spending. However, unless they improve both practical bottlenecks, they may leave the other constraint limiting output. Where one resource already has spare room, further investment in it alone is unlikely to help.
+
+Stage any commitment: first measure whether a low-cost process or workforce trial improves both resources without harming quality or reliability; then compare that measured effect with the cost and risk of equipment or automation. Expand only if demonstrated, sustained throughput and assembly-capacity gains support the modeled profit opportunity.
+
+### Single case — actual provider narrative after verified-marker normalization
+
+The strategic choice is to add assembly capacity, not line throughput. The original plan is infeasible because Assembly hours was exceeded by 7.2. Under current constraints, the maximum achievable production profit is 4.00M.
+
+A targeted increase in assembly hours is the clearest profit opportunity. At 8% relaxation, easing the constraint on Assembly hours alone improved the modeled outcome by 320K. Automation or assembly equipment could free operator time; process redesign may achieve this with less capital but less certain gains. Both carry implementation risk, and no cost estimates are provided to establish payback. Staffing adjustments, schedule balancing, or cross-training could be lower-cost complements or initial tests.
+
+About 30% of Line throughput remains unused under the optimized plan. Investing solely to raise throughput is unlikely to help while assembly hours constrain production. Prioritize a pilot that demonstrably increases effective assembly capacity without creating quality, downtime, or staffing problems. Compare the measured gain and implementation cost across automation, redesign, and workforce options before committing further. Stage investment only if the pilot’s verified increase in saleable output supports an attractive profit improvement after its full operating and capital costs.
+
 The OpenAI Responses API received only the eight fictional cases in `cases.mjs`. No workbook, workbook-derived evidence or owner-entered context was sent. Simple LP was checked locally against the existing independent solver benchmark and a focused rendering test for the feasible objective and both relaxation trials.
 
 ## Diagnosis

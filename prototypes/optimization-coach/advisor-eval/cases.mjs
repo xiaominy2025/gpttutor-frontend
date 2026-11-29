@@ -1,5 +1,5 @@
 // Synthetic one-variable LPs and a production-style integer LP. Values are fictional.
-const limit=(name)=>({name,kind:'constraint'});
+const limit=(name)=>({name,kind:'constraint',relation:'<='});
 const staff=limit('Assembly hours');
 const line=limit('Line throughput');
 const bay=limit('Packing bays');

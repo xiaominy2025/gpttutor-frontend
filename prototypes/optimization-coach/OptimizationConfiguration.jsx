@@ -100,7 +100,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
   const drag = useGridDrag('[data-mapping-key]', selectionBetween);
   return <section className="configuration-panel" data-workspace-panel="configuration" {...drag.handlers}>
     <PanelHeading title="Analysis Configuration" id="configuration-content" open={shown} toggle={toggle}>
-      {shown && <IconAction icon="reset" label="Undo mapping change" disabled={!canUndo || Boolean(editor || batch)} onClick={undo}/>}
+      {shown && <IconAction icon="reset" label="Undo last configuration change" disabled={!canUndo || Boolean(editor || batch)} onClick={undo}/>}
     </PanelHeading>
     <div id="configuration-content" hidden={!shown}>
       <p className="note mapping-worksheet">Primary worksheet: {primary}</p>

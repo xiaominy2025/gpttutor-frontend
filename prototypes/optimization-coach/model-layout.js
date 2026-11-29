@@ -105,7 +105,19 @@ export function useModelLayout(bookId) {
     }
   }
 
-  return {workspace,style,reset,resetDivider,pointer,dividerKeys,
+  function cornerKeys(event) {
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    rememberScroll();
+    const row=event.currentTarget.closest('[data-group="model"]');
+    const vertical=event.key==='ArrowUp' || event.key==='ArrowDown';
+    const step=event.key==='ArrowUp' || event.key==='ArrowLeft' ? -24 : 24;
+    const minimumHeight=parseFloat(getComputedStyle(row.querySelector('.workspace-output')).minHeight)||240;
+    setLayout(current=>vertical ? {...current,height:Math.max(minimumHeight,row.getBoundingClientRect().height+step)} :
+      {...current,extra:clamp(extra+step,Math.max(0,left+minimumWorksheet-width),space.extra)});
+  }
+
+  return {workspace,style,reset,resetDivider,pointer,dividerKeys,cornerKeys,
     changed:layout.share!==original.share || layout.extra!==0 || layout.height!=null,
     dividerPercent:Math.round(left*100/(width+extra))};
 }

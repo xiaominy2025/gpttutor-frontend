@@ -3,7 +3,7 @@ import './constraint-colors.css';
 import AdvisorNarrative from './AdvisorNarrative.jsx';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { PanelHeading } from './scenario-ui/PanelHeading.jsx';
-import { capacityAvailable, capacityPercent, conditionLabel, conditionPriority, fmt, infeasibilityNote, operational, pct, quantity, sameValue, unusedCapacity } from './management.js';
+import { achievableObjective, businessCondition, capacityAvailable, capacityPercent, conditionLabel, conditionPriority, fmt, infeasibilityNote, operational, pct, quantity, sameValue, sentenceCase, unusedCapacity } from './management.js';
 import { address, identifier, improvement, rowName } from './analysis.js';
 
 const clean = label => label?.replace(/^Decision\s*:\s*/i,'');
@@ -11,8 +11,8 @@ const formatLabel = (label,ref,primary) => <>{clean(label) || address(ref,primar
 
 export function bottleneckSummary(assessment) {
   if (!assessment) return 'Economic bottleneck assessment is pending.';
-  if (assessment.classification==='single') return conditionLabel(assessment.primary)+' is the identified practical bottleneck.';
-  if (assessment.classification==='multiple') return assessment.economic.map(conditionLabel).join(' and ')+' limit performance within the conditions tested.';
+  if (assessment.classification==='single') return sentenceCase(businessCondition(assessment.primary))+' is the practical bottleneck.';
+  if (assessment.classification==='multiple') return sentenceCase(new Intl.ListFormat('en').format(assessment.economic.map(businessCondition)))+' limit performance together.';
   return assessment.reason || 'The evidence does not establish a clear economic bottleneck.';
 }
 
@@ -21,37 +21,36 @@ export function opportunity(assessment) {
   const focused=assessment.response?.at(-1);
   const together=assessment.coordinated?.at(-1);
   const resource=assessment.illustrative ?? assessment.primary;
-  const group=new Intl.ListFormat('en').format((assessment.group ?? []).map(conditionLabel));
+  const group=new Intl.ListFormat('en').format((assessment.group ?? []).map(businessCondition));
   const parts=[];
   if (focused?.gain>0) {
-    parts.push('Easing '+(resource ? conditionLabel(resource) : 'the individual limit')+' by '+pct(focused.fraction)+' improved the modeled outcome by '+fmt(focused.gain)+
+    parts.push('Easing '+(resource ? 'the constraint on '+businessCondition(resource) : 'the individual constraint')+' by '+pct(focused.fraction)+' improved the modeled outcome by '+fmt(focused.gain)+
       (assessment.observed ? ', capturing nearly all the gain seen from that change alone.' : '.'));
   }
   if (!assessment.observed && focused?.gain>0 && assessment.furtherPrimary) parts.push('Easing that limit further may offer additional gains.');
-  if (together?.gain>0) parts.push('Easing '+(group || 'the limits')+' together by '+pct(together.fraction)+' improved the modeled outcome by '+
+  if (together?.gain>0) parts.push('Easing '+(group ? 'the constraints on '+group : 'the constraints')+' together by '+pct(together.fraction)+' improved the modeled outcome by '+
     fmt(together.gain)+'.'+(!assessment.coordinatedObserved ? ' Further coordinated gains may be possible.' : ''));
   return parts.join(' ') || assessment.reason || 'The tested changes did not establish an improvement.';
 }
 
 function constraintNarrative(assessment,metrics) {
   if (!assessment?.economic?.length) return assessment?.reason || 'The available tests have yet to identify a clear economic bottleneck.';
-  const names=[...new Set(assessment.economic.map(conditionLabel))];
-  const primary=assessment.primary && conditionLabel(assessment.primary);
+  const names=[...new Set(assessment.economic.map(businessCondition))];
+  const primary=assessment.primary && businessCondition(assessment.primary);
   const spare=unusedCapacity(metrics.rows ?? [],assessment);
-  return primary ? primary+' is the practical bottleneck under current conditions.'+
-    (spare ? ' About '+capacityPercent(1-spare.utilization)+' of '+conditionLabel(spare)+' remains unused, so focus first on '+primary+' to make better use of existing capacity.' : '') :
-    new Intl.ListFormat('en').format(names)+' limit performance together. Easing one limit can leave the other limits holding back gains.';
+  return primary ? sentenceCase(primary)+' is the practical bottleneck under current conditions.'+
+    (spare ? ' About '+capacityPercent(1-spare.utilization)+' of '+businessCondition(spare)+' remains unused. Improving '+primary+' could put that spare capacity to work.' : '') :
+    sentenceCase(new Intl.ListFormat('en').format(names))+' limit performance together. Improving one resource in isolation can leave the others holding back gains.';
 }
 
 export function findings(model,outcome,metrics,assessment,objectiveLabel) {
   if (!outcome.optimized) return [];
   const original=outcome.baseline.objective, optimal=outcome.optimized.objective;
-  const objective=clean(objectiveLabel)?.trim();
-  const outcomeText='The '+(model.direction==='minimize' ? 'lowest' : 'highest')+' achievable '+(objective || 'objective')+' is '+fmt(optimal)+'.';
+  const outcomeText='The '+achievableObjective(clean(objectiveLabel),model.direction)+' is '+fmt(optimal)+'.';
   const comparison=metrics.feasible ? sameValue(original,optimal) ?
     'The confirmed original plan already achieves the optimum.' :
     'That improves on the original plan by '+fmt(improvement(model,original,optimal))+'.' :
-    infeasibilityNote(metrics)+' Use the feasible optimized plan as the baseline for evaluating expansion.';
+    infeasibilityNote(metrics,true)+' Use the feasible optimized plan as the baseline for evaluating expansion.';
   return [outcomeText+' '+comparison,constraintNarrative(assessment,metrics),opportunity(assessment)];
 }
 const questions=['What is the best achievable outcome under my current constraints?',
@@ -106,7 +105,7 @@ export function ConstraintCards({metrics,assessment,primary,variableLabels=[]}) 
 export function BottleneckAssessment({assessment,primary}) {
   return <>{assessment && <h3>{({single:'Single dominant bottleneck',multiple:'Multiple interacting bottlenecks',unclear:'No clear economic bottleneck'})[assessment.classification]}</h3>}
       {Boolean(assessment?.economic?.length) && <ul className="economic-limits">{assessment.economic.map(row=><li key={identifier(row)}>
-        <span>{conditionLabel(row)}<small>{address(row.ref,primary)}</small></span>
+        <span>{sentenceCase(businessCondition(row))}<small>{address(row.ref,primary)}</small></span>
         <strong>{role(row,assessment)}{row.kind==='lower' || row.relation==='>=' ? ' · Minimum commitment' : ''}</strong>
       </li>)}</ul>}
       {assessment && <p>{assessment.classification==='unclear' ? bottleneckSummary(assessment,primary) :

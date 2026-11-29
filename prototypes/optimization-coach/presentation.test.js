@@ -69,7 +69,7 @@ test('constraint order and semantic color preserve actual usage and decision bou
     ['bottleneck','bottleneck','neutral','neutral']);
   const notes=findings({direction:'maximize'},{baseline:{objective:50},optimized:{objective:60}},metrics,single,'profit');
   assert.match(notes[0],/achievable profit is 60/);
-  assert.match(notes[1],/About 29% of Total units remains unused.*focus first on Direct labor/);
+  assert.match(notes[1],/About 29% of Total units remains unused.*Improving Direct labor/);
 });
 
 test('new narrative has no headings, and historical sections remain readable',()=>{

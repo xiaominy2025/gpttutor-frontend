@@ -19,6 +19,7 @@ import { downloadProject, writeLocalProject } from './local-project-save.js';
 import { openProject, serializeProject } from './project.js';
 import { downloadExcel, printReport } from './exports.jsx';
 import { useModelLayout } from './model-layout.js';
+import { useWorkspaceTooltips } from './scenario-ui/workspace-tooltips.js';
 const stages = {
   model: ['Economic Model',['model']],
   results: ['Optimization Results',['results']],
@@ -31,6 +32,7 @@ const referenceFields = ['label','ref','left','right','lower','upper'];
 const boundOr = (value, fallback) => typeof value === 'object' && value ? value : value === '' || value == null ? fallback : Number(value);
 
 function App() {
+  useWorkspaceTooltips();
   const [book, setBook] = useState(null);
   const [stage, setStage] = useState('model');
   const [panels, setPanels] = useState({ model: true });
@@ -547,10 +549,10 @@ function App() {
       <div className="workbench-top project-toolbar">
         <h1>Optimization Coach</h1>
         <div className="toolbar" role="group" aria-label="Project files">
-          <IconAction icon="plus" label="New" onClick={() => { if(canReplace()) resetProject(); }}/>
+          <IconAction icon="plus" label="New" tooltip="Start a new project" onClick={() => { if(canReplace()) resetProject(); }}/>
           <IconAction icon="folderOpen" label="Open Project" onClick={chooseProject}/>
           <IconAction icon="save" label="Save Project" disabled={!book} onClick={() => saveProject(false)}/>
-          <IconAction icon="saveAs" label="Save As" disabled={!book} onClick={() => saveProject(true)}/>
+          <IconAction icon="saveAs" label="Save As" tooltip="Save project as a new file" disabled={!book} onClick={() => saveProject(true)}/>
           <IconAction icon="spreadsheet" label="Excel Export" disabled={!result?.outcome.optimized || stale || Boolean(analysisStatus)} onClick={() => exportCurrent('excel')}/>
           <IconAction icon="document" label="PDF Decision Report" disabled={!result?.outcome.optimized || stale || Boolean(analysisStatus)} onClick={() => exportCurrent('pdf')}/>
           <input ref={localFile} hidden type="file" aria-label="Local project file" accept=".json" onChange={event => {
@@ -603,10 +605,12 @@ function App() {
               onUndo={() => { setDraft(draft.slice(0, -1)); invalidate(); }}
               onDiscard={() => { setDraft([]); invalidate(); }}
               onConfirm={() => { dirty.current = true; setConfirmed([...confirmed, ...draft]); setDraft([]); invalidate(); }}/>
-            {panels.model && <div className="model-resize-corner" data-layout-control title="Resize Economic Model workspace"
-              aria-hidden="true" {...modelLayout.pointer('corner')}/>}
+            {panels.model && <button type="button" className="model-resize-corner" data-layout-control
+              aria-label="Resize workspace width and height" data-tooltip="Resize width and height. Use arrow keys or drag."
+              onKeyDown={modelLayout.cornerKeys} {...modelLayout.pointer('corner')}/>}
           </div>
           {panels.model && <div className="optimization-divider" data-layout-control role="separator" aria-label="Resize model panels"
+            data-tooltip="Adjust panel widths. Use Left or Right arrow, or drag."
             aria-orientation="vertical" aria-valuenow={modelLayout.dividerPercent} tabIndex={0}
             onDoubleClick={modelLayout.resetDivider}
             onKeyDown={modelLayout.dividerKeys} {...modelLayout.pointer('divider')}/>}

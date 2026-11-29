@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { advisorInput, advisorOutput, validateAdvice } from './advisor-narrative.js';
 import { advisorPreview } from './advisor-preview.js';
 import { advisorFallback } from './management.js';
+import { advisorFacts } from './advisor-facts.js';
 import { cases } from './advisor-eval/cases.mjs';
 
 const request=id=>cases.find(item=>item.id===id).request;
@@ -13,7 +14,7 @@ const draft=(analysis,human='Compare implementation costs before committing.')=>
 test('normalizes headings, wrapping fences, marker emphasis, and paragraph breaks',()=>{
   const text='~~~markdown\n## **Objectives**\nImprove operations.\n\n**Analysis:**\n**{{bestOutcome}}**.\n\n### human judgment:\n*Compare implementation costs first.*\n~~~'.replaceAll('~~~','\x60\x60\x60');
   assert.deepEqual(validateAdvice(text,request('interacting')),[
-    ['','Improve operations.\n\nUnder current limits, the best feasible value for Operating margin is 2.00M.\n\n*Compare implementation costs first.*'],
+    ['','Improve operations.\n\nUnder current constraints, the maximum achievable operating margin is 2.00M.\n\n*Compare implementation costs first.*'],
   ]);
 });
 
@@ -22,13 +23,14 @@ test('matches each referenced amount and fraction to its own verified operating 
   const input=JSON.parse(advisorInput(e)[1].content);
   assert.equal(input.evidence.bestCoordinated.fraction,.2);
   assert.ok(!Object.hasOwn(input.evidence,'originalCalculatedObjective'));
-  assert.match(validateAdvice(draft(input.factSentences['{{jointLimits}}']),e)[0][1],/400K/);
-  assert.match(validateAdvice(draft(input.factSentences['{{bestOutcome}}'].slice(0,-1)+'\nCompare both limits.'),e)[0][1],/2.00M\./);
+  assert.match(input.factMarkers['{{jointLimits}}'],/coordinated/);
+  assert.match(validateAdvice(draft(advisorFacts(e).jointLimits),e)[0][1],/400K/);
+  assert.match(validateAdvice(draft(advisorFacts(e).bestOutcome.slice(0,-1)+'\nCompare both limits.'),e)[0][1],/2.00M\./);
   assert.match(validateAdvice(draft('The joint trial suggests an opportunity:\n{{jointLimits}}'),e)[0][1],/400K/);
   assert.match(validateAdvice(draft('{{jointLimits}}\nThe 20.0% trial covers both limits.'),e)[0][1],/That trial covers both limits/);
   assert.throws(()=>validateAdvice(draft('{{jointLimits}}\nThe 5% trial covers both limits.'),e),{rule:'unreferenced_quantity'});
   assert.match(validateAdvice(draft('{{originalFeasibility}} {{oneLimit}} {{jointLimits}}'),e)[0][1],
-    /violates.*5%.*100K.*20%.*400K/);
+    /infeasible.*5%.*100K.*20%.*400K/);
   assert.throws(()=>validateAdvice(draft('Labor alone produces {{jointLimits}}'),e),{rule:'fact_reference'});
   assert.throws(()=>validateAdvice(draft('{{oneLimit}}'),request('unclear')),{rule:'fact_reference'});
   assert.throws(()=>validateAdvice(draft('Invest 400K in automation.'),e),{rule:'unreferenced_quantity'});
@@ -44,7 +46,7 @@ test('local Simple LP acceptance keeps feasible profit separate from both relaxa
     bestIndividual:{fraction:.0101246,gain:359610.9},bestCoordinated:{fraction:.08,gain:4800179.1},
   }};
   const [analysis]=validateAdvice(draft('{{originalFeasibility}} {{bestOutcome}} {{oneLimit}} {{jointLimits}}'),local);
-  assert.match(analysis[1],/violates.*2.40K.*59.7M.*1.01%.*360K.*8%.*4.80M/);
+  assert.match(analysis[1],/infeasible.*2.40K.*59.7M.*1.01%.*360K.*8%.*4.80M/);
   assert.throws(()=>validateAdvice(draft('{{currentPlanGain}}'),local),{rule:'fact_reference'});
 });
 
@@ -60,9 +62,13 @@ test('rejects explicit feasibility and bottleneck contradictions, while allowing
   assert.throws(()=>validateAdvice(draft('{{availableCapacity}}'),request('production-joint')),{rule:'fact_reference'});
   const normalized=validateAdvice('Focus on staff: the original schedule is not feasible. {{originalFeasibility}} '+
     'Consider modeled upside, not a guaranteed return: {{oneLimit}}',request('production-single'))[0][1];
-  assert.match(normalized,/Focus on staff\. The original plan violates its requirements/);
+  assert.match(normalized,/Focus on staff\. The original plan is infeasible/);
   assert.doesNotMatch(normalized,/original schedule is not feasible/);
   assert.match(normalized,/not a guaranteed return\. At 8% relaxation/);
+  const flowing=validateAdvice('With feasibility restored, the operating baseline is {{bestOutcome}}. '+
+    'Focus on assembly: the modeled result from improving that constraint alone is {{oneLimit}}. '+
+    'The line has unused capacity {{availableCapacity}}, so assess assembly tooling.',request('production-single'))[0][1];
+  assert.match(flowing,/maximum achievable production profit is 4.00M.*Focus on assembly\. At 8%.*About 30%.*Assess assembly tooling/);
 });
 
 test('provider output distinguishes malformed and acceptable messages',()=>{

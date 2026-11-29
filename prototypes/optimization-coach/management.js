@@ -29,6 +29,32 @@ export function approximatePct(fraction) {
 }
 export const cleanLabel = label => label?.replace(/^Decision\s*:\s*/i,'');
 export const conditionLabel = row => cleanLabel(row.name) || (row.kind==='integrality' ? 'Whole-number requirement' : 'Unnamed constraint');
+export const sentenceCase = text => text.charAt(0).toUpperCase()+text.slice(1);
+const words = label => label?.trim().replace(/[-_]+/g,' ').replace(/\s+/g,' ').toLowerCase();
+const laborHours = /^(?:(?:direct|assembly|production) )?(?:labor|labour|staff) (?:(?:man|person|work) )?hours?(?: (?:available|capacity|limit))?$/;
+const productionVolume = /^(?:(?:total )?(?:production|manufacturing) capacity|(?:total )?units to (?:make|produce|manufacture))$/;
+
+export function businessCondition(row) {
+  const name=conditionLabel(row);
+  const normalized=words(name);
+  if (row.kind==='constraint' && row.relation==='<=' && laborHours.test(normalized)) {
+    return normalized.startsWith('assembly ') ? 'assembly labor availability' : 'labor availability';
+  }
+  if (row.kind==='constraint' && row.relation==='<=' && productionVolume.test(normalized)) return 'production capacity';
+  return name;
+}
+
+export function businessObjective(label) {
+  const normalized=words(label);
+  if (/^(?:total |production |net |gross |operating )?(?:profit|costs?|revenue|margin)$/.test(normalized ?? '')) {
+    return normalized.replace(/^total /,'');
+  }
+  return label?.trim() || 'objective';
+}
+
+export function achievableObjective(label,direction) {
+  return (direction==='minimize' ? 'minimum' : 'maximum')+' achievable '+businessObjective(label);
+}
 export const conditionPriority = (row,assessment) =>
   assessment?.economic?.some(item=>identifier(item)===identifier(row)) ? 0 :
     row.binding || assessment?.candidates?.some(item=>identifier(item)===identifier(row)) ? 1 : 2;
@@ -37,20 +63,21 @@ export const capacityAvailable = (row,assessment) => row.kind==='constraint' && 
 export const unusedCapacity = (rows,assessment) => rows.filter(row=>capacityAvailable(row,assessment))
   .sort((a,b)=>a.utilization-b.utilization)[0];
 export const capacityPercent = unused => unused>=.01 ? Math.round(unused*100)+'%' : pct(unused);
-export function infeasibilityNote(metrics) {
+export function infeasibilityNote(metrics,management=false) {
   if (metrics.feasible) return '';
-  const reasons=metrics.violations.slice(0,3).map(row=>conditionLabel(row)+
+  const reasons=metrics.violations.slice(0,3).map(row=>sentenceCase(management ? businessCondition(row) : conditionLabel(row))+
     (!row.name || ['lower','upper','integrality'].includes(row.kind) ? ' ('+row.ref.cell+')' : '')+
-    (row.kind==='integrality' ? ' requires whole numbers' : row.relation==='>=' ? ' fell short by '+fmt(row.amount) :
-      row.relation==='=' ? ' missed by '+fmt(row.amount) : ' exceeded by '+fmt(row.amount)));
+    (row.kind==='integrality' ? ' requires whole numbers' : (row.relation==='>=' ? ' fell short by ' :
+      row.relation==='=' ? ' missed by ' : management ? ' was exceeded by ' : ' exceeded by ')+fmt(row.amount)+
+      (management && laborHours.test(words(row.name)) ? ' hours' : '')));
   const remaining=metrics.violations.length-reasons.length;
-  return 'The original decision is infeasible. '+reasons.join('; ')+(remaining ? '; '+remaining+' more' : '')+
+  return 'The original plan is infeasible. '+reasons.join('. ')+(remaining ? '. '+remaining+' additional violations' : '')+
     '.';
 }
 
 export function advisorEvidence(result,assessment) {
   const { model,outcome,metrics }=result;
-  const condition=row=>({name:conditionLabel(row).slice(0,120),sheet:row.ref.sheet,cell:row.ref.cell,kind:row.kind});
+  const condition=row=>({name:businessCondition(row).slice(0,120),sheet:row.ref.sheet,cell:row.ref.cell,kind:row.kind});
   const peak = samples => samples?.reduce((best,item)=>item.gain>(best?.gain??-Infinity) ? item : best,null);
   const point=item=>item && ({fraction:item.fraction,gain:item.gain,objective:item.objective,individualGain:item.individualGain});
   const selectedSamples=items=>items?.length ? [...new Set([0,Math.floor(items.length/2),items.length-1])]
@@ -62,7 +89,8 @@ export function advisorEvidence(result,assessment) {
     optimalObjective:outcome.optimized.objective,
     improvement:metrics.feasible ? (model.direction==='minimize' ? -1 : 1)*(outcome.optimized.objective-outcome.baseline.objective) : null,
     violationCount:metrics.violations.length,
-    violations:metrics.violations.slice(0,8).map(row=>({...condition(row),relation:row.relation,amount:row.amount,actual:row.actual,limit:row.limit})),
+    violations:metrics.violations.slice(0,8).map(row=>({...condition(row),relation:row.relation,amount:row.amount,actual:row.actual,limit:row.limit,
+      unit:laborHours.test(words(row.name)) ? 'hours' : undefined})),
     classification:assessment?.classification ?? 'unclear',
     primary:assessment?.primary ? condition(assessment.primary) : null,
     availableCapacity:spare ? {...condition(spare),amount:spare.slack,fraction:1-spare.utilization} : null,
@@ -85,7 +113,7 @@ export function advisorFallback({evidence:e,direction,objective}) {
     'The original plan already achieves the best modeled outcome under the existing limits.' :
     'Use the optimized plan as the reference for changes within current limits.' :
     'The original plan exceeds or misses at least one requirement. Start from the feasible optimized plan.';
-  const best='The best feasible modeled '+objective+' is '+fmt(e.optimalObjective)+'.';
+  const best='The '+achievableObjective(objective,direction)+' is '+fmt(e.optimalObjective)+'.';
   const joint=e.bestCoordinated?.gain>0 ? ' Easing the limits together by '+pct(e.bestCoordinated.fraction)+
     ' '+(direction==='minimize' ? 'lowered modeled cost' : 'improved the modeled outcome')+' by '+fmt(e.bestCoordinated.gain)+'.' : '';
   const action=e.classification==='multiple' ? 'Compare options that ease the limits together. Check whether changing one resource would leave another limiting performance.' :
