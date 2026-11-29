@@ -10,10 +10,11 @@ export const rowName = (row, primary) => row.name ? row.name.replace(/^Decision\
 export function analyze(model, result) {
   const baseline = result.baseline.variables;
   const solution = result.optimized?.variables;
-  let feasible = true;
+  const violations = [];
   const rows = [];
-  function measure(row, original, value, limit) {
-    if (original < -tolerance) feasible = false;
+  function measure(row, actual, originalLimit, value, limit) {
+    const original=slackFor(row.relation,actual,originalLimit);
+    if (original < -tolerance) violations.push({ name:row.name,ref:row.ref,kind:row.kind,relation:row.relation,amount:-original,actual,limit:originalLimit });
     if (!solution) return;
     const slack = slackFor(row.relation, value, limit);
     rows.push({ ...row, value, limit, slack, binding: slack <= tolerance,
@@ -22,20 +23,23 @@ export function analyze(model, result) {
   model.constraints.forEach((constraint, index) => {
     const { leftForm, rightForm, relation } = constraint;
     measure({ ...constraint, ref: constraint.left, index, kind: 'constraint', fixed: rightForm.terms.size === 0 },
-      slackFor(relation, evaluate(leftForm, baseline), evaluate(rightForm, baseline)),
+      evaluate(leftForm, baseline), evaluate(rightForm, baseline),
       solution && evaluate(leftForm, solution), solution && evaluate(rightForm, solution));
   });
   model.variables.forEach((variable, index) => {
-    if (variable.type !== 'continuous' && Math.abs(variable.original - Math.round(variable.original)) > tolerance) feasible = false;
+    const fractional=Math.abs(variable.original-Math.round(variable.original));
+    if (variable.type !== 'continuous' && fractional > tolerance) {
+      violations.push({name:'Whole-number requirement',ref:variable,kind:'integrality',amount:fractional,actual:variable.original});
+    }
     for (const [field, relation] of [['lower','>='],['upper','<=']]) {
       const limit = variable[field];
       if (!Number.isFinite(limit)) continue;
       measure({ name: field === 'lower' ? 'Minimum' : 'Maximum', ref: variable, kind: field, index,
         source: variable[field + 'Source'], relation, fixed: true, structural: variable.type === 'binary' },
-        slackFor(relation, baseline[index], limit), solution?.[index], limit);
+        baseline[index], limit, solution?.[index], limit);
     }
   });
-  return { feasible, rows };
+  return { feasible:violations.length===0, rows, violations };
 }
 
 export const identifier = row => row.kind + ':' + row.index;

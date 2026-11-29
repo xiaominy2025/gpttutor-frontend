@@ -12,6 +12,7 @@ import { compileModel, recalculate } from './model.js';
 import { shape } from './formula.js';
 import { solveModel } from './solve-browser.js';
 import AnalysisPanels, { findings } from './AnalysisPanels.jsx';
+import { advisorEvidence } from './management.js';
 import { analyze, explore } from './analysis.js';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { downloadProject, writeLocalProject } from './local-project-save.js';
@@ -513,10 +514,11 @@ function App() {
     try {
       const response = await fetch('/api/optimization/management-perspective', { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ managementObjective: managementObjective.trim(), objective: result.objectiveLabel || result.objectiveRef.cell, direction: result.model.direction,
+        body: JSON.stringify({ managementObjective: managementObjective.trim(), objective: (result.objectiveLabel || result.objectiveRef.cell).slice(0,150), direction: result.model.direction,
+          evidence: advisorEvidence(result,assessment),
           insights: findings(result.model,result.outcome,result.metrics,assessment,primary,result.variableLabels),
           decisions: result.model.variables.slice(0,12).map((item,index) => ({
-            label: result.variableLabels[index] || item.cell, original: item.original, optimized: result.outcome.optimized.variables[index] })) }) });
+            label: (result.variableLabels[index] || item.cell).slice(0,120), original: item.original, optimized: result.outcome.optimized.variables[index] })) }) });
       const body = await response.json();
       if (!response.ok) throw Error(body.error);
       if (version === revision.current && adviceVersion === adviceRevision.current) { dirty.current = true; setAdvisor({ sections: body.sections }); }

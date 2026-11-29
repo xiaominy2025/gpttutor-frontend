@@ -5,7 +5,8 @@ import { zipSync } from 'fflate';
 import { buildWorkbookExport } from './workbook-export.js';
 import { downloadProject } from './local-project-save.js';
 import { address, improvement, rowName } from './analysis.js';
-import { bottleneckSummary, ConstraintCards, findings, fmt, opportunity, ResponseChart } from './AnalysisPanels.jsx';
+import { BottleneckAssessment, bottleneckSummary, ConstraintCards, findings, opportunity, ResponseChart } from './AnalysisPanels.jsx';
+import { fmt, infeasibilityNote, quantity, sameValue } from './management.js';
 import { recalculate } from './model.js';
 
 function reportTables({ result, assessment, primary }) {
@@ -21,10 +22,14 @@ function reportTables({ result, assessment, primary }) {
     ...(assessment?.response ?? []).map(item => [item.fraction,item.limit,item.objective,item.gain,item.status])];
   return [
     ['Optimization Results', [['Objective',objectiveLabel || address(result.objectiveRef,primary)],['Direction',model.direction],['Solver status',outcome.status],
-      ['Original feasibility',metrics.feasible ? 'Feasible' : 'Infeasible'],['Original objective',outcome.baseline.objective],
+      ['Original feasibility',metrics.feasible ? 'Feasible' : 'Infeasible'],
+      ['Original objective',metrics.feasible ? outcome.baseline.objective : 'Infeasible'],
+      ...(!metrics.feasible ? [['Calculated objective of infeasible original',outcome.baseline.objective]] : []),
       ['Optimal objective',optimum.objective], ...(metrics.feasible ? [['Improvement',improvement(model,outcome.baseline.objective,optimum.objective)]] : []),
       [], ...decisions]],
     ['Constraint Analysis',constraints],
+    ...(!metrics.feasible ? [['Original Violations', [['Condition','Reference','Operator','Original value','Limit','Violation'],
+      ...metrics.violations.map(row=>[row.name || 'Unnamed constraint',address(row.ref,primary),row.relation,row.actual,row.limit,row.amount])]]] : []),
     ['Bottleneck Assessment', [['Classification',assessment?.classification ?? 'Unavailable'],
       ['Assessment',bottleneckSummary(assessment,primary)],['Opportunity',opportunity(assessment,primary)],
       ['Observed saturation bracket lower fraction',assessment?.observed?.lower],
@@ -88,11 +93,11 @@ export async function printReport(snapshot) {
   doc.title = 'Optimization Decision Report';
   node(doc.head,'style',`@page{margin:16mm}body{font:11pt/1.45 system-ui;color:#182839}h1,h2{color:#07655c}h2{margin:18pt 0 6pt}
     table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:4pt;border-bottom:1px solid #d5e0e6}
-    tr{break-inside:avoid}th:first-child,td:first-child{width:43%}th:not(:first-child),td:not(:first-child){text-align:right}h2,h3{break-after:avoid}p{white-space:pre-wrap;overflow-wrap:anywhere}figure{margin:0;break-inside:avoid}svg{width:100%;max-height:230px}.constraint-card{break-inside:avoid;border:1px solid #d5e0e6;border-radius:4px;padding:5pt;margin:4pt 0}.constraint-card p{margin:3pt 0}.constraint-card header small{display:block}.bound-track{position:relative;height:4px;border-top:1px solid #6c868f;margin:7pt 3pt}.bound-track span{position:absolute;width:8px;height:8px;border:2px solid #087167;border-radius:50%;top:50%;transform:translate(-50%,-50%);background:#087167}.relaxation-chart figcaption span,.relaxation-chart figcaption small{display:block}.chart-note{font-size:11px;font-weight:bold}.constraint-card meter{width:100%;height:10pt}.constraint-card[data-economic]{border-left:3px solid #087167}`);
+    tr{break-inside:avoid}th:first-child,td:first-child{width:43%}th:not(:first-child),td:not(:first-child){text-align:right}h2,h3{break-after:avoid}p{white-space:pre-wrap;overflow-wrap:anywhere}figure{margin:0;break-inside:avoid}svg{width:100%;max-height:230px}.constraint-card{break-inside:avoid;border:1px solid #d5e0e6;border-radius:4px;padding:5pt;margin:4pt 0}.constraint-card p{margin:3pt 0}.constraint-card header small{display:block}.bound-track{position:relative;height:4px;border-top:1px solid #6c868f;margin:7pt 3pt}.bound-track span{position:absolute;width:8px;height:8px;border:2px solid #087167;border-radius:50%;top:50%;transform:translate(-50%,-50%);background:#087167}.relaxation-chart figcaption span,.relaxation-chart figcaption small{display:block}.chart-note{font-size:11px;font-weight:bold}.economic-limits{padding:0;list-style:none}.economic-limits li{display:flex;justify-content:space-between;gap:10pt;border-bottom:1px solid #d5e0e6;margin-bottom:4pt}.economic-limits small{display:block}.constraint-card meter{width:100%;height:10pt}.constraint-card[data-economic]{border-left:3px solid #087167}`);
   node(doc.body,'h1','Optimization Decision Report');
   node(doc.body,'p','Economic model · '+book.name);
   for (const [title,rows] of reportTables(snapshot)) {
-    if (title === 'Group verification') continue;
+    if (title === 'Group verification' || title === 'Original Violations') continue;
     node(doc.body,'h2',title);
     if (title === 'Optimization Results') {
       const { model,outcome,metrics,objectiveLabel,objectiveRef,variableLabels }=result;
@@ -103,17 +108,18 @@ export async function printReport(snapshot) {
         const table=node(doc.body,'table');
         const header=node(table,'tr');
         for(const label of ['Label / Cell','Original','Optimized','Change']) node(header,'th',label);
-        for(const [label,ref,before,after,delta] of entries) {
+        for(const [label,ref,before,after,delta,type] of entries) {
           const row=node(table,'tr');
           const name=node(row,'td',label || address(ref,primary));
           if(label) { node(name,'br'); node(name,'small',address(ref,primary)); }
-          for(const value of [before,after,delta]) node(row,'td',fmt(value));
+          for(const value of [before,after,delta]) node(row,'td',typeof value==='string' ? value : quantity(value,type ?? 'continuous'));
         }
       };
-      table('Objective',[[objectiveLabel,objectiveRef,outcome.baseline.objective,solution.objective,
-        metrics.feasible ? improvement(model,outcome.baseline.objective,solution.objective) : null]]);
+      table('Objective',[[objectiveLabel,objectiveRef,metrics.feasible ? outcome.baseline.objective : 'Infeasible',solution.objective,
+        metrics.feasible ? sameValue(outcome.baseline.objective,solution.objective) ? 0 : improvement(model,outcome.baseline.objective,solution.objective) : null]]);
       table('Decision Variables',model.variables.map((item,i)=>[(variableLabels[i] ?? '').replace(/^Decision\s*:\s*/i,''),
-        item,item.original,solution.variables[i],solution.variables[i]-item.original]));
+        item,item.original,solution.variables[i],solution.variables[i]-item.original,item.type]));
+      if (!metrics.feasible) node(doc.body,'p',infeasibilityNote(metrics,outcome.baseline.objective,true));
       continue;
     }
     if (title === 'Constraint Analysis') {
@@ -121,12 +127,11 @@ export async function printReport(snapshot) {
       continue;
     }
     if (title === 'Bottleneck Assessment') {
-      node(doc.body,'p',bottleneckSummary(assessment,primary)); node(doc.body,'p',opportunity(assessment,primary));
+      render(doc.body,<BottleneckAssessment assessment={assessment} primary={primary}/>);
       continue;
     }
     if (title === 'Debottlenecking') {
-      render(doc.body,<ResponseChart assessment={assessment} primary={primary}/>);
-      node(doc.body,'p','These experiments compare model performance at tested limits. Equal percentage relaxations do not imply equal costs.');
+      render(doc.body,<ResponseChart assessment={assessment} primary={primary} discrete={result.model.variables.some(item=>item.type!=='continuous')}/>);
       continue;
     }
     const table = node(doc.body,'table');
