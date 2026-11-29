@@ -516,11 +516,21 @@ function App() {
     const context={managementObjective:managementObjective.trim(),objective:(result.objectiveLabel || result.objectiveRef.cell).slice(0,150),
       direction:result.model.direction,evidence:advisorEvidence(result,assessment)};
     try {
-      const response = await fetch('/api/optimization/management-perspective', { method: 'POST',
+      const hosted = import.meta.env.MODE === 'alpha';
+      if (hosted) {
+        const session = await fetch('/api/platform/navigator/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        if (!session.ok) throw Error('The Guest session is temporarily unavailable.');
+      }
+      const advisorRoute = hosted ? '/api/platform/optimization/management-perspective' : '/api/optimization/management-perspective';
+      const response = await fetch(advisorRoute, { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(context) });
+        body: JSON.stringify(hosted ? { ...context, requestId: crypto.randomUUID() } : context) });
       const body = await response.json().catch(()=>null);
-      if (!response.ok || !Array.isArray(body?.sections)) throw Error(body?.error || 'The local AI service is unavailable.');
+      if (!response.ok || !Array.isArray(body?.sections)) throw Error(body?.error || 'The AI service is unavailable.');
       if (version === revision.current && adviceVersion === adviceRevision.current) { dirty.current = true; setAdvisor({ sections: body.sections }); }
     } catch (error) {
       if (version === revision.current && adviceVersion === adviceRevision.current) {
