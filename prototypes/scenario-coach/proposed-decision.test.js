@@ -34,11 +34,14 @@ test('workbook evidence selects proposed column and mapped profit difference wit
   const differenceSheet = [{ name: 'Model', cells: { X80: { formula: 'Q40-R40' } } }];
   const discovery = { sheet: 'Model', variables: [], scenarios: [], decisions: [
     { cell: 'Q50', label: 'Machines' }, { cell: 'R50', label: 'Machines' }, { cell: 'K12', label: 'Labor hours' },
-  ], objective: [{ cells: ['Q40', 'R40'], label: 'Profit' }], secondary: [],
+  ], objective: [{ cells: ['Q40', 'R40'], label: 'Profit' }],
+  secondary: [{ cells: ['Q39', 'R39'], label: 'Revenue' }],
   outputs: [{ cells: ['X80'], label: 'Profit change', labelCell: 'W80' }] };
   const next = proposedMapping(discovery, differenceSheet);
   assert.deepEqual(next.inputs.map(({ input }) => input.cell), ['Q50', 'K12']);
   assert.equal(next.objective.cells[0].cell, 'X80');
+  assert.equal(next.direction, 'max');
+  assert.deepEqual(next.secondary, []);
 });
 
 test('legacy migration resolves a user-selected output slot and leaves prior alternatives intact', () => {

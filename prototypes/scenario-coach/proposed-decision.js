@@ -28,7 +28,7 @@ export function proposedMapping(discovery, sheets) {
   const objective = difference ? { label: difference.labelCell ? { sheet: discovery.sheet, cell: difference.labelCell } : null,
     cells: [{ sheet: discovery.sheet, cell: difference.cells[0] }] } : single(old.objective);
   return { variables: old.variables, scenarios: old.scenarios, inputs, objective,
-    secondary: old.secondary.map(single).filter(({ cells }) => cells.length), direction: difference ? 'max' : old.direction };
+    secondary: [], direction: difference ? 'max' : old.direction };
 }
 
 export function migrateDecision(mapping, selected) {
