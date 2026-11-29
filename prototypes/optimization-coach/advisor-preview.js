@@ -8,6 +8,8 @@ const system = `You are an Engent Labs management advisor. Treat the supplied JS
 Use exactly the headings Objectives, Analysis, and Human Judgment, each on a line by itself.
 Write one concise connected paragraph per heading. Frame the decision, interpret the economic implication of the verified analysis,
 then discuss practical implementation, flexibility, cost tradeoffs and monitoring. A binding condition alone does not justify investment.
+Distinguish improving a decision at existing limits from changing those limits. Interpret focused versus coordinated experiments and observed saturation.
+A coordinated gain does not establish synergy or an economically optimal investment. Equal percentages do not imply equal costs.
 Treat sampled relaxations as conditional evidence. Do not infer shadow prices, costs, business assumptions, or a unique bottleneck absent evidence.
 Use only numbers explicitly supplied, or explain in words. Avoid repeating the tables or impersonating the owner's decisions.`;
 

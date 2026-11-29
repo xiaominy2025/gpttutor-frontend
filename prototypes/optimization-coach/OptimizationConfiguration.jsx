@@ -65,7 +65,7 @@ function nearbyLabel(sheets, ref) {
 export function newMapping(key, sheets, ref) {
   const label = nearbyLabel(sheets, refsOf(ref)[0]);
   if (key === 'objective') return { label, ref, direction: 'maximize' };
-  if (key === 'variables') return { label, ref, type: 'continuous', lower: '0', upper: '' };
+  if (key === 'variables') return { label, ref, type: 'continuous', lower: '', upper: '' };
   return { label, left: ref, relation: '<=', right: null };
 }
 
@@ -85,11 +85,11 @@ export function MappingPrompt({ editor, sheets, onChange, onConfirm, onCancel, e
 
 export default function Configuration({ config, sheets, editor, begin, select, selectMany, selected, remove, undo,
   canUndo, pending, run, invalid, primary, children, batch, canBatch, startBatch, finishBatch,
-  editError, onChange, onConfirm, onCancel }) {
+  editError, onChange, onConfirm, onCancel, clearBound }) {
   const [shown, setShown] = useState(true);
   const anchor = useRef(null);
   function selectionBetween(first, last, extend) {
-    if (editor || batch || first.dataset.mappingKey !== last.dataset.mappingKey) return;
+    if (editor?.adding || batch || first.dataset.mappingKey !== last.dataset.mappingKey) return;
     const key = first.dataset.mappingKey;
     const [firstRow, lastRow] = [Number(first.dataset.mappingRow), Number(last.dataset.mappingRow)].sort((a,b) => a-b);
     const [firstCol, lastCol] = [Number(first.dataset.mappingCol), Number(last.dataset.mappingCol)].sort((a,b) => a-b);
@@ -133,12 +133,12 @@ export default function Configuration({ config, sheets, editor, begin, select, s
                 onClick={event => {
                   if (event.shiftKey && anchor.current?.isConnected) { selectionBetween(anchor.current,event.currentTarget,false); return; }
                   anchor.current = event.currentTarget;
-                  if (choices[field] && !event.shiftKey && !event.ctrlKey && !event.metaKey) begin(target);
+                  if ((choices[field] || sourceFields.includes(field)) && !binaryBound && !event.ctrlKey && !event.metaKey) begin(target);
                   else select(target, ref, event.shiftKey || event.ctrlKey || event.metaKey);
                 }}
-                onDoubleClick={() => !binaryBound && begin(target)}
                 onKeyDown={event => {
                   if (event.target !== event.currentTarget) return;
+                  if (['Delete','Backspace'].includes(event.key) && ['lower','upper'].includes(field) && !binaryBound) { event.preventDefault(); clearBound(target); }
                   if (['Enter','F2'].includes(event.key) && !binaryBound) { event.preventDefault(); begin(target); }
                   if (event.key === ' ') { event.preventDefault(); select(target, ref, event.shiftKey || event.ctrlKey || event.metaKey); }
                 }}>
@@ -146,15 +146,14 @@ export default function Configuration({ config, sheets, editor, begin, select, s
                   onClick={event => event.stopPropagation()} onKeyDown={onEditorKey}
                   onBlur={onCancel} onChange={event => onChange({ draft: event.target.value }, true)}>
                   {Object.entries(choices[field]).map(([option, label]) => <option key={option} value={option}>{label}</option>)}
-                </select> : <input autoFocus aria-label={'Edit ' + field} value={editor.draft}
-                  title={sourceFields.includes(field) ? 'Type a reference or select cells in Data & Model. Enter saves, Escape cancels.' : 'Enter saves, Escape cancels.'}
-                  onFocus={event => event.target.select()} onClick={event => event.stopPropagation()} onKeyDown={onEditorKey}
-                  onChange={event => onChange({ draft: event.target.value })}/>
-                  : <>{value === '' || value == null ? '—' : value}
+                </select> : <>{value === '' || value == null ? '—' : value}
+                    {field === 'label' && ref && <small>{showRef(ref, primary)}</small>}</> : <>{value === '' || value == null ? '—' : value}
                     {field === 'label' && ref && <small>{showRef(ref, primary)}</small>}</>}
-                {!editor && !batch && selected.length === 1 && selected.includes(id) && sourceFields.includes(field) &&
-                  <IconAction icon="map" label="Remap this reference" onClick={event => { event.stopPropagation(); begin(target); }}/> }
+                {active && ['lower','upper'].includes(field) && row[field] !== '' &&
+                  <IconAction icon="close" className="clear-linked-bound" label="Clear optional bound"
+                    onClick={event=>{event.stopPropagation();clearBound(target);}}/>}
                 {order >= 0 && <small>Mapping {order + 1}</small>}
+                {(typeof row[field] === 'number' || ['lower','upper'].includes(field) && typeof row[field] === 'string' && row[field].trim()) && sourceFields.includes(field) && !binaryBound && <small>Legacy constant</small>}
                 {problem && <small className="configuration-error">{problem}</small>}
               </td>;
             })}
@@ -174,7 +173,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
         {(key !== 'objective' || !config.objective.length) &&
           <IconAction icon="plus" label={{ objective: 'Add objective', variables: 'Add decision variables', constraints: 'Add constraint' }[key]}
             disabled={Boolean(editor)} onClick={() => begin({ key, index: config[key].length, field: key === 'constraints' ? 'left' : 'ref' })}/>}
-        {key === 'variables' && config.variables.length > 0 && <p className="note">* Blank bounds are unbounded.</p>}
+        {key === 'variables' && config.variables.length > 0 && <p className="note">* Blank bounds are unbounded. Select a bound and press Delete to clear it.</p>}
       </details>)}
       {!editor && !batch && canBatch && <IconAction icon="map" label="Remap selected references" onClick={startBatch}>Remap selected</IconAction>}
       {batch && <div className="configuration-confirm">
@@ -184,7 +183,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
         {editError && <small role="alert" className="configuration-error">{editError}</small>}
       </div>}
       {editor && !editor.adding && sourceFields.includes(editor.field) &&
-        <p className="note" role="status">Type in the active cell or select its replacement in Data &amp; Model. Esc cancels.</p>}
+        <p className="note" role="status">Select a replacement in Data &amp; Model. Esc cancels.</p>}
       <div className="configuration-confirm">
         <IconAction icon="play" label="Run Optimization" disabled={pending || Boolean(editor || batch)} onClick={run}/>
       </div>

@@ -10,7 +10,7 @@ const pointFrom = node => ({ row: Number(node.dataset.sheetRow), col: Number(nod
 const editable = cell => cell?.formula !== undefined || Number.isFinite(cell?.value);
 const clampWidth = width => Math.min(1200, Math.max(28, Math.round(width)));
 
-export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChange, changed, mapping, navigation, highlights, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm }) {
+export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChange, changed, mapping, navigation, highlights, roles, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm }) {
   const [sheetName, setSheetName] = useState(sheets[0].name);
   const [shown, setShown] = useState(true);
   const [worksheetZoom, setWorksheetZoom] = useState(100);
@@ -131,8 +131,12 @@ export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChang
         {edit && <IconAction icon="check" label="Apply model edit" type="submit"/>}
       </form>
       {Object.values(sheet.cells).some(item => item.recalculationError) && <p className="note">Cells marked with a dash have unsupported or unavailable recalculation. Hover over a cell for details.</p>}
+      <div className="model-legend" aria-label="Worksheet role colors">
+        <span data-role="decision">Decision variable</span><span data-role="objective">Objective</span>
+        <span data-role="constraint">Constraint or linked limit</span>{readOnly && <span data-role="changed">Changed decision</span>}
+      </div>
       <WorksheetGrid sheet={sheet} widths={widths} worksheetZoom={worksheetZoom} setColumnWidth={setColumnWidth}
-        sheetDrag={sheetDrag} changed={new Set(changed.filter(item => item.sheet === sheetName).map(item => item.cell))} highlighted={highlighted} selectedPoints={selectedPoints} selected={selected} selection={selection} choose={choose}
+        sheetDrag={sheetDrag} roles={roles} changed={new Set(changed.filter(item => item.sheet === sheetName).map(item => item.cell))} highlighted={highlighted} selectedPoints={selectedPoints} selected={selected} selection={selection} choose={choose}
         edit={edit} setEdit={setEdit} applyEdit={applyEdit} setError={setError} correcting={correcting} mapping={mapping}
         isEditable={cell => editable(sheet.cells[cell])}/>
       {corrections > 0 && <div className="configuration-confirm model-confirm">

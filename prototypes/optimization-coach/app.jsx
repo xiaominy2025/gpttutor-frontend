@@ -20,7 +20,7 @@ import { downloadExcel, printReport } from './exports.jsx';
 const stages = {
   model: ['Economic Model',['model']],
   results: ['Optimization Results',['results','constraints']],
-  debottleneck: ['Debottlenecking Analysis',['results','constraints','debottleneck']],
+  debottleneck: ['Debottlenecking Analysis',['results','constraints','assessment','debottleneck']],
   advisor: ['Decision Advisor',['insights','advisor']],
 };
 
@@ -74,7 +74,7 @@ function App() {
       setConfig(restored.config); setConfirmed(restored.confirmed); setActions(restored.actions); setActionsReview(Boolean(restored.actions));
       if (restored.previousAdvice) setAdvisor({ previous: restored.previousAdvice });
       projectHandle.current = handle;
-      setStatus('Project opened. Run optimization to regenerate results for the current model.');
+      setStatus('Project opened. Map any marked legacy constants to worksheet cells before running optimization.');
     } catch (error) { setStatus(error.message); }
   }
   async function chooseProject() {
@@ -178,23 +178,26 @@ function App() {
     invalidate();
   }
   function selectMany(targets, extend) {
-    if (editor || batch) return;
+    if (editor?.adding || batch) return;
+    if (editor) { setEditor(null); setEditError(''); }
     const entries = targets.map(item => ({ ...item, id: cellId(item) }));
     setSelected(current => extend ? [...new Map([...current,...entries].map(item => [item.id,item])).values()] : entries);
     const first = entries.find(item => refsOf(item.ref).length);
     if (first) setNavigation({ ...refsOf(first.ref)[0] });
   }
   function select(target, ref, extend) {
-    if (editor || batch) return;
+    if (batch || editor?.adding || editor && !extend) return;
+    if (editor && extend) setEditor(null);
     const id = cellId(target);
     setSelected(current => extend ? current.some(item => item.id === id)
       ? current.filter(item => item.id !== id) : [...current, { ...target, id, ref }] : [{ ...target, id, ref }]);
     if (ref) setNavigation({ ...refsOf(ref)[0] });
   }
   function begin(target) {
-    if (editor || batch) return;
+    if (editor?.adding || batch) return;
     const value = config[target.key][target.index]?.[target.field];
     const ref = value && typeof value === 'object' ? value : null;
+    if (config[target.key][target.index]) setSelected([{ ...target, id: cellId(target), ref }]);
     const sheet = refsOf(ref)[0]?.sheet ?? navigation?.sheet ?? book.sheets[0].name;
     setEditor({ ...target, adding: !config[target.key][target.index], sheet,
       draft: ref ? refsOf(ref).map(item => item.sheet === sheet ? item.range : qualified(item)).join(', ') : String(value ?? '') });
@@ -241,12 +244,21 @@ function App() {
       if (key === 'constraints' && field === 'left' && !rows[index]) {
         rows.push(...refsOf(value).map(ref => newMapping(key, book.sheets, ref)));
       } else rows[index] = rows[index] ? { ...rows[index], [field]: value } : newMapping(key, book.sheets, value);
-      update({ ...config, [key]: rows });
-      cancelEdit();
-      if (!input.adding && value && typeof value === 'object') {
-        setSelected([{ ...input, id: cellId(input), ref: value }]);
-        setNavigation({ ...refsOf(value)[0] });
+      const next={ ...config,[key]:rows };
+      if (!input.adding && referenceFields.includes(field)) {
+        const row=rows[index];
+        if (key==='constraints' && row.right && typeof row.right==='object') {
+          const left=points(row.left),right=points(row.right);
+          if (right.length!==1 && (left.length!==right.length || shape(left)!==shape(right))) {
+            throw Error('Use one limit cell or a range matching the left side.');
+          }
+        }
+        let existingValid=false;
+        try { compileConfiguration(config); existingValid=true; } catch { /* Other unfinished mappings are allowed while editing. */ }
+        if (existingValid) compileConfiguration(next);
       }
+      update(next);
+      cancelEdit();
     } catch (error) { setEditError(error.message); }
   }
   function changePrompt(patch, commit) {
@@ -277,6 +289,17 @@ function App() {
       return;
     }
     if (!editor.adding) {
+      try {
+        const sheets = workingSheets(confirmed);
+        for (const cell of points(ref)) {
+          const item = sheets.find(sheet => sheet.name === cell.sheet)?.cells[cell.cell];
+          if (editor.field === 'label') continue;
+          const decision = editor.key === 'variables' && editor.field === 'ref';
+          if ((!Number.isFinite(item?.value) && !item?.formula) || decision && item?.formula !== undefined) {
+            throw Error(cell.sheet + '!' + cell.cell + ' is not a compatible model cell.');
+          }
+        }
+      } catch (error) { setEditError(error.message); return; }
       confirm(null, { ...editor, sheet: ref.sheet, draft: ref.range });
       return;
     }
@@ -304,6 +327,12 @@ function App() {
     changePrompt({ sheet: ref.sheet, draft: selected.map(item =>
       item.sheet === ref.sheet ? item.range : qualified(item)).join(', ') });
   }
+  function clearBound(target) {
+    if (batch || editor?.adding) return;
+    const rows = config[target.key].map((row,index) => index === target.index ? { ...row, [target.field]: '' } : row);
+    update({ ...config,[target.key]:rows }); cancelEdit();
+  }
+
   function startBatch() {
     setBatch({ targets: selected, replacements: [] });
     setEditError('');
@@ -361,6 +390,26 @@ function App() {
     } catch (error) { setEditError(error.message); }
   }
   const primary = config.objective[0]?.ref.sheet ?? book?.sheets[0].name;
+  const roles = useMemo(() => {
+    const result = new Map();
+    function assign(refs,role) {
+      for (const ref of refsOf(refs)) {
+        if (!ref || typeof ref !== 'object') continue;
+        try {
+          for (const cell of points(ref)) {
+            const key=JSON.stringify([cell.sheet,cell.cell]);
+            const prior=result.get(key) ?? [];
+            if (!prior.includes(role)) result.set(key,[...prior,role]);
+          }
+        } catch { /* Invalid draft references are reported during validation. */ }
+      }
+    }
+    assign(config.objective[0]?.ref,'objective');
+    for (const row of config.variables) assign(row.ref,'decision');
+    for (const row of config.constraints) { assign(row.left,'constraint'); assign(row.right,'constraint'); }
+    for (const row of config.variables) if (row.type !== 'binary') { assign(row.lower,'constraint'); assign(row.upper,'constraint'); }
+    return result;
+  },[config]);
   let promptRefs = [];
   if (editor && referenceFields.includes(editor.field) && editor.draft && book) {
     try { promptRefs = parseRefs(editor.draft, editor.sheet, book.sheets); } catch { /* Incomplete input stays editable. */ }
@@ -376,6 +425,14 @@ function App() {
     });
   }
   function compileConfiguration(config) {
+    const legacy = config.variables.flatMap((row,index) => ['lower','upper'].filter(field =>
+      row.type !== 'binary' && (typeof row[field] === 'number' || typeof row[field] === 'string' && row[field].trim()))
+      .map(field => ({ key:'variables', index, field })))
+      .concat(config.constraints.flatMap((row,index) => typeof row.right === 'number' ? [{key:'constraints',index,field:'right'}] : []));
+    if (legacy.length) {
+      const error = Error('This project has legacy numeric limits. Map the same values from the worksheet before running optimization.');
+      error.configuration = legacy[0]; throw error;
+    }
     const objective = config.objective[0];
     if (!objective) throw Error('Configure the objective first.');
     return compileModel(workingSheets(confirmed), {
@@ -399,8 +456,17 @@ function App() {
       if (revision.current !== requested) return;
       const metrics = analyze(model, outcome);
       const text = ref => ref && book.sheets.find(sheet => sheet.name === ref.sheet)?.cells[ref.range]?.value;
-      const variableLabels = config.variables.flatMap(row => refsOf(row.ref).flatMap(points).map(() => text(row.label)));
-      setResult({ model, outcome, metrics, objectiveLabel: text(config.objective[0].label) || config.objective[0].ref.range, variableLabels });
+      const variableLabels = config.variables.flatMap(row => {
+        const group=refsOf(row.ref).flatMap(points);
+        return group.map(ref => {
+          const input=book.sheets.find(sheet=>sheet.name===ref.sheet)?.cells;
+          const [,column,number]=ref.cell.match(/^([A-Z]+)(\d+)$/);
+          const heading=group.length>1 && [1,2,3].map(step=>input?.[column+(Number(number)-step)]?.value)
+            .find(value=>typeof value==='string' && value.trim() && value.length<=100);
+          return heading || text(row.label);
+        });
+      });
+      setResult({ model, outcome, metrics, objectiveLabel: text(config.objective[0].label), objectiveRef:{sheet:config.objective[0].ref.sheet,cell:config.objective[0].ref.range}, variableLabels });
       setStale(false); setStatus(''); go('results', true);
       setOptimizedView(Boolean(outcome.optimized));
       setPending(false);
@@ -440,8 +506,8 @@ function App() {
     try {
       const response = await fetch('/api/optimization/management-perspective', { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ objective: result.objectiveLabel, direction: result.model.direction,
-          insights: findings(result.model,result.outcome,result.metrics,assessment,primary),
+        body: JSON.stringify({ objective: result.objectiveLabel || result.objectiveRef.cell, direction: result.model.direction,
+          insights: findings(result.model,result.outcome,result.metrics,assessment,primary,result.variableLabels),
           decisions: result.model.variables.slice(0,12).map((item,index) => ({
             label: result.variableLabels[index] || item.cell, original: item.original, optimized: result.outcome.optimized.variables[index] })) }) });
       const body = await response.json();
@@ -456,9 +522,12 @@ function App() {
     <EngentHeader logoUrl={logo} pageName="Optimization Coach" status="Guest"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Tools</a>}/>
     <main className="engent-workspace optimization-workspace" onPointerDown={event => {
-      if (!editor && !batch && !event.target.closest('.mapping-table, [aria-label="Remap selected references"]')) setSelected([]);
+      if (!event.target.closest('.mapping-table, .optimization-prompt, .configuration-confirm, [aria-label="Remap selected references"], [data-workspace-panel="model"]')) {
+        if (editor && !editor.adding || batch) cancelEdit();
+        setSelected([]);
+      }
     }} onKeyDownCapture={event => {
-      if (event.key === 'Escape' && (editor || batch || selected.length) && !event.target.closest('.mapping-entry')) { event.preventDefault(); event.stopPropagation(); cancelEdit(); setSelected([]); }
+      if (event.key === 'Escape' && (editor || batch || selected.length) && !event.target.closest('.mapping-entry select')) { event.preventDefault(); event.stopPropagation(); cancelEdit(); setSelected([]); }
       if (event.key === 'Enter' && batch && event.target.closest('.sheet-scroll')) {
         event.preventDefault(); event.stopPropagation(); finishBatch();
       }
@@ -491,7 +560,7 @@ function App() {
         <div className="workspace-group" data-group="model" hidden={!panels.model}>
           <div className="workspace-controls">
             <Configuration config={config} sheets={book.sheets} editor={editor} batch={batch} begin={begin} select={select} selectMany={selectMany} editError={editError}
-              onChange={changePrompt} onConfirm={confirm} onCancel={cancelEdit} startBatch={startBatch} finishBatch={finishBatch}
+              onChange={changePrompt} onConfirm={confirm} onCancel={cancelEdit} clearBound={clearBound} startBatch={startBatch} finishBatch={finishBatch}
               canBatch={selected.length > 1 && selected.every(item => refsOf(item.ref).length === 1)}
               selected={selected.map(item => item.id)} primary={primary} invalid={invalid} remove={(key, index) =>
                 update({ ...config, [key]: config[key].filter((_, i) => i !== index) })}
@@ -504,7 +573,7 @@ function App() {
             <Worksheet key={book.id} readOnly={optimizedView} viewAvailable={Boolean(result?.outcome.optimized) && !stale}
               onViewChange={setOptimizedView}
               changed={optimizedView ? result.model.variables.filter((item,index) => item.original !== result.outcome.optimized.variables[index]) : []} sheets={currentSheets} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
-              navigation={navigation} highlights={batch ? batch.replacements : editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
+              navigation={navigation} roles={roles} highlights={batch ? batch.replacements : editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
               onPick={pick}
               onSheetChange={sheet => {
                 if (editor?.adding && referenceFields.includes(editor.field)) changePrompt({ sheet });
