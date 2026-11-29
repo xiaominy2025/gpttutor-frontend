@@ -32,5 +32,5 @@ export function initialSimulationMapping(sheets) {
   if (variables.every(({label}) => label?.sheet === model.name)) {
     variables.sort((a, b) => Number(address.exec(a.label.cell)[2]) - Number(address.exec(b.label.cell)[2]));
   }
-  return { ...mapping, variables, scenarios:[] };
+  return { ...mapping, variables, scenarios:[], secondary:[] };
 }

@@ -27,3 +27,9 @@ test('leaves adjacent array and shared-formula cells unconfirmed even with cache
     ['A8',null,ref('B8')], ['A9',null,ref('B9')], ['A10',null,ref('B10')], ['A11',null,ref('B11')],
   ]);
 });
+
+test('fresh Simulation mapping suggests only its primary economic output', () => {
+  const mapping = initialSimulationMapping(model({}));
+  assert.equal(mapping.objective.cells.length, 1);
+  assert.deepEqual(mapping.secondary, []);
+});
