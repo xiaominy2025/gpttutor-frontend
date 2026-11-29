@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import IconAction from './IconAction.jsx';
 import MappingPreview from './MappingPreview.jsx';
 import { PanelHeading } from './WhatIfWorkspace.jsx';
@@ -7,6 +7,33 @@ import { addressOf, keyOf } from './mapped-analysis.js';
 import { formatExcelValue } from './excel-display.js';
 import { promoteObjective, singlePrimaryIndex } from './configuration-review.js';
 import { replaceInputs } from './mapping-transaction.js';
+import { addCategories, countMappings } from './configuration-add.js';
+
+function DecisionChoice({ title, decision, save, disabled }) {
+  const [draft, setDraft] = useState(null);
+  const [error, setError] = useState('');
+  const cancel = () => { setDraft(null); setError(''); };
+  const label = 'Alternative value for ' + title;
+  if (draft === null || disabled) return <button type="button" className="inline-choice-value" aria-label={label}
+    disabled={disabled} data-tooltip="Edit the de-risking alternative in workbook units" onClick={() => setDraft(String(decision.value))}>
+    {decision.value}
+  </button>;
+  return <form className="configuration-inline-form" onSubmit={(event) => {
+    event.preventDefault();
+    const message = save(draft);
+    if (message) setError(message);
+    else cancel();
+  }} onKeyDown={(event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation(); event.preventDefault(); cancel();
+  }}>
+    <input autoFocus type="number" step="any" aria-label={label} value={draft}
+      onChange={(event) => { setDraft(event.target.value); setError(''); }}/>
+    <IconAction icon="check" label="Apply alternative value" type="submit"/>
+    <IconAction icon="close" label="Cancel alternative edit" onClick={cancel}/>
+    {error && <small role="alert" className="configuration-error">{error}</small>}
+  </form>;
+}
 
 const at = (items, i, change) => items.map((item, index) => index === i ? change(item) : item);
 const field = (category, i, property) => (mapping, value) =>
@@ -28,7 +55,7 @@ const replaceInput = (group, index) => (mapping, ref) => replaceInputs(mapping, 
 
 export default function Configuration({ project, resolve, inspect, editing, focus, choose, chooseColumn, preview,
   applyPreview, toggleSuggestion, cancelPreview, retainAssumption, clear, undo, canUndo, change, confirm, canCalculate, error, review,
-  open, collapseDisabled, togglePanel }) {
+  open, collapseDisabled, togglePanel, adding, beginAdd, confirmAdd, pickCount, incomplete, decisionChoices, setDecisionChoice }) {
   const mapping = project.mapping;
   const registry = new Map();
   const section = useRef(null);
@@ -71,10 +98,10 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     const range = endpoints ? inRectangle(...endpoints, table, row, col) :
       active && focus.length === (Math.abs(focus[0].row - focus.at(-1).row) + 1) *
         (Math.abs(focus[0].col - focus.at(-1).col) + 1) ? inRectangle(focus[0], focus.at(-1), table, row, col) : null;
-    const text = show ?? ref?.cell ?? '—';
+    const text = show ?? (scenario && Number.isFinite(value) ? formatExcelValue(value, inspect(ref)?.format) : ref?.cell) ?? '—';
     const label = title + ': ' + text + ' · ' + status;
     const detail = ref ? formatExcelValue(value, inspect(ref)?.format) : '';
-    const display = <>{text}{show && ref && <small>{ref.cell}</small>}
+    const display = <>{text}{(show || scenario) && ref && <small>{ref.cell}</small>}
       {ref && contextSheet && ref.sheet !== contextSheet && <sup aria-hidden="true">↗</sup>}
       {invalid && <small>Invalid reference</small>}</>;
     const Tag = scope ? 'th' : 'td';
@@ -88,13 +115,23 @@ export default function Configuration({ project, resolve, inspect, editing, focu
       data-mapping-id={target.id} data-range={range ?? undefined}
       tabIndex={0} aria-label={label + (ref ? ' · ' + addressOf(ref) : '')}
       aria-selected={active} onClick={select} onKeyDown={(event) => {
-        if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); select(event); }
+        if (event.target === event.currentTarget && ['Enter', ' ', 'F2'].includes(event.key)) { event.preventDefault(); select(event); }
       }}>
       {display}{actions}{detail && <span className="mapping-tooltip" aria-hidden="true">{detail}</span>}
     </Tag>;
   }
   const icon = (kind, label, action, disabled = false) =>
-    <IconAction icon={kind} label={label} onClick={action} disabled={disabled || Boolean(preview)}/>;
+    <IconAction icon={kind} label={label} onClick={action} disabled={disabled || Boolean(preview || adding)}/>;
+  function addRows(category) {
+    const { label, limit } = addCategories[category];
+    const remaining = limit - countMappings(mapping, category);
+    if (adding !== category) return icon('plus', 'Add ' + label.toLowerCase(), () => beginAdd(category), remaining <= 0);
+    return <div className="configuration-inline-form" role="group" aria-label={'Add ' + label.toLowerCase()}>
+      <span role="status">{pickCount} selected · {remaining} available</span>
+      <IconAction icon="check" label="Add selected cells" disabled={!pickCount || pickCount > remaining} onClick={confirmAdd}/>
+      <IconAction icon="close" label="Cancel selection" onClick={cancelPreview}/>
+    </div>;
+  }
   function append(category, item, selection) {
     pendingSelection.current = selection;
     change({ ...mapping, [category]: [...mapping[category], item] });
@@ -109,11 +146,11 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     data-dragging={Boolean(drag.extension)} data-extending={focus.length > 1} {...drag.handlers}>
     <PanelHeading title="Analysis Configuration" id="configuration-content" open={open} disabled={collapseDisabled} toggle={togglePanel}>
       {open && <div className="configuration-header">
-      <p className={error ? 'configuration-error' : 'note'} role={error ? 'alert' : 'status'}>{error || (editing ?
+      <p className={error ? 'configuration-error' : 'note'} role={error ? 'alert' : 'status'}>{error || (adding ? 'Select worksheet cells. Use Shift for ranges and Ctrl or Cmd to add cells.' : editing ?
         focus.length === 1 ? 'Select ' + (focus[0].type === 'label' ? 'an Excel text cell.' : 'a numeric Excel cell.') :
         focus.length ? 'Select a matching Excel range.' : review.length ? 'Mappings updated. Review the highlighted cells.' : 'Select a configuration cell.' :
         project.confirmed ? '' : review.length ? 'Review highlighted cells before confirming.' : 'Review the suggested configuration')}</p>
-      <IconAction data-independent-control icon="reset" label="Undo mapping change" disabled={!canUndo} onClick={undo}/>
+      <IconAction data-independent-control icon="reset" label="Undo mapping change" disabled={!canUndo || Boolean(adding)} onClick={undo}/>
       </div>}
     </PanelHeading>
     <div id="configuration-content" hidden={!open}>
@@ -160,12 +197,11 @@ export default function Configuration({ project, resolve, inspect, editing, focu
           })}</tr>;
         })}</tbody>
       </table></div>
-      {icon('plus', 'Add variable', () => append('variables', { input: null, label: null },
-        'scenarios:' + (mapping.variables.length + 1) + ':1'), mapping.variables.length >= 12)}
+      {addRows('variables')}
     </details>
     <details open><summary>Decision Variables</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Decision Variables">
-        <thead><tr><th scope="col">Label</th><th scope="col">Input</th></tr></thead>
+        <thead><tr><th scope="col">Label</th><th scope="col">Input</th>{decisionChoices && <th scope="col">Alternative</th>}</tr></thead>
         <tbody>{mapping.inputs.map((item, i) => {
           const title = resolve(item.label) || item.input?.cell || 'Decision variable ' + (i + 1);
           return <tr key={i}>
@@ -174,11 +210,14 @@ export default function Configuration({ project, resolve, inspect, editing, focu
                 actions: icon('minus', 'Remove decision variable ' + title, () => change(removeInputs(mapping, 'inputs', [i]))) })}
             {cell('decisions', i, 1, 'Decision input for ' + title, item.input, replaceInput('inputs', i),
             { type: 'decision', required: true, inputTarget: { group: 'inputs', index: i }, context: resolve(item.label) || 'Decision input ' + (i + 1),
-              pairing: pair('decisions', i, 0, 'inputs', i, 'input', field('inputs', i, 'label')) })}</tr>;
+              pairing: pair('decisions', i, 0, 'inputs', i, 'label', field('inputs', i, 'label')) })}
+            {decisionChoices && <td>{decisionChoices[keyOf(item.input)]?.min != null && decisionChoices[keyOf(item.input)]?.max != null
+              ? <DecisionChoice key={keyOf(item.input)} title={title} decision={decisionChoices[keyOf(item.input)]}
+                disabled={Boolean(adding || preview || focus.length)} save={(value) => setDecisionChoice(keyOf(item.input), value)}/>
+              : <small>Set range in De-risking</small>}</td>}</tr>;
         })}</tbody>
       </table></div>
-      {icon('plus', 'Add decision variable', () => append('inputs', { input: null, label: null },
-        'decisions:' + mapping.inputs.length + ':1'), mapping.inputs.length >= 12)}
+      {addRows('inputs')}
     </details>
     <details open><summary>Objectives &amp; Outputs</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Objectives and Outputs">
@@ -192,7 +231,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
           {cell('outputs', i, 1, 'Map output cell', item.cells[0], mapOutput(i), { context: resolve(item.label) || 'Output row ' + (i + 1), pairing: pair('outputs', i, 0, 'outputs', i, 'output',
             changeMeasure(i, (output, label) => ({ ...output, label }))) })}
           <td><div className="mapping-slot objective-controls"><label className="objective-radio"><input type="radio" name="primary-output" aria-label={'Make ' + title + ' primary'}
-            checked={singlePrimary >= 0 ? i === singlePrimary : i === 0 && primaryChosen} disabled={singlePrimary === i || !item.cells[0]} onChange={() => change(i === 0
+            checked={singlePrimary >= 0 ? i === singlePrimary : i === 0 && primaryChosen} disabled={Boolean(adding || preview || singlePrimary === i || !item.cells[0])} onChange={() => change(i === 0
               ? { ...mapping, primaryChosen: true } : promoteObjective(mapping, i - 1))}/></label>
             {icon('minus', 'Remove output ' + title, () => change(i === 0
               ? { ...mapping, objective: { label: null, cells: [], removed: true }, primaryChosen: false }
@@ -200,11 +239,16 @@ export default function Configuration({ project, resolve, inspect, editing, focu
           </div></td></tr>;
         })}</tbody>
       </table></div>
-      {icon('plus', 'Add output', () => append('secondary', { label: null, cells: [] },
-        'outputs:' + (mapping.secondary.length + 1) + ':1'), mapping.secondary.length >= 5)}
+      {addRows('outputs')}
+      <label className="configuration-direction">Objective direction
+        <select aria-label="Objective direction" value={mapping.direction} disabled={Boolean(adding || preview)}
+          onChange={(event) => change({ ...mapping, direction: event.target.value })}>
+          <option value="max">Maximize</option><option value="min">Minimize</option>
+        </select>
+      </label>
     </details>
     <div className="configuration-confirm">
-      <span role="status">{project.confirmed ? 'Configuration confirmed' : 'Configuration requires review'}</span>
+      <span role="status">{project.confirmed ? 'Configuration confirmed' : incomplete || 'Configuration requires review'}</span>
       <IconAction data-independent-control icon="check" label="Confirm Configuration" data-confirmed={project.confirmed} disabled={!canCalculate || Boolean(preview)}
         onClick={confirm}/>
     </div>

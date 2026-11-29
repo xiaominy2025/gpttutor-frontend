@@ -443,3 +443,10 @@ main { max-width: 1440px; }
   }
   .model-resize-corner::after { content: ''; width: 12px; height: 12px; border-right: 2px solid #587674; border-bottom: 2px solid #587674; }
 }
+
+.configuration-inline-form { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; margin-block: .25rem; }
+.configuration-inline-form input { width: 6.25rem; min-width: 0; min-height: 30px; margin: 0; }
+.configuration-inline-form span, .configuration-direction, .inline-choice-value { font-size: .8125rem; }
+.configuration-inline-form .configuration-error { flex-basis: 100%; }
+.configuration-direction { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-inline-start: .5rem; }
+.configuration-direction select, .inline-choice-value { min-height: 30px; margin: 0; padding: .2rem .4rem; }

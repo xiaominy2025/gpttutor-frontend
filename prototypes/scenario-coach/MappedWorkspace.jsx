@@ -25,6 +25,7 @@ import { advisorRequestBody } from './advisor-display.js';
 import { printDecisionReport } from './DecisionReport.jsx';
 import { buildInsights } from './insights.js';
 import { useModelLayout } from './model-layout.js';
+import { appendMappings, missingConfiguration } from './configuration-add.js';
 
 const worksheetRoles = {
   decision: 'Decision variable',
@@ -69,6 +70,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const editing = activePanel === 'configuration';
   const correcting = activePanel === 'model';
   const [targets, setTargets] = useState([]);
+  const [adding, setAdding] = useState(null);
   const [preview, setPreview] = useState(null);
   const [history, setHistory] = useState([]);
   const review = project.review ?? [];
@@ -102,7 +104,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const analysis = hasPending ? null : configured;
   const canDecide = Boolean(configured?.inputs.length);
   const available = { model: true, results: Boolean(analysis), decision: canDecide && !hasPending, advisor: Boolean(analysis) };
-  const modelLocked = Boolean(groups.model && (targets.length || preview || hasPending));
+  const modelLocked = Boolean(groups.model && (adding || targets.length || preview || hasPending));
   const inputsOpen = available.results && Boolean(groups.results);
   const sensitivityOpen = available.results && Boolean(groups.sensitivity ?? groups.results);
   const decisionsOpen = available.decision && Boolean(groups.decision);
@@ -197,7 +199,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     setScattered(Boolean(extend));
     setSelection(next);
     if (!event.shiftKey) setAnchor({ sheet: sheetName, row, col });
-    selectSource(next, event.shiftKey && !extend, extend);
+    if (adding) setError('');
+    else selectSource(next, event.shiftKey && !extend, extend);
   }
   const resolve = (ref) => !ref ? undefined : current ? current.get(ref)
     : validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.value;
@@ -207,9 +210,22 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     ? (pendingEdits?.some(item => keyOf(item) === keyOf(selected)) ? 'applied'
       : project.edits.some(item => keyOf(item) === keyOf(selected)) ? 'confirmed' : 'selected') : undefined;
   function clearSelection() {
-    setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
+    setAdding(null); setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
+  }
+  function beginAdd(category) {
+    if (hasPending || preview) return;
+    clearSelection();
+    setAdding(category);
+    showModel();
+  }
+  function confirmAdd() {
+    if (!adding || hasPending) return;
+    try {
+      changeMapping(appendMappings(project.mapping, adding, selection, resolve, inspect));
+    } catch (failure) { setError(failure.message); }
   }
   function chooseTarget(target, event, registry, start = targets[0]) {
+    if (adding || hasPending) return;
     if (preview) { setError('Review or cancel the current mapping first.'); return; }
     const first = start;
     const sameTable = first?.table && first.table === target.table;
@@ -231,6 +247,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     showModel(); setSelection([]); setAnchor(null); setPreview(null); setError('');
   }
   function chooseColumn(cells, heading) {
+    if (adding || hasPending) return;
     if (preview) { setError('Review or cancel the current mapping first.'); return; }
     if (!cells.length) { chooseTarget(heading); return; }
     clearSelection();
@@ -238,7 +255,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     showModel();
   }
   function changeMapping(mapping, nextReview = carryReview(review, project.mapping, mapping), remapped = false) {
-    setHistory((prior) => [...prior.slice(-29), { ...project, review }]);
+    setHistory((prior) => [...prior.slice(-29), { ...project, review, trial, decisionEdits, curveKey }]);
     const next = remapped ? trackPrimary(project.mapping, mapping, project.confirmed)
       : { ...mapping, primaryChosen: mapping.primaryChosen ?? project.confirmed };
     const normalized = selectSinglePrimary(next, (ref) => Number.isFinite(resolve(ref)));
@@ -263,6 +280,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     }, project.mapping);
     const result = replacements.length ? replaceInputs(next, replacements) : next;
     validateUniqueInputs(result);
+    const measures = [result.objective, ...result.secondary];
+    for (const { target, ref } of assignments) {
+      if (target.table === 'outputs' && target.col === 1 && ref && measures.some((item, index) =>
+        index !== target.row && !item.removed && item.cells.some(cell => keyOf(cell) === keyOf(ref)))) {
+        throw Error(addressOf(ref) + ' is already mapped as a decision outcome.');
+      }
+    }
     return result;
   }
   function applyExplicit(plan) {
@@ -346,7 +370,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     const snapshot = history.at(-1);
     if (!snapshot) return;
     update({ ...project, mapping: snapshot.mapping, confirmed: snapshot.confirmed, reference: snapshot.reference, review: snapshot.review });
-    setTrial({}); setDecisionEdits({});
+    setTrial(snapshot.trial);
+    setDecisionEdits(snapshot.decisionEdits);
+    setCurveKey(snapshot.curveKey);
     setHistory((prior) => prior.slice(0, -1));
     clearSelection();
   }
@@ -360,14 +386,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   useEffect(() => {
     const escape = (event) => {
-      if (event.key !== 'Escape' || (!targets.length && !selection.length && !preview && !(correcting && edit))) return;
+      if (event.key !== 'Escape' || (!adding && !targets.length && !selection.length && !preview && !(correcting && edit))) return;
       event.preventDefault();
       if (correcting && edit !== null) { setEdit(null); setError(''); return; }
-      setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
+      setAdding(null); setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [targets.length, selection.length, correcting, edit, preview]);
+  }, [adding, targets.length, selection.length, correcting, edit, preview]);
   function applyEdit(event) {
     event.preventDefault();
     if (!correcting || edit === null) return;
@@ -409,7 +435,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   function confirm() {
     try {
-      if (hasPending) return;
+      if (hasPending || adding) return;
       if (!validation.engine) throw Error(validation.workbookError);
       const mapping = selectSinglePrimary(project.mapping, (ref) => Number.isFinite(resolve(ref)));
       if (!(mapping.primaryChosen ?? project.confirmed) || !Number.isFinite(resolve(mapping.objective.cells[0]))) {
@@ -500,6 +526,19 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     for (const item of m.alternatives ?? []) Object.values(item.sources).forEach(ref => add(ref, 'alternative'));
     return cells;
   }, [project.mapping]);
+  const incomplete = !project.confirmed ? missingConfiguration(project.mapping, inspect) : '';
+  function setDecisionChoice(key, text) {
+    const value = Number(text);
+    const decision = decisions[key];
+    const original = originals?.[key];
+    if (!text.trim() || !Number.isFinite(value) || !decision || decision.min === null || decision.max === null ||
+        decisionValue(decision, value, original) !== value) {
+      return 'Enter a value within the dial range and use its increment.';
+    }
+    setDecisionEdits(prior => ({ ...prior, [key]: { ...decision, value } }));
+    onSessionChange?.();
+    return '';
+  }
   const workspace = layout.workspace;
   useEffect(() => {
     function exitOutside(event) {
@@ -525,6 +564,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     <div className="workspace-group" data-group="model" data-model-open={Boolean(groups.model)} style={layout.style}>
       <div className="workspace-controls">
       <Configuration open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
+        adding={adding} beginAdd={beginAdd} confirmAdd={confirmAdd} pickCount={selection.length}
+        decisionChoices={analysis ? decisions : null} setDecisionChoice={setDecisionChoice}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
         applyPreview={applyPreview} cancelPreview={clearSelection} review={review}
         toggleSuggestion={toggleSuggestion} retainAssumption={() => {
@@ -536,7 +577,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           try { propose([{ target: targets[0], ref: null }]); } catch (failure) { setError(failure.message); }
         }}
         undo={undo} canUndo={history.length > 0} change={changeMapping}
-        confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending} error={!correcting && (error || validation.workbookError || validation.mappingError || viewError)}/>
+        confirm={confirm} canCalculate={Boolean(validation.engine) && !hasPending && !incomplete && !adding}
+        error={adding ? error : !correcting && (error || validation.workbookError || validation.mappingError || viewError)}
+        incomplete={incomplete}/>
       </div>
       <div className="workspace-output">
       <section data-workspace-panel="model">
@@ -556,13 +599,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
 
           <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={(event) => {
             if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
-            setSheetName(event.target.value); setAnchor(null); if (targets.length < 2) setSelection([]);
+            setSheetName(event.target.value); setAnchor(null); if (!adding && targets.length < 2) setSelection([]);
           }}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
             <output aria-label="Selected cell">{edit?.ref.cell ?? selected?.cell ?? '—'}</output>
             <input aria-label="Formula / value" data-correction-state={correctionState}
               title={correctionState === 'applied' ? 'Applied draft. Confirm Model Corrections to save it in the project.'
-                : correctionState === 'confirmed' ? 'Confirmed model correction' : undefined} readOnly={!correcting || Boolean(targets.length) || (!edit && (!selected || selection.length !== 1))}
+                : correctionState === 'confirmed' ? 'Confirmed model correction' : undefined} readOnly={!correcting || Boolean(adding || targets.length) || (!edit && (!selected || selection.length !== 1))}
               value={edit?.value ?? (selectedCell?.formula !== undefined ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')}
               onChange={(event) => setEdit({ ...edit, ref: edit?.ref ?? selected, value: event.target.value })}/>
             <IconAction data-independent-control icon="reset" label="Undo model correction" disabled={!corrections.length} onClick={undoCorrection}/>
@@ -603,12 +646,12 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
                     aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => {
-                      if (event.detail === 1) inlineCandidate.current = !event.ctrlKey && !event.metaKey && !targets.length && !preview ? keyOf(ref) : null;
+                      if (event.detail === 1) inlineCandidate.current = !adding && !event.ctrlKey && !event.metaKey && !targets.length && !preview ? keyOf(ref) : null;
                       choose(row + 1, col + 1, event);
                     }}
                     onDoubleClick={(event) => {
                       if (event.shiftKey || event.ctrlKey || event.metaKey || inlineCandidate.current !== keyOf(ref) ||
-                          !correcting || targets.length || preview || edit || selection.length !== 1 ||
+                          !correcting || adding || targets.length || preview || edit || selection.length !== 1 ||
                           !selectionKeys.has(keyOf(ref))) return;
                       const source = inspect(ref);
                       const value = source?.formula === undefined ? String(source?.value ?? '') : '=' + source.formula.replace(/^=/, '');
