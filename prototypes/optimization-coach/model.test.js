@@ -8,6 +8,8 @@ import { solveModel } from './solver.js';
 import { analyze, explore } from './analysis.js';
 import { readWorkbook } from './workbook.js';
 import { openProject, serializeProject } from './project.js';
+import { advisorEvidence } from './management.js';
+import { advisorFacts } from './advisor-facts.js';
 
 globalThis.DOMParser = new JSDOM().window.DOMParser;
 const folder = process.env.OPTIMIZATION_BENCHMARKS;
@@ -94,6 +96,10 @@ test('production benchmark matches an independent integer enumeration', { skip: 
   }
   assert.deepEqual(assessment.group.map(row=>row.ref.cell).sort(),['D20','D24']);
   assert.ok(assessment.omissionChecks.some(item=>item.row.kind==='lower' && item.row.ref.cell==='B20' && !item.retained));
+  const facts=advisorFacts({objective:'Total profit',direction:model.direction,
+    evidence:advisorEvidence({model,outcome:solution,metrics:analyze(model,solution)},assessment)});
+  assert.match(facts.oneLimit,/1\.01%.*360K/);
+  assert.match(facts.comparison,/same 8%.*modeled profit gain.*4\.80M.*versus 360K/);
 
   const sheet=sheets.find(item=>item.name===tab);
   sheet.cells.G20={value:33000};

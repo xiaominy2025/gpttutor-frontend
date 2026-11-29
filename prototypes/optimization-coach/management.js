@@ -115,10 +115,15 @@ export function advisorFallback({evidence:e,direction,objective}) {
     'Use the optimized plan as the reference for changes within current limits.' :
     'The original plan exceeds or misses at least one requirement. Start from the feasible optimized plan.';
   const best='The '+achievableObjective(objective,direction)+' is '+fmt(e.optimalObjective)+'.';
-  const joint=e.bestCoordinated?.gain>0 ? ' Easing the limits together by '+pct(e.bestCoordinated.fraction)+
-    ' '+(direction==='minimize' ? 'lowered modeled cost' : 'improved the modeled outcome')+' by '+fmt(e.bestCoordinated.gain)+'.' : '';
+  const actionVerb=direction==='minimize' ? 'lowered modeled cost' : 'improved the modeled outcome';
+  const trial=e.bestCoordinated?.gain>0 ? ' Easing the constraints together by '+pct(e.bestCoordinated.fraction)+
+    ' '+actionVerb+' by '+fmt(e.bestCoordinated.gain)+
+    (Number.isFinite(e.bestCoordinated.individualGain) && e.illustrative ?
+      ', versus '+fmt(e.bestCoordinated.individualGain)+' from easing '+e.illustrative.name+' alone at the same level.' : '.') :
+    e.bestIndividual?.gain>0 && e.illustrative ? ' Easing '+e.illustrative.name+' by '+pct(e.bestIndividual.fraction)+' '+actionVerb+
+      ' by '+fmt(e.bestIndividual.gain)+'.' : '';
   const action=e.classification==='multiple' ? 'Compare options that ease the limits together. Check whether changing one resource would leave another limiting performance.' :
     e.classification==='single' && e.primary?.name ? 'Focus the first comparison on '+e.primary.name+' and check what it would cost to ease that limit.' :
     'Check which limits would materially change the outcome before committing resources.';
-  return [['',current+' '+best+joint+'\n\n'+action+' Compare implementation and operating costs, risks and expected benefits before committing.']];
+  return [['',current+' '+best+trial+'\n\n'+action+' Compare implementation and operating costs, risks and expected benefits before committing.']];
 }

@@ -25,6 +25,9 @@ test('matches each referenced amount and fraction to its own verified operating 
   assert.ok(!Object.hasOwn(input.evidence,'originalCalculatedObjective'));
   assert.equal(input.factMarkers['{{jointLimits}}'],undefined);
   assert.match(input.factMarkers['{{comparison}}'],/coordinated/);
+  assert.equal(input.economicAnchor,'{{comparison}}');
+  assert.throws(()=>validateAdvice(draft('Evaluate both constraints.'),e,{requireEconomicAnchor:true}),{rule:'missing_economic_anchor'});
+  assert.match(validateAdvice(draft(input.factMarkers['{{comparison}}']),e,{requireEconomicAnchor:true})[0][1],/400K.*100K/);
   assert.match(input.evidence.testedResponses.coordinated,/positive modeled gain.*Further improvement/);
   assert.match(validateAdvice(draft('{{comparison}}'),e)[0][1],/same 20%.*400K.*100K/);
   assert.throws(()=>validateAdvice(draft('{{comparison}} {{jointLimits}}'),e),{rule:'repeated_comparison'});

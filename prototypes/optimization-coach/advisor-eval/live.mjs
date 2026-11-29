@@ -5,7 +5,7 @@ import { cases } from './cases.mjs';
 const key=process.env.OPENAI_API_KEY;
 if (!key) throw Error('The local OpenAI credential is unavailable.');
 const model=process.env.OPTIMIZATION_ADVISOR_MODEL || 'gpt-6-luna';
-const baseline='ccbc00238a86457b12b9dfb68c396f0900c8fe48';
+const baseline='21578bfa09dd30c7b50562408a40304481d36558';
 function previousModule(file,replacements) {
   const script=execFileSync('git',['show',baseline+':prototypes/optimization-coach/'+file],{encoding:'utf8'});
   const resolved=script.replace(/from '(\.\/[^']+)'/g,(_,path)=>"from '"+(replacements[path] ?? new URL('../'+path.slice(2),import.meta.url).href)+"'");
@@ -23,14 +23,14 @@ for (const {id,request} of cases.filter(item=>!selected.length || selected.inclu
     const response=await fetch('https://api.openai.com/v1/responses',{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
       headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-      body:JSON.stringify({model,store:false,max_output_tokens:version==='baseline' ? 1500 : advisorOutputLimit,input}),
+      body:JSON.stringify({model,store:false,max_output_tokens:advisorOutputLimit,input}),
     });
     if (!response.ok) { console.log(JSON.stringify({id,version,provider:response.status})); process.exitCode=1; break; }
     const result=await response.json();
     let draft;
     try {
       draft=advisorOutput(result);
-      const sections=(version==='baseline' ? old.validateAdvice : validateAdvice)(draft,request);
+      const sections=(version==='baseline' ? old.validateAdvice : validateAdvice)(draft,request,{requireEconomicAnchor:true});
       console.log(JSON.stringify({id,version,provider:'completed',evidence:'accepted',draft,sections}));
     } catch (error) {
       console.log(JSON.stringify({id,version,provider:result.status,evidence:'rejected',

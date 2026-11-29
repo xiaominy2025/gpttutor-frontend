@@ -1,5 +1,29 @@
 # Optimization Advisor local evaluation
 
+## Economic meaning and investment judgment
+
+The prior prompt explicitly permitted qualitative advice, and live results sometimes repeated broad trial statuses instead of citing the difference in economic outcomes. The revised investment brief supplies a verified economic reference when there is a matched comparison or a focused opportunity with spare capacity. Validation rejects omission in those cases and safely substitutes the verified comparison if the provider echoes its exact qualitative description. The deterministic fallback also reports measured gains.
+
+The real Simple LP workbook remained local. The benchmark test verifies that the earlier labor-only result near 1.01% was approximately 360K. The matched 8% comparison reports approximately 4.80M in additional modeled profit with coordinated relief versus approximately 360K for labor alone. The gains share a modeled reference and tested percentage, and do not establish comparable investment returns.
+
+The baseline and revised prompts were compared with two fictional production cases and a procurement case. Both final production drafts passed the economic evidence check. The coordinated draft paraphrased the supplied fact description, so the validator resolved it into the actual matched comparison. It evaluated combined staffing and flow changes, with equipment upgrades conditional on the pilot, and included capital, maintenance and downtime. The single case compared process changes, shifts and tooling against actual spare capacity. The live single draft repeated infeasibility adjacent to its marker. The final replay removed that repetition and kept the verified profit and utilization evidence. It still uses an introductory qualitative phrase before the numerical opportunity. The procurement case correctly compared commercial terms and total purchasing cost, although one draft added an unnecessary reference to capital.
+
+### Final fictional coordinated case
+
+Prioritize a low-capital pilot that tests coordinated relief of assembly hours and line throughput against targeted fixes for each constraint; defer major equipment spending until operating gains are demonstrated. First establish a feasible baseline, since the starting case violates both limits.
+
+At the same 8% tested relaxation, the modeled profit gain was 320K with coordinated relief across Assembly hours and Line throughput, versus 40.0K with relief of Assembly hours alone. The modeled gains are opportunities to test, not proof of realized profit or a ceiling on improvement.
+
+Compare line balancing and scheduling changes with temporary assembly coverage, such as overtime or an added shift; assess whether a combined staffing-and-flow change could ease both bottlenecks. These options avoid major capital but may add recurring labor costs and disrupt operations. Consider equipment upgrades only if the pilot shows that process and staffing changes are insufficient, and account for capital, installation downtime, and ongoing maintenance. Track saleable throughput, assembly hours, labor and other recurring costs, quality, downtime, and net profit against the feasible baseline before committing capital.
+
+### Final fictional single case, replayed through the final normalization
+
+Prioritize reducing assembly hours and using existing line throughput before expanding capacity. The original plan is infeasible because Assembly hours was exceeded by 7.2.
+
+A positive modeled gain was verified from easing that constraint, and unused line throughput could take up work once it is relieved. With about 30% of Line throughput unused in the optimized plan, the 8% test of Assembly hours alone improved the modeled outcome by 320K. This favors a low-cost pilot before committing to automation or added capacity; the tested gain is an operating opportunity, not proof of realized profit. Use the feasible operating baseline under existing constraints as the comparator. Under current constraints, the maximum achievable production profit is 4.00M.
+
+Compare process changes and cross-training (low capital, some disruption) with overtime or an added shift (quick to test, recurring labor cost) and targeted tooling or automation (higher capital, installation disruption). A single intervention may reduce assembly hours and unlock the unused throughput, but no separate second bottleneck is established. Measure assembly hours per unit, output, quality and rework, and incremental labor and capital costs; calculate realized profit against the baseline before proceeding.
+
 ## Autonomous communication evaluation
 
 The comparison uses seven fictional cases. The baseline is commit `ccbc00238a86457b12b9dfb68c396f0900c8fe48`. Raw drafts and resolved sections can be inspected with `node advisor-eval/live.mjs --baseline` or `--revised`. This runner is for fictional fixtures only.

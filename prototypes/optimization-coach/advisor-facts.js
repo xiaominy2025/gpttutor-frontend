@@ -1,4 +1,4 @@
-import { achievableObjective, businessCondition, capacityPercent, fmt, pct, sameValue } from './management.js';
+import { achievableObjective, businessCondition, businessObjective, capacityPercent, fmt, pct, sameValue } from './management.js';
 
 export function advisorFacts({evidence:e,direction,objective}) {
   const facts={};
@@ -34,7 +34,9 @@ export function advisorFacts({evidence:e,direction,objective}) {
   const joint=e.bestCoordinated;
   if (joint?.gain>0 && Number.isFinite(joint.individualGain) && joint.individualGain>=0 &&
       joint.gain>joint.individualGain && !sameValue(joint.gain,joint.individualGain) && e.illustrative && group?.length>1) {
-    add('comparison','At the same '+pct(joint.fraction)+' tested relaxation, the modeled gain was '+fmt(joint.gain)+
+    const outcome=businessObjective(objective);
+    const measure=/\bprofit$/.test(outcome) ? 'modeled profit gain' : direction==='minimize' ? 'modeled cost reduction' : 'modeled gain';
+    add('comparison','At the same '+pct(joint.fraction)+' tested relaxation, the '+measure+' was '+fmt(joint.gain)+
       ' with coordinated relief across '+new Intl.ListFormat('en').format(group)+', versus '+
       fmt(joint.individualGain)+' with relief of '+businessCondition(e.illustrative)+' alone.');
   }
