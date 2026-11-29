@@ -293,3 +293,35 @@
   min-width:2.55rem; text-align:center; font-size:.85rem; font-variant-numeric:tabular-nums;
 }
 .simulation-project-status { margin:.25rem 0 .6rem; text-align:right; }
+
+.simulation-review [data-worksheet-role="decision"] { --worksheet-role-fill: #def2df; }
+.simulation-review [data-worksheet-role="uncertain"] { --worksheet-role-fill: #ffedcb; }
+.simulation-review [data-worksheet-role="parameter"] { --worksheet-role-fill: #dceff8; }
+.simulation-review [data-worksheet-role="outcome"] { --worksheet-role-fill: #ede1f7; }
+.simulation-review .sheet-grid td[data-worksheet-role] { background-color: var(--worksheet-role-fill); }
+.simulation-review .sheet-grid td[data-disjoint-selected] { outline: 2px solid #2859a0; outline-offset: -2px; }
+.simulation-worksheet-roles { display: flex; flex-wrap: wrap; gap: .25rem .65rem; padding: 0; margin: .2rem 0 .4rem; list-style: none; font-size: .75rem; }
+.simulation-worksheet-roles li { display: inline-flex; align-items: center; gap: .3rem; }
+.simulation-worksheet-roles li::before { content: ''; width: .7rem; height: .7rem; border: 1px solid #8899a4; background: var(--worksheet-role-fill); }
+.simulation-disjoint-mapping { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin-block: .2rem .4rem; }
+.simulation-resize-corner, .simulation-review .simulation-restore-layout { display: none; }
+@media (min-width:811px) {
+  .simulation-review .workspace-group[data-group="model"] {
+    display: grid; grid-area: 2 / 1 / 3 / 4; width: calc(100% + var(--model-extra, 0px));
+    grid-template-columns: minmax(0, var(--model-configuration-width, 45fr)) 14px minmax(0, 55fr);
+  }
+  .simulation-review .workspace-group[data-group="model"] > .workspace-controls { grid-area: 1 / 1; align-content: stretch; }
+  .simulation-review .workspace-group[data-group="model"] > .workspace-output { grid-area: 1 / 3; }
+  .simulation-review .simulation-model-divider { grid-area: 1 / 2; }
+  .simulation-review .workspace-group[data-group="model"] > :is(.workspace-controls, .workspace-output) {
+    min-height: var(--model-height, 0px);
+  }
+  .simulation-review [data-workspace-panel="model"]:has(.simulation-resize-corner) { position: relative; padding-bottom: 1.6rem; }
+  .simulation-review .simulation-restore-layout { display: inline-flex; }
+  .simulation-resize-corner {
+    display: block; position: absolute; inset: auto 0 0 auto; width: 18px; height: 18px; min-width: 0; min-height: 0;
+    border: 0; padding: 0; color: #43847b;
+    background: linear-gradient(135deg, transparent 48%, currentColor 50% 55%, transparent 57% 67%, currentColor 69% 74%, transparent 76%);
+    cursor: nwse-resize; touch-action: none;
+  }
+}

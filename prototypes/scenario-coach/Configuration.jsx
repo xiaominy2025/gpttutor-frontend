@@ -75,9 +75,9 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     else choose(first);
     section.current.querySelector('[data-mapping-id="' + firstId + '"]')?.focus();
   });
-  const drag = useGridDrag('[data-mapping-id]', (first, last) => {
+  const drag = useGridDrag('[data-mapping-id]', (first, last, additive) => {
     const anchor = registry.get(first.dataset.mappingId), target = registry.get(last.dataset.mappingId);
-    if (anchor && target) choose(target, { shiftKey: true }, registry, anchor);
+    if (anchor && target) choose(target, { shiftKey: true, ctrlKey: additive }, registry, anchor);
   });
   const hasScenarioMapping = (item) => item.name || Object.values(item.sources).some(Boolean);
   const scenarioName = (item, i) => resolve(item.name) || (hasScenarioMapping(item) ? 'Scenario ' + (i + 1) : '—');
@@ -103,11 +103,13 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     const endpoints = drag.extension?.map((element) => registry.get(element.dataset.mappingId));
     const range = endpoints ? inRectangle(...endpoints, table, row, col) :
       active ? inRectangle(focus[0], focus.at(-1), table, row, col) : null;
-    const text = show ?? ref?.cell ?? '—';
+    const crossSheet = configurationOnly && ref && contextSheet && ref.sheet !== contextSheet;
+    const reference = crossSheet ? addressOf(ref) : ref?.cell;
+    const text = show ?? reference ?? '—';
     const label = title + ': ' + text + ' · ' + status;
     const detail = ref ? formatExcelValue(value, inspect(ref)?.format) : '';
-    const display = <>{text}{show && ref && <small>{ref.cell}</small>}
-      {ref && contextSheet && ref.sheet !== contextSheet && <sup aria-hidden="true">↗</sup>}
+    const display = <>{text}{show && ref && <small>{reference}</small>}
+      {!configurationOnly && ref && contextSheet && ref.sheet !== contextSheet && <sup aria-hidden="true">↗</sup>}
       {invalid && <small>Invalid reference</small>}</>;
     const Tag = scope ? 'th' : 'td';
     const select = (event) => {
@@ -183,7 +185,8 @@ export default function Configuration({ project, resolve, inspect, editing, focu
             setDirect({...direct, text:event.target.value})}/>
         </label>
         {editor.units === 'percent' && <p className="note">Enter percentages or equivalent decimals.</p>}
-        <button type="submit">Set value</button>
+        {editor.sources[direct.parameter] && <p className="note">The worksheet supplies this value. Setting a standalone assumption removes the link.</p>}
+        <button type="submit">{editor.sources[direct.parameter] ? 'Set standalone assumption' : 'Set value'}</button>
         <button type="button" onClick={() => setDirect(null)}>Cancel entry</button>
       </form>}
       {editorChart.distribution ? <DistributionCurve distribution={editorChart.distribution} units={editor.units}/>
