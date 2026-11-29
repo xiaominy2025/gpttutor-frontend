@@ -10,9 +10,8 @@ const pointFrom = node => ({ row: Number(node.dataset.sheetRow), col: Number(nod
 const editable = cell => cell?.formula !== undefined || Number.isFinite(cell?.value);
 const clampWidth = width => Math.min(1200, Math.max(28, Math.round(width)));
 
-export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChange, changed, mapping, navigation, highlights, roles, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm }) {
+export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChange, changed, mapping, navigation, highlights, roles, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm, shown, toggle }) {
   const [sheetName, setSheetName] = useState(sheets[0].name);
-  const [shown, setShown] = useState(true);
   const [worksheetZoom, setWorksheetZoom] = useState(100);
   const [columnWidths, setColumnWidths] = useState({});
   const [points, setPoints] = useState([]);
@@ -100,7 +99,7 @@ export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChang
   }
 
   return <section data-workspace-panel="model" ref={workspace}>
-    <PanelHeading title="Data & Model" id="economic-model-content" open={shown} toggle={() => setShown(value => !value)}>
+    <PanelHeading title="Data & Model" id="economic-model-content" open={shown} toggle={toggle}>
       {shown && <div className="worksheet-zoom" role="group" aria-label="Worksheet zoom" data-independent-control>
         <IconAction icon="minus" label="Zoom out worksheet" disabled={worksheetZoom === 60} onClick={() => setWorksheetZoom(value => value - 10)}/>
         <output aria-label="Current worksheet zoom">{worksheetZoom}%</output>

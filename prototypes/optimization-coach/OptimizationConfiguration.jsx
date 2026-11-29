@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { PanelHeading } from './scenario-ui/PanelHeading.jsx';
 import { useGridDrag } from './scenario-ui/grid-selection.js';
@@ -85,8 +85,7 @@ export function MappingPrompt({ editor, sheets, onChange, onConfirm, onCancel, e
 
 export default function Configuration({ config, sheets, editor, begin, select, selectMany, selected, remove, undo,
   canUndo, pending, run, invalid, primary, children, batch, canBatch, startBatch, finishBatch,
-  editError, onChange, onConfirm, onCancel, clearBound }) {
-  const [shown, setShown] = useState(true);
+  editError, onChange, onConfirm, onCancel, clearBound, shown, toggle }) {
   const anchor = useRef(null);
   function selectionBetween(first, last, extend) {
     if (editor?.adding || batch || first.dataset.mappingKey !== last.dataset.mappingKey) return;
@@ -100,7 +99,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
   }
   const drag = useGridDrag('[data-mapping-key]', selectionBetween);
   return <section className="configuration-panel" data-workspace-panel="configuration" {...drag.handlers}>
-    <PanelHeading title="Analysis Configuration" id="configuration-content" open={shown} toggle={() => setShown(value => !value)}>
+    <PanelHeading title="Analysis Configuration" id="configuration-content" open={shown} toggle={toggle}>
       {shown && <IconAction icon="reset" label="Undo mapping change" disabled={!canUndo || Boolean(editor || batch)} onClick={undo}/>}
     </PanelHeading>
     <div id="configuration-content" hidden={!shown}>
@@ -157,16 +156,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
                 {problem && <small className="configuration-error">{problem}</small>}
               </td>;
             })}
-            <td>{key === 'constraints' && <details className="expanded-constraint">
-              <summary>{points(row.left).length} expanded</summary>
-              <ol>{points(row.left).map(({ cell }, i) => {
-                const right = asRef(row, 'right');
-                const targets = right ? points(right) : [];
-                const limit = right ? targets[targets.length === 1 ? 0 : i] : null;
-                return <li key={cell}>{row.left.sheet === primary ? cell : row.left.sheet + '!' + cell} {choices.relation[row.relation]}{' '}
-                  {limit ? limit.sheet === primary ? limit.cell : limit.sheet + '!' + limit.cell : right ? 'Unmatched' : row.right ?? 'Missing limit'}</li>;
-              })}</ol>
-            </details>}<IconAction icon="trash" label={'Remove ' + title + ' ' + (index + 1)} disabled={Boolean(editor || batch)} onClick={() => remove(key,index)}/></td>
+            <td><IconAction icon="trash" label={'Remove ' + title + ' ' + (index + 1)} disabled={Boolean(editor || batch)} onClick={() => remove(key,index)}/></td>
           </tr>)}</tbody>
         </table></div>
         {editor?.adding && editor.key === key ? children : null}

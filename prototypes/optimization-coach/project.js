@@ -1,11 +1,11 @@
 import { readWorkbook } from './workbook.js';
 
 const application = 'engent-labs-optimization-coach';
-export function serializeProject(book, config, confirmed, actions, advisor) {
+export function serializeProject(book, config, confirmed, actions, advisor, managementObjective = '') {
   const bytes = book.bytes;
   let binary = '';
   for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i,i+32768));
-  return JSON.stringify({ application, version: 1, title: book.name, workbook: btoa(binary), config, confirmed, actions,
+  return JSON.stringify({ application, version: 1, title: book.name, workbook: btoa(binary), config, confirmed, actions, managementObjective,
     previousAdvice: advisor.sections ?? advisor.previous ?? null });
 }
 
@@ -14,6 +14,7 @@ export function openProject(text) {
   const data = JSON.parse(text);
   if (data?.application !== application || data.version !== 1 || typeof data.title !== 'string' ||
       typeof data.workbook !== 'string' || !Array.isArray(data.confirmed) || typeof data.actions !== 'string' ||
+      (data.managementObjective !== undefined && (typeof data.managementObjective !== 'string' || data.managementObjective.length > 600)) ||
       data.actions.length > 16000 || data.title.length > 255) throw Error('Choose a supported Optimization Coach project.');
   const bytes = Uint8Array.from(atob(data.workbook), char => char.charCodeAt(0));
   if (bytes.length > 15_000_000) throw Error('Workbook exceeds the supported size.');
@@ -44,5 +45,5 @@ export function openProject(text) {
   const previousAdvice = Array.isArray(data.previousAdvice) && data.previousAdvice.length === 3 &&
     data.previousAdvice.every(item => Array.isArray(item) && item.length === 2 &&
       item.every(part => typeof part === 'string' && part.length <= 5000)) ? data.previousAdvice : null;
-  return { book: { name: data.title, bytes, sheets }, config, confirmed: data.confirmed, actions: data.actions, previousAdvice };
+  return { book: { name: data.title, bytes, sheets }, config, confirmed: data.confirmed, actions: data.actions, managementObjective: data.managementObjective ?? '', previousAdvice };
 }

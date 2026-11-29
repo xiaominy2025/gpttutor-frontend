@@ -19,9 +19,9 @@ import { openProject, serializeProject } from './project.js';
 import { downloadExcel, printReport } from './exports.jsx';
 const stages = {
   model: ['Economic Model',['model']],
-  results: ['Optimization Results',['results','constraints']],
-  debottleneck: ['Debottlenecking Analysis',['results','constraints','assessment','debottleneck']],
-  advisor: ['Decision Advisor',['insights','advisor']],
+  results: ['Optimization Results',['results']],
+  debottleneck: ['Debottlenecking Analysis',['debottleneck']],
+  advisor: ['Decision Advisor',['advisor']],
 };
 
 import Configuration, { MappingPrompt, cellId, newMapping, parseRefs, points, qualified, refsOf } from './OptimizationConfiguration.jsx';
@@ -39,13 +39,15 @@ function App() {
   const [actions, setActions] = useState('');
   const [actionsReview, setActionsReview] = useState(false);
   const [advisor, setAdvisor] = useState({});
+  const [managementObjective, setManagementObjective] = useState('');
+  const adviceRevision = useRef(0);
   const upload = useRef(null);
   const localFile = useRef(null);
   const projectHandle = useRef(null);
   const dirty = useRef(false);
   const saveBusy = useRef(false);
   const savedValues = useRef(null);
-  savedValues.current = { actions, advisor };
+  savedValues.current = { actions, advisor, managementObjective };
   useEffect(() => {
     function protect(event) {
       if (!dirty.current) return;
@@ -57,7 +59,7 @@ function App() {
   }, []);
   const canReplace = () => !saveBusy.current && (!dirty.current || window.confirm('Discard unsaved project changes?'));
   function resetProject() {
-    invalidate(); setBook(null); setResult(null); setStale(false); setActions(''); setActionsReview(false); setHistory([]); setSelected([]);
+    invalidate(); setBook(null); setResult(null); setStale(false); setActions(''); setManagementObjective(''); setActionsReview(false); setHistory([]); setSelected([]);
     setNavigation(null); setConfirmed([]); setDraft([]); cancelEdit(); go('model');
     setConfig({ objective: [], variables: [], constraints: [] });
     projectHandle.current = null; dirty.current = false;
@@ -71,7 +73,7 @@ function App() {
       if (revision.current !== requested) return;
       resetProject();
       setBook({ ...restored.book, id: revision.current });
-      setConfig(restored.config); setConfirmed(restored.confirmed); setActions(restored.actions); setActionsReview(Boolean(restored.actions));
+      setConfig(restored.config); setConfirmed(restored.confirmed); setActions(restored.actions); setManagementObjective(restored.managementObjective); setActionsReview(Boolean(restored.actions));
       if (restored.previousAdvice) setAdvisor({ previous: restored.previousAdvice });
       projectHandle.current = handle;
       setStatus('Project opened. Map any marked legacy constants to worksheet cells before running optimization.');
@@ -91,14 +93,14 @@ function App() {
     saveBusy.current = true;
     const version = revision.current;
     const snapshot = savedValues.current;
-    const text = serializeProject(book,config,confirmed,actions,advisor);
+    const text = serializeProject(book,config,confirmed,actions,advisor,managementObjective);
     try {
       const answer = await writeLocalProject({text,name:book.name.replace(/\.xlsx$/i,'')+'.optimization.json',
         handle:projectHandle.current,saveAs,picker:window.showSaveFilePicker?.bind(window),download:downloadProject});
       if (answer) {
         projectHandle.current = answer.handle;
         if (revision.current === version && savedValues.current.actions === snapshot.actions &&
-            savedValues.current.advisor === snapshot.advisor) dirty.current = false;
+            savedValues.current.advisor === snapshot.advisor && savedValues.current.managementObjective === snapshot.managementObjective) dirty.current = false;
         setStatus(answer.downloaded ? 'Project download started.' : 'Project saved.');
       }
     } catch (error) { setStatus(error.message); }
@@ -107,7 +109,7 @@ function App() {
   async function exportCurrent(kind) {
     if (!result?.outcome.optimized || stale || analysisStatus) return;
     try {
-      const snapshot = { book, result, assessment, primary, confirmed, workingSheets, advisor, actions };
+      const snapshot = { book, result, assessment, primary, confirmed, workingSheets, advisor, actions, managementObjective };
       if (kind === 'excel') downloadExcel(snapshot);
       else await printReport(snapshot);
     } catch (error) { setStatus(error.message); }
@@ -116,6 +118,10 @@ function App() {
   function go(next, keepModel = false) {
     setStage(next);
     setPanels(Object.fromEntries([...stages[next][1], ...(keepModel ? ['model'] : [])].map(key => [key,true])));
+  }
+  function togglePair(key) {
+    setPanels(current => ({...current,[key]:!current[key]}));
+    if (key==='model' && panels.model) { cancelEdit(); setSelected([]); }
   }
   const [config, setConfig] = useState({ objective: [], variables: [], constraints: [] });
   const [history, setHistory] = useState([]);
@@ -154,7 +160,7 @@ function App() {
       const sheets = readWorkbook(bytes);
       if (!sheets.length) throw Error('No worksheets found.');
       if (requested !== revision.current) return;
-      setResult(null); setStale(false); setActions(''); setActionsReview(false); go('model'); setSelected([]); setNavigation(null);
+      setResult(null); setStale(false); setActions(''); setManagementObjective(''); setActionsReview(false); go('model'); setSelected([]); setNavigation(null);
       setBook({ name: file.name, sheets, bytes, id: requested });
       setConfig({ objective: [], variables: [], constraints: [] });
       setHistory([]); setEditor(null); setBatch(null); setEditError(''); setConfirmed([]); setDraft([]);
@@ -502,19 +508,20 @@ function App() {
   }, [book, confirmed, draft, optimizedView, result, stale]);
   async function requestAdvice() {
     const version = revision.current;
+    const adviceVersion = ++adviceRevision.current;
     setAdvisor({ pending: true });
     try {
       const response = await fetch('/api/optimization/management-perspective', { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ objective: result.objectiveLabel || result.objectiveRef.cell, direction: result.model.direction,
+        body: JSON.stringify({ managementObjective: managementObjective.trim(), objective: result.objectiveLabel || result.objectiveRef.cell, direction: result.model.direction,
           insights: findings(result.model,result.outcome,result.metrics,assessment,primary,result.variableLabels),
           decisions: result.model.variables.slice(0,12).map((item,index) => ({
             label: result.variableLabels[index] || item.cell, original: item.original, optimized: result.outcome.optimized.variables[index] })) }) });
       const body = await response.json();
       if (!response.ok) throw Error(body.error);
-      if (version === revision.current) { dirty.current = true; setAdvisor({ sections: body.sections }); }
+      if (version === revision.current && adviceVersion === adviceRevision.current) { dirty.current = true; setAdvisor({ sections: body.sections }); }
     } catch (error) {
-      if (version === revision.current) setAdvisor({ error: error.message || 'Advisor unavailable.' });
+      if (version === revision.current && adviceVersion === adviceRevision.current) setAdvisor({ error: error.message || 'Advisor unavailable.' });
     }
   }
 
@@ -557,9 +564,9 @@ function App() {
       </div>
       {status && <p role="status">{status}</p>}
       {book && <div className="workbench mapped-workspace" ref={workspace} style={{ "--optimization-split": split + "fr", "--optimization-rest": (100-split) + "fr" }}>
-        <div className="workspace-group" data-group="model" hidden={!panels.model}>
+        <div className="workspace-group" data-group="model">
           <div className="workspace-controls">
-            <Configuration config={config} sheets={book.sheets} editor={editor} batch={batch} begin={begin} select={select} selectMany={selectMany} editError={editError}
+            <Configuration shown={Boolean(panels.model)} toggle={() => togglePair('model')} config={config} sheets={book.sheets} editor={editor} batch={batch} begin={begin} select={select} selectMany={selectMany} editError={editError}
               onChange={changePrompt} onConfirm={confirm} onCancel={cancelEdit} clearBound={clearBound} startBatch={startBatch} finishBatch={finishBatch}
               canBatch={selected.length > 1 && selected.every(item => refsOf(item.ref).length === 1)}
               selected={selected.map(item => item.id)} primary={primary} invalid={invalid} remove={(key, index) =>
@@ -570,7 +577,7 @@ function App() {
             </Configuration>
           </div>
           <div className="workspace-output">
-            <Worksheet key={book.id} readOnly={optimizedView} viewAvailable={Boolean(result?.outcome.optimized) && !stale}
+            <Worksheet key={book.id} shown={Boolean(panels.model)} toggle={() => togglePair('model')} readOnly={optimizedView} viewAvailable={Boolean(result?.outcome.optimized) && !stale}
               onViewChange={setOptimizedView}
               changed={optimizedView ? result.model.variables.filter((item,index) => item.original !== result.outcome.optimized.variables[index]) : []} sheets={currentSheets} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
               navigation={navigation} roles={roles} highlights={batch ? batch.replacements : editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
@@ -601,7 +608,9 @@ function App() {
           onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) {
             const box = workspace.current.getBoundingClientRect(); setSplit(Math.min(70,Math.max(30,(event.clientX-box.left)*100/box.width)));
           } }}/> }
-        <div className="optimization-results-row">{stale && <p role="status">Previous optimization results are stale. Run optimization again.</p>}<AnalysisPanels result={stale ? null : result} primary={primary} open={panels} toggle={key => setPanels({ ...panels, [key]: !panels[key] })} assessment={assessment} analysisStatus={analysisStatus} actions={actions} setActions={value => { dirty.current = true; setActions(value); setActionsReview(false); }} advisor={advisor} requestAdvice={requestAdvice} actionsReview={actionsReview}/></div>
+        <div className="optimization-results-row">{stale && <p role="status">Previous optimization results are stale. Run optimization again.</p>}<AnalysisPanels result={stale ? null : result} primary={primary} open={panels} toggle={togglePair} assessment={assessment} analysisStatus={analysisStatus} actions={actions} setActions={value => { dirty.current = true; setActions(value); setActionsReview(false); }} advisor={advisor} managementObjective={managementObjective} setManagementObjective={value => {
+          dirty.current = true; adviceRevision.current++; setManagementObjective(value); setAdvisor({});
+        }} requestAdvice={requestAdvice} actionsReview={actionsReview}/></div>
       </div>}
     </main>
   </>;

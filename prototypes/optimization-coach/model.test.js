@@ -61,7 +61,10 @@ test('production benchmark matches an independent integer enumeration', { skip: 
   assert.equal(assessment.primary.ref.cell,'D24');
   assert.ok(assessment.observed.upper<=.0125);
   const point=assessment.coordinated.find(item=>item.fraction===.05);
-  const together=enumerate(24150,2494800,9500);
+  const together=enumerate(24150,2494800,10000);
+  close(together,enumerate(24150,2494800,9500));
+  assert.deepEqual(assessment.group.map(row=>row.ref.cell).sort(),['D20','D24']);
+  assert.ok(assessment.omissionChecks.some(item=>item.row.kind==='lower' && item.row.ref.cell==='B20' && !item.retained));
   const laborOnly=enumerate(23000,2494800,10000);
   close(point.objective,together);
   close(point.individualGain,laborOnly-best);

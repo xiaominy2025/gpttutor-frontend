@@ -31,6 +31,9 @@ function reportTables({ result, assessment, primary }) {
       ['Observed saturation bracket upper fraction',assessment?.observed?.upper],
       [], ['Endpoint condition','Remaining slack','Newly binding'],
       ...(assessment?.endpointConditions ?? []).map(item=>[rowName(item.row,primary),item.slack,item.newlyBinding ? 'Yes' : 'No'])]],
+    ['Group verification', [['Condition','Retained in trial group','Relaxation fraction','Gain lost if omitted','Materiality cutoff'],
+      ...(assessment?.omissionChecks ?? []).flatMap(item=>item.checks.map(check=>[
+        rowName(item.row,primary),item.retained ? 'Yes' : 'No',check.fraction,check.difference,check.cutoff]))]],
     ['Debottlenecking', [['Basis','Individual 5% relaxations of positive, fixed limits. Observed samples only.'],
       ['Primary condition',assessment?.primary ? rowName(assessment.primary,primary) : assessment?.reason ?? 'Assessment unavailable'],
       [], ...response, [], ['Coordinated relaxation fraction','Coordinated objective','Coordinated gain','Individual gain','Status'],
@@ -63,7 +66,7 @@ export function downloadExcel(snapshot) {
 }
 
 export async function printReport(snapshot) {
-  const { book, result, assessment, primary, advisor, actions } = snapshot;
+  const { book, result, assessment, primary, advisor, actions, managementObjective } = snapshot;
   const frame = document.createElement('iframe');
   frame.title = 'Decision report print preview';
   frame.setAttribute('aria-hidden','true');
@@ -84,11 +87,12 @@ export async function printReport(snapshot) {
   }
   doc.title = 'Optimization Decision Report';
   node(doc.head,'style',`@page{margin:16mm}body{font:11pt/1.45 system-ui;color:#182839}h1,h2{color:#07655c}h2{margin:18pt 0 6pt}
-    table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:4pt;border-bottom:1px solid #d5e0e6}
-    tr{break-inside:avoid}h2,h3{break-after:avoid}p{white-space:pre-wrap;overflow-wrap:anywhere}figure{margin:0;break-inside:avoid}svg{width:100%;max-height:230px}.constraint-card{break-inside:avoid;border:1px solid #d5e0e6;border-radius:4px;padding:5pt;margin:4pt 0}.constraint-card p{margin:3pt 0}.constraint-card header small{display:block}.constraint-card meter{width:100%;height:10pt}.constraint-card[data-economic]{border-left:3px solid #087167}`);
+    table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:4pt;border-bottom:1px solid #d5e0e6}
+    tr{break-inside:avoid}th:first-child,td:first-child{width:43%}th:not(:first-child),td:not(:first-child){text-align:right}h2,h3{break-after:avoid}p{white-space:pre-wrap;overflow-wrap:anywhere}figure{margin:0;break-inside:avoid}svg{width:100%;max-height:230px}.constraint-card{break-inside:avoid;border:1px solid #d5e0e6;border-radius:4px;padding:5pt;margin:4pt 0}.constraint-card p{margin:3pt 0}.constraint-card header small{display:block}.bound-track{position:relative;height:4px;border-top:1px solid #6c868f;margin:7pt 3pt}.bound-track span{position:absolute;width:8px;height:8px;border:2px solid #087167;border-radius:50%;top:50%;transform:translate(-50%,-50%);background:#087167}.relaxation-chart figcaption span,.relaxation-chart figcaption small{display:block}.chart-note{font-size:11px;font-weight:bold}.constraint-card meter{width:100%;height:10pt}.constraint-card[data-economic]{border-left:3px solid #087167}`);
   node(doc.body,'h1','Optimization Decision Report');
   node(doc.body,'p','Economic model · '+book.name);
   for (const [title,rows] of reportTables(snapshot)) {
+    if (title === 'Group verification') continue;
     node(doc.body,'h2',title);
     if (title === 'Optimization Results') {
       const { model,outcome,metrics,objectiveLabel,objectiveRef,variableLabels }=result;
@@ -121,7 +125,7 @@ export async function printReport(snapshot) {
       continue;
     }
     if (title === 'Debottlenecking') {
-      render(doc.body,<ResponseChart assessment={assessment}/>);
+      render(doc.body,<ResponseChart assessment={assessment} primary={primary}/>);
       node(doc.body,'p','These experiments compare model performance at tested limits. Equal percentage relaxations do not imply equal costs.');
       continue;
     }
@@ -137,6 +141,7 @@ export async function printReport(snapshot) {
   }
   node(doc.body,'h2','Discover Insights');
   findings(result.model,result.outcome,result.metrics,assessment,primary,result.variableLabels).forEach(text=>node(doc.body,'p',text));
+  if (managementObjective?.trim()) { node(doc.body,'h2','Management objective'); node(doc.body,'p',managementObjective); }
   if (advisor.sections) {
     node(doc.body,'h2','AI Management Advisor');
     for (const [heading,text] of advisor.sections) { node(doc.body,'h3',heading); node(doc.body,'p',text); }

@@ -5,7 +5,7 @@ export const improvement = (model, start, end) => (model.direction === 'minimize
 const slackFor = (relation, lhs, rhs) =>
   relation === '<=' ? rhs - lhs : relation === '>=' ? lhs - rhs : -Math.abs(lhs - rhs);
 export const address = (ref, primary) => ref.sheet === primary ? ref.cell : ref.sheet + '!' + ref.cell;
-export const rowName = (row, primary) => row.name ? row.name + ' · ' + address(row.ref, primary) : address(row.ref, primary);
+export const rowName = (row, primary) => row.name ? row.name.replace(/^Decision\s*:\s*/i,'') + ' · ' + address(row.ref, primary) : address(row.ref, primary);
 
 export function analyze(model, result) {
   const baseline = result.baseline.variables;
@@ -38,7 +38,7 @@ export function analyze(model, result) {
   return { feasible, rows };
 }
 
-const identifier = row => row.kind + ':' + row.index;
+export const identifier = row => row.kind + ':' + row.index;
 export function relaxedModel(model, rows, fraction) {
   const deltas = new Map(rows.map(row => [identifier(row),(row.relation === '<=' ? 1 : -1) * row.limit * fraction]));
   return { ...model,
@@ -133,10 +133,36 @@ export async function explore(model, result, rows, solve, active = () => true, p
     return at.slack <= Math.max(tolerance,.025*row.limit);
   });
   const selected = [...new Map([...material,...near].map(row=>[identifier(row),row])).values()].slice(0,4);
-  const group = primary && !selected.some(row=>identifier(row)===identifier(primary)) ?
+  let group = primary && !selected.some(row=>identifier(row)===identifier(primary)) ?
     [primary,...selected].slice(0,4) : selected;
   let coordinated = [];
   let problem = '';
+  const omissionChecks = [];
+  const displayEnd = observed ? Math.min(.20,Math.max(.05,observed.upper*2)) : .08;
+  if (group.length>1) {
+    const probes=[...new Set([.05,displayEnd,...(observed ? [observed.upper] : [])])];
+    const testedGroup=group;
+    // Keep each secondary limit only when omitting it costs objective value in the remaining group.
+    for (const row of testedGroup) {
+      if (group.length<2 || primary && identifier(row)===identifier(primary)) continue;
+      const reduced=group.filter(item=>identifier(item)!==identifier(row));
+      const checks=[];
+      for (const fraction of probes) {
+        const full=await sample(group,fraction), without=await sample(reduced,fraction);
+        if (!full || !without || !active()) return null;
+        const difference=full.gain==null || without.gain==null ? null : full.gain-without.gain;
+        const cutoff=Math.max(threshold, Math.abs(full.gain ?? 0)*.001);
+        checks.push({fraction,difference,cutoff});
+      }
+      if (checks.some(check=>check.difference===null || check.difference< -threshold)) {
+        problem='A group member could not be verified by an omission test. The coordinated chart was withheld.';
+        group=[]; break;
+      }
+      const contributes=checks.some(check=>check.difference>check.cutoff);
+      omissionChecks.push({row,retained:contributes,checks});
+      if (!contributes) group=reduced;
+    }
+  }
   if (group.length > 1) {
     const diagnostic = await sample(group,.05);
     if (!diagnostic || !active()) return null;
@@ -144,7 +170,7 @@ export async function explore(model, result, rows, solve, active = () => true, p
     else if (diagnostic.gain < Math.max(0,best.gain)-threshold) {
       problem = 'The coordinated solve returned a lower objective improvement than its individual comparison; results were withheld for verification.';
     } else if (diagnostic.gain > Math.max(0,best.gain)+threshold) {
-      const target = observed ? Math.min(.20,Math.max(.05,observed.upper*2)) : .08;
+      const target = displayEnd;
       const fractions = [...new Set([.005,.01,.025,.05,target, ...(observed ? [observed.upper] : [])])].sort((a,b)=>a-b);
       for (const fraction of fractions) {
         const together = await sample(group,fraction);
@@ -168,7 +194,8 @@ export async function explore(model, result, rows, solve, active = () => true, p
     return {row,slack:next?.slack ?? row.slack,newlyBinding:Boolean(next?.binding && !baselineById.get(identifier(row)).binding)};
   });
   return { classification:multiple ? 'multiple' : primary ? 'single' : 'unclear',
-    primary, comparisons, response, observed, furtherPrimary, individualIncomplete, endpointConditions,
+    primary, comparisons, response, observed, furtherPrimary, individualIncomplete, endpointConditions, omissionChecks,
+    economic: [...new Map([...material,...(coordinated.length ? group : [])].map(row=>[identifier(row),row])).values()],
     group:coordinated.length ? group : [], coordinated:coordinated.length ?
       [{...zero,individualGain:primary ? 0 : undefined},...coordinated.map(({conditions,...point})=>point)] : [],
     reason:problem || (!multiple && !primary ?
