@@ -9,14 +9,21 @@ export function rect(items, rowOf, colOf) {
   return { height, width, sorted: [...items].sort((a, b) => rowOf(a) - rowOf(b) || colOf(a) - colOf(b)) };
 }
 
-export function matchMappingCells(targets, refs) {
+export function matchMappingCells(targets, refs, { ordered = false } = {}) {
   if (targets.length !== refs.length) throw Error('Select the same number of mapping cells and Excel cells.');
-  if (new Set(targets.map(({ table }) => table)).size !== 1 || new Set(refs.map(({ sheet }) => sheet)).size !== 1) {
+  if (new Set(targets.map(({ table }) => table)).size !== 1 || (!ordered && new Set(refs.map(({ sheet }) => sheet)).size !== 1)) {
     throw Error('Use one configuration table and one Excel worksheet for each batch.');
   }
   const ids = new Set(targets.map(({ id }) => id));
   if (new Set(targets.map(({ type }) => type)).size !== 1 && !targets.every(({ pairing }) => pairing && ids.has(pairing.id))) {
     throw Error('Select one type of mapping per batch, or complete related pairs.');
+  }
+  if (ordered) {
+    if (targets.some(target => target.heading)) throw Error('Use a single worksheet range for an entire scenario column.');
+    if (new Set(refs.map(({ sheet, cell }) => JSON.stringify([sheet, cell]))).size !== refs.length) {
+      throw Error('Select distinct Excel cells for each mapping.');
+    }
+    return targets.map((target, i) => ({ target, ref: refs[i] }));
   }
   const coords = (ref) => {
     const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(ref.cell);

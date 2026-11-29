@@ -69,7 +69,8 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     const active = focus.some(({ id }) => id === target.id);
     const endpoints = drag.extension?.map((element) => registry.get(element.dataset.mappingId));
     const range = endpoints ? inRectangle(...endpoints, table, row, col) :
-      active ? inRectangle(focus[0], focus.at(-1), table, row, col) : null;
+      active && focus.length === (Math.abs(focus[0].row - focus.at(-1).row) + 1) *
+        (Math.abs(focus[0].col - focus.at(-1).col) + 1) ? inRectangle(focus[0], focus.at(-1), table, row, col) : null;
     const text = show ?? ref?.cell ?? '—';
     const label = title + ': ' + text + ' · ' + status;
     const detail = ref ? formatExcelValue(value, inspect(ref)?.format) : '';

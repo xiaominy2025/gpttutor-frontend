@@ -409,3 +409,37 @@ main { max-width: 1440px; }
 .configuration-panel .compact-mapping tbody td:nth-child(2) { min-width: 4rem; font-variant-numeric: tabular-nums; }
 .mapped-workspace :is(.what-if-value, .what-if-reference-label, .tornado-low, .tornado-high) { font-variant-numeric: tabular-nums; }
 .mapped-workspace :is(.tornado, .sensitivity-detail) { background: #f8fbfc; border: 1px solid #dde8ec; border-radius: 8px; padding: .45rem .6rem; }
+
+.worksheet-role-legend { display: flex; flex-wrap: wrap; gap: .35rem .65rem; list-style: none; margin: .35rem 0; padding: 0; font-size: .75rem; color: #425a68; }
+.worksheet-role-legend li { border-radius: 3px; padding: .1rem .3rem; background: var(--role-color); }
+:is(.worksheet-role-legend li, .sheet-grid td)[data-role="decision"] { --role-color: #e0f3ee; }
+:is(.worksheet-role-legend li, .sheet-grid td)[data-role="uncertainty"] { --role-color: #fff1cd; }
+:is(.worksheet-role-legend li, .sheet-grid td)[data-role="outcome"] { --role-color: #e7f0fc; }
+:is(.worksheet-role-legend li, .sheet-grid td)[data-role="assumption"] { --role-color: #ede7f7; }
+:is(.worksheet-role-legend li, .sheet-grid td)[data-role="alternative"] { --role-color: #deecf0; }
+.mapped-workspace .sheet-grid td[data-role]:not([aria-selected="true"]) { background: var(--role-color); }
+.sheet-grid td[aria-selected="true"]:not([data-range]) { outline: 2px solid #2859a0; outline-offset: -2px; background: #e7f0fc; }
+.model-layout-divider, .model-resize-corner, .worksheet-zoom [data-restore-layout] { display: none; }
+.decision-dial svg[role="slider"]:focus:not(:focus-visible) { outline: none; }
+.decision-dial svg[role="slider"]:focus-visible { outline: 2px solid #247b68; outline-offset: 2px; }
+
+@media (min-width: 811px) {
+  .mapped-workspace > .workspace-group[data-model-open="true"] {
+    display: grid; grid-area: 2 / 1 / 3 / -1; width: calc(100% + var(--model-extra, 0px));
+    grid-template-columns: minmax(0, var(--model-configuration-width, 45fr)) 14px minmax(0, 55fr);
+    min-height: 0; height: var(--model-height, auto);
+  }
+  [data-model-open="true"] > .workspace-controls { grid-area: 1 / 1; align-content: stretch; }
+  [data-model-open="true"] > .workspace-output { grid-area: 1 / 3; position: relative; min-height: 430px; }
+  [data-model-open="true"] > :is(.workspace-controls, .workspace-output) { min-width: 0; }
+  [data-model-open="true"] .configuration-panel { min-height: 0; overflow-y: auto; }
+  [data-model-open="true"] #economic-model-content > .sheet-scroll { flex: 1 1 22rem; min-height: 10rem; }
+  .model-layout-divider { display: block; grid-area: 1 / 2; cursor: col-resize; touch-action: none; }
+  .model-layout-divider::after { content: ''; display: block; width: 3px; height: 36px; margin: 2rem auto; border-radius: 4px; background: #aabfbc; }
+  .worksheet-zoom [data-restore-layout] { display: inline-flex; }
+  .model-resize-corner {
+    display: grid; place-items: end; position: absolute; right: 0; bottom: 0; width: 24px; height: 24px;
+    padding: 4px; margin: 0; border: 0; background: transparent; cursor: nwse-resize; touch-action: none;
+  }
+  .model-resize-corner::after { content: ''; width: 12px; height: 12px; border-right: 2px solid #587674; border-bottom: 2px solid #587674; }
+}

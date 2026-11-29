@@ -24,6 +24,15 @@ import { DiscoverInsights, ManagementPerspective } from './DecisionAdvisor.jsx';
 import { advisorRequestBody } from './advisor-display.js';
 import { printDecisionReport } from './DecisionReport.jsx';
 import { buildInsights } from './insights.js';
+import { useModelLayout } from './model-layout.js';
+
+const worksheetRoles = {
+  decision: 'Decision variable',
+  uncertainty: 'Scenario variable',
+  outcome: 'Decision outcome',
+  assumption: 'Scenario assumption',
+  alternative: 'Linked decision alternative',
+};
 
 const fmt = (value) => typeof value === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(value)
   : value === null ? '#DIV/0!' : value ?? '';
@@ -46,6 +55,7 @@ function useValidation(sheets, project) {
 }
 
 export default function MappedWorkspace({ sheets, project, update, file, bytes, onCorrectionPending, upload, restoredSession, sessionRef, onSessionChange }) {
+  const layout = useModelLayout(file);
   const [groups, setGroups] = useState(() => project.confirmed ? { results: true } : { model: true });
   const showModel = () => setGroups((prior) => ({ ...prior, model: true }));
   const [sheetName, setSheetName] = useState(() => {
@@ -53,6 +63,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     return sheets.some(({ name }) => name === mappedSheet) ? mappedSheet : sheets[0].name;
   });
   const [selection, setSelection] = useState([]);
+  const [scattered, setScattered] = useState(false);
   const [anchor, setAnchor] = useState(null);
   const [activePanel, setActivePanel] = useState(null);
   const editing = activePanel === 'configuration';
@@ -154,8 +165,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const selected = selection.at(-1);
   const sheet = validation.sheets.find((item) => item.name === sheetName);
   const selectionKeys = new Set(selection.map(keyOf));
-  const sheetDrag = useGridDrag('[data-sheet-row]', (first, last) => {
-    choose(Number(last.dataset.sheetRow), Number(last.dataset.sheetCol), { shiftKey: true },
+  const sheetDrag = useGridDrag('[data-sheet-row]', (first, last, extend) => {
+    choose(Number(last.dataset.sheetRow), Number(last.dataset.sheetCol), { shiftKey: true, ctrlKey: extend },
       { sheet: sheetName, row: Number(first.dataset.sheetRow), col: Number(first.dataset.sheetCol) });
   });
   const setMapping = (mapping, confirmed = false, nextReview = []) => {
@@ -175,9 +186,18 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         locations.push({ sheet: sheetName, cell: columnName(c) + r });
       next = locations;
     } else next = [ref];
+    const extend = event.ctrlKey || event.metaKey;
+    if (extend) {
+      const cells = new Map(selection.map(item => [keyOf(item), item]));
+      const remove = next.every(item => cells.has(keyOf(item)));
+      next.forEach(item => remove ? cells.delete(keyOf(item)) : cells.set(keyOf(item), item));
+      if (cells.size > 500) { setError('Select up to 500 cells.'); return; }
+      next = [...cells.values()];
+    }
+    setScattered(Boolean(extend));
     setSelection(next);
     if (!event.shiftKey) setAnchor({ sheet: sheetName, row, col });
-    selectSource(next, event.shiftKey);
+    selectSource(next, event.shiftKey && !extend, extend);
   }
   const resolve = (ref) => !ref ? undefined : current ? current.get(ref)
     : validation.sheets.find(({ name }) => name === ref.sheet)?.cells[ref.cell]?.value;
@@ -203,6 +223,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         picks.push(next);
       }
       setTargets(picks);
+    } else if ((event?.ctrlKey || event?.metaKey) && sameTable && !target.heading &&
+        targets.every(item => !item.heading && item.scenarioHeader == null) && target.scenarioHeader == null) {
+      setTargets(targets.some(item => item.id === target.id)
+        ? targets.filter(item => item.id !== target.id) : [...targets, target]);
     } else setTargets([target]);
     showModel(); setSelection([]); setAnchor(null); setPreview(null); setError('');
   }
@@ -304,7 +328,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     if (batch) setPreview(plan);
     else applyExplicit(plan);
   }
-  function selectSource(refs, extended) {
+  function selectSource(refs, extended, ordered) {
     if (!targets.length || preview) return;
     if (targets.length === 1 && refs.length === 1 && !targets[0].heading) {
       try { propose([{ target: targets[0], ref: refs[0] }]); }
@@ -313,7 +337,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     }
     if (refs.length !== targets.length && !extended) return;
     try {
-      const assignments = matchMappingCells(targets, refs);
+      const assignments = matchMappingCells(targets, refs, { ordered });
       propose(assignments, true);
       setError('');
     } catch (failure) { setError(failure.message); }
@@ -454,19 +478,36 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const exportToolbar = document.getElementById('scenario-project-exports');
   const selectedPoints = sheetDrag.extension
     ? sheetDrag.extension.map((node) => ({ table: sheetName, row: Number(node.dataset.sheetRow), col: Number(node.dataset.sheetCol) }))
-    : [selection[0], selected].map((ref) => {
+    : (scattered ? [] : [selection[0], selected]).map((ref) => {
       if (!ref || ref.sheet !== sheetName) return null;
       const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(ref.cell);
       return { table: sheetName, row: Number(row), col: [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) };
     });
-  const workspace = useRef(null);
+  const roles = useMemo(() => {
+    const cells = new Map();
+    const add = (ref, role) => {
+      if (!ref?.sheet || !ref.cell) return;
+      const key = keyOf(ref);
+      cells.set(key, [...new Set([...(cells.get(key) ?? []), role])]);
+    };
+    const m = project.mapping;
+    for (const item of m.inputs) add(item.input, 'decision');
+    for (const item of m.variables) add(item.input, 'uncertainty');
+    for (const item of [m.objective, ...m.secondary]) {
+      if (!item.removed) item.cells.forEach(ref => add(ref, 'outcome'));
+    }
+    for (const item of m.scenarios) Object.values(item.sources).forEach(ref => add(ref, 'assumption'));
+    for (const item of m.alternatives ?? []) Object.values(item.sources).forEach(ref => add(ref, 'alternative'));
+    return cells;
+  }, [project.mapping]);
+  const workspace = layout.workspace;
   useEffect(() => {
     function exitOutside(event) {
       if (!workspace.current?.contains(event.target)) setActivePanel(null);
     }
     document.addEventListener('click', exitOutside, true);
     return () => document.removeEventListener('click', exitOutside, true);
-  }, []);
+  }, [workspace]);
   function activatePanel(event) {
     const target = event.target;
     if (target.closest('.panel-toggle, .column-resize, [data-independent-control]')) return;
@@ -481,7 +522,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     {upload}
     <WorkspaceViews visibility={{ model: groups.model, results: inputsOpen || sensitivityOpen, decision: decisionsOpen, advisor: advisorOpen }}
       available={available} modelLocked={modelLocked} onSelect={toggleGroup}/>
-    <div className="workspace-group" data-group="model">
+    <div className="workspace-group" data-group="model" data-model-open={Boolean(groups.model)} style={layout.style}>
       <div className="workspace-controls">
       <Configuration open={Boolean(groups.model)} collapseDisabled={modelLocked} togglePanel={() => toggleGroup('model')} project={project} resolve={resolve} inspect={inspect} editing={editing}
         focus={targets} choose={chooseTarget} chooseColumn={chooseColumn} preview={preview}
@@ -506,6 +547,8 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
             <output aria-label="Current worksheet zoom">{worksheetZoom}%</output>
             <IconAction icon="plus" label="Zoom in worksheet" disabled={worksheetZoom === 150}
               onClick={() => setWorksheetZoom(value => value + 10)}/>
+            <IconAction icon="restoreSize" data-restore-layout label="Restore Layout"
+              disabled={!layout.changed} onClick={layout.reset}/>
           </div>}
         </PanelHeading>
         <div id="economic-model-content" hidden={!groups.model}>
@@ -513,18 +556,21 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
 
           <select aria-label="Worksheet" data-tooltip={sheetName} value={sheetName} onChange={(event) => {
             if (edit) { setError('Apply the cell edit or press Escape to clear it.'); return; }
-            setSheetName(event.target.value); setSelection([]);
+            setSheetName(event.target.value); setAnchor(null); if (targets.length < 2) setSelection([]);
           }}>
             {validation.sheets.map(({ name }) => <option key={name}>{name}</option>)}</select>
             <output aria-label="Selected cell">{edit?.ref.cell ?? selected?.cell ?? '—'}</output>
             <input aria-label="Formula / value" data-correction-state={correctionState}
               title={correctionState === 'applied' ? 'Applied draft. Confirm Model Corrections to save it in the project.'
-                : correctionState === 'confirmed' ? 'Confirmed model correction' : undefined} readOnly={!correcting || (!edit && (!selected || selection.length !== 1))}
+                : correctionState === 'confirmed' ? 'Confirmed model correction' : undefined} readOnly={!correcting || Boolean(targets.length) || (!edit && (!selected || selection.length !== 1))}
               value={edit?.value ?? (selectedCell?.formula !== undefined ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')}
               onChange={(event) => setEdit({ ...edit, ref: edit?.ref ?? selected, value: event.target.value })}/>
             <IconAction data-independent-control icon="reset" label="Undo model correction" disabled={!corrections.length} onClick={undoCorrection}/>
             {correcting && edit !== null && <IconAction icon="check" label="Apply model edit" type="submit"/>}
           </form>
+          <ul className="worksheet-role-legend" aria-label="Worksheet role legend">
+            {Object.entries(worksheetRoles).map(([role, label]) => <li key={role} data-role={role}>{label}</li>)}
+          </ul>
           <div className="sheet-scroll" role="region" aria-label="Worksheet cells" tabIndex={0}
             data-dragging={Boolean(sheetDrag.extension)} {...sheetDrag.handlers}>
             <table className="sheet-grid" style={{ width: widths.reduce((sum, width) => sum + width, 46), minWidth: 0, zoom: worksheetZoom / 100 }}>
@@ -548,14 +594,16 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                   const cell = columnName(col + 1) + (row + 1), ref = { sheet: sheetName, cell };
                   const resolvedValue = resolve(ref);
                   const value = fmt(resolvedValue);
+                  const cellRoles = roles.get(keyOf(ref));
                   const inline = edit?.inline && keyOf(edit.ref) === keyOf(ref);
-                  const range = inRectangle(...selectedPoints, sheetName, row + 1, col + 1);
-                  return <td key={col} aria-label={cell + (value ? ' ' + value : '')} data-cell={cell}
+                  const range = inRectangle(selectedPoints[0], selectedPoints[1], sheetName, row + 1, col + 1);
+                  return <td key={col} aria-label={[cell, value, ...(cellRoles ?? []).map(role => worksheetRoles[role])].filter(Boolean).join(', ')}
+                    title={cellRoles?.map(role => worksheetRoles[role]).join(', ')} data-role={cellRoles?.[0]} data-cell={cell}
                     data-text={typeof resolvedValue === 'string' ? '' : undefined}
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
                     aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => {
-                      if (event.detail === 1) inlineCandidate.current = !targets.length && !preview ? keyOf(ref) : null;
+                      if (event.detail === 1) inlineCandidate.current = !event.ctrlKey && !event.metaKey && !targets.length && !preview ? keyOf(ref) : null;
                       choose(row + 1, col + 1, event);
                     }}
                     onDoubleClick={(event) => {
@@ -598,7 +646,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
         </div>
         {!hasPending && confirmedValidation.analysisError && <p role="alert">Analysis unavailable. Review the model for {confirmedValidation.analysisError}</p>}
       </section>
+      {groups.model && <button type="button" className="model-resize-corner" data-independent-control
+        aria-label="Resize workspace width and height" title="Resize workspace width and height"
+        onKeyDown={layout.cornerKeys} {...layout.pointer('corner')}/>}
       </div>
+      {groups.model && <div className="model-layout-divider" data-independent-control role="separator"
+        aria-label="Resize model panels" title="Adjust panel widths" aria-orientation="vertical"
+        aria-valuenow={layout.dividerPercent} tabIndex={0} onDoubleClick={layout.resetDivider}
+        onKeyDown={layout.dividerKeys} {...layout.pointer('divider')}/>}
     </div>
     <div className="workspace-group" data-group="results">
       <div className="workspace-controls">

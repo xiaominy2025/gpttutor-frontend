@@ -20,3 +20,15 @@ test('rejects mismatched selection shapes, gaps, mixed roles, and mixed sheets',
   assert.throws(() => matchMappingCells(cells, [ref('A1'), ref('A2', 'Other')]), /one Excel worksheet/);
   assert.throws(() => matchMappingCells([target(1, 1, 'variable'), target(1, 2)], [ref('A1'), ref('B1')]), /one type/);
 });
+
+test('ordered batch remapping pairs disjoint, sheet-qualified sources in selection order', () => {
+  const targets = [target(3), target(1)];
+  const refs = [{ sheet: 'Summary', cell: 'A8' }, { sheet: 'Model', cell: 'B2' }];
+  assert.throws(() => matchMappingCells(targets, refs), /one Excel worksheet/);
+  assert.deepEqual(matchMappingCells(targets, refs, { ordered: true }),
+    [{ target: targets[0], ref: refs[0] }, { target: targets[1], ref: refs[1] }]);
+  assert.throws(() => matchMappingCells(targets, [refs[0], refs[0]], { ordered: true }), /distinct/);
+  assert.throws(() => matchMappingCells(targets, refs.slice(1), { ordered: true }), /same number/);
+  assert.throws(() => matchMappingCells([{ ...targets[0], type: 'label' }, targets[1]], refs, { ordered: true }),
+    /one type/);
+});
