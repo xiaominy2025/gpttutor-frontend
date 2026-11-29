@@ -46,6 +46,7 @@ export function advisorEvidence(result,assessment) {
   const selectedSamples=items=>items?.length ? [...new Set([0,Math.floor(items.length/2),items.length-1])]
     .map(index=>point(items[index])) : [];
   return {
+    hasDiscreteDecisions:model.variables.some(item=>item.type!=='continuous'),
     originalFeasible:metrics.feasible, originalCalculatedObjective:outcome.baseline.objective,
     optimalObjective:outcome.optimized.objective,
     improvement:metrics.feasible ? (model.direction==='minimize' ? -1 : 1)*(outcome.optimized.objective-outcome.baseline.objective) : null,
@@ -65,4 +66,19 @@ export function advisorEvidence(result,assessment) {
     bestIndividual:point(peak(assessment?.response)),
     bestCoordinated:point(peak(assessment?.coordinated)),
   };
+}
+
+export function advisorFallback({evidence:e,direction,objective}) {
+  const current=e.originalFeasible ? Number.isFinite(e.improvement) && sameValue(e.improvement,0) ?
+    'The original plan already achieves the best modeled outcome under the existing limits.' :
+    'Use the optimized plan as the reference for changes within current limits.' :
+    'The original plan exceeds or misses at least one requirement. Start from the feasible optimized plan.';
+  const best='The best feasible modeled '+objective+' is '+fmt(e.optimalObjective)+'.';
+  const joint=e.bestCoordinated?.gain>0 ? ' Easing the limits together by '+pct(e.bestCoordinated.fraction)+
+    ' '+(direction==='minimize' ? 'lowered modeled cost' : 'improved the modeled outcome')+' by '+fmt(e.bestCoordinated.gain)+'.' : '';
+  const action=e.classification==='multiple' ? 'Compare options that ease the limits together. Check whether changing one resource would leave another limiting performance.' :
+    e.classification==='single' && e.primary?.name ? 'Focus the first comparison on '+e.primary.name+' and check what it would cost to ease that limit.' :
+    'Check which limits would materially change the outcome before committing resources.';
+  return [['Objectives',direction==='minimize' ? 'Find a feasible way to reduce '+objective+'.' : 'Improve '+objective+' from a feasible operating plan.'],
+    ['Analysis',current+' '+best+joint],['Human Judgment',action+' Compare implementation and operating costs, risks and expected benefits before committing.']];
 }

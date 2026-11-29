@@ -1,0 +1,70 @@
+# Optimization Advisor local evaluation
+
+The OpenAI Responses API received only the eight fictional cases in `cases.mjs`. No workbook, workbook-derived evidence or owner-entered context was sent. Simple LP was checked locally against the existing independent solver benchmark and a focused rendering test for the feasible objective and both relaxation trials.
+
+## Diagnosis
+
+The original guard compared number strings against a set drawn from evidence, including formatted spellings. In the live fictional interacting case, it rejected the draft. Isolated replay verified that forms such as `2.0M`, `2.2M`, `2.1M` and `2.4M` failed while the equivalent forms with a trailing zero passed. The same guard accepted a different draft that stated the calculated objective of an infeasible plan. The exact rejected owner draft was unavailable.
+
+The revised Advisor inserts complete statements bound to individual verified facts. It tolerates canonical copied statements, punctuation and common heading variations, and adjacent references to the same verified trial. It rejects unsupported quantitative text and checks for explicit contradictions in feasibility, bottleneck classification and investment certainty. An unusable response produces the labeled, deterministic summary in the workspace and report. Diagnostics include category and rule only.
+
+## Live comparison
+
+All eight baseline provider requests completed. The legacy guard accepted seven and rejected the interacting case. The final revised prompt also received eight completed responses. Seven passed on dispatch. The single-bottleneck draft repeated a verified percentage and passed offline replay after the adjacent-trial normalization change. No fallback content is included in the excerpts below.
+
+- **Infeasible dispatch** — Correctly starts from restoring a feasible plan and compares rescheduling with capacity expansion. The revised draft omits the unavailable profit comparison, although it states infeasibility twice.
+- **Already optimal** — Preserves the optimized schedule as the reference and frames changes to capacity as a separate economic decision.
+- **Single bottleneck** — Focuses on packing bays and tests a lease against optimizing existing operations. The replayed draft ties lease expansion to demand, realized net margin and the risk of moving the bottleneck.
+- **Interacting bottlenecks** — Distinguishes both trials from the feasible baseline, identifies the remaining constraint after isolated relief and asks for a staged trial. The wording still offers more general asset categories than the strongest baseline draft.
+- **Economically irrelevant binding requirement** — Distinguishes the inspection requirement from the packing constraint and frames investment around the modeled economic limit.
+- **Discrete plateau** — Treats the smaller capacity increase as potentially uneconomic when it produces no modeled gain and gives a staged decision.
+- **Minimize purchasing cost** — Interprets both figures as reductions, and weighs a lower purchase minimum against supplier concessions, fees and supply risk.
+- **No clear bottleneck** — Defers naming a limiting resource and asks for evidence of feasible economic benefit before committing capital.
+
+These are representative outputs. Quantitative claims are resolved through verified statements. Free-form qualitative checks cover targeted contradictions and do not establish the truth of arbitrary operational claims.
+
+## Actual revised provider excerpts
+
+### Packing-bay lease
+
+**Objectives**
+
+Decide whether to lease another packing bay to fill more orders, using net operating margin after lease and operating costs as the criterion.
+
+**Analysis**
+
+The current plan is feasible, so first distinguish improving its operation from relaxing its limits. Packing bays are the single identified constraint, but that alone does not make leasing worthwhile; the trials show modeled gains, not net gains after lease costs.
+Under the existing limits, optimization improved the modeled outcome by 20.
+The best feasible modeled outcome is 100.
+At 10% relaxation, easing Packing bays alone improved the modeled outcome by 10.
+That trial does not establish a plateau or show what a full additional bay would achieve.
+
+**Human Judgment**
+
+Compare further optimizing the current plan with leasing capacity. Before committing, check demand, the lease and recurring costs, and whether another limit would prevent the extra bay from helping fill orders. If a short or staged commitment is available, consider expanding only when a pilot shows sustained additional contribution after costs and no new bottleneck undermines the gain. The decision depends on those checks.
+
+### Coordinated assembly and throughput
+
+**Objectives**
+
+Choose which operating assets to assess for improving operating margin, and whether to optimize within current limits or consider changing them. The relevant test is whether a feasible operating improvement justifies its investment and recurring costs.
+
+**Analysis**
+
+The current plan must be made feasible before its modeled outcome can guide an operating decision.
+The original plan is infeasible. Assembly hours: above the limit by 2. Line throughput: above the limit by 1.
+The best feasible modeled outcome is a reference point, not proof that any asset investment will pay off.
+The best feasible modeled outcome is 2.00M.
+Assembly hours alone produced a modeled gain when relaxed, but that result does not make it the investment priority.
+At 5% relaxation, easing Assembly hours alone improved the modeled outcome by 100K.
+The joint trial indicates the limits may interact: relaxing both produced a larger modeled gain than relaxing assembly hours alone.
+At 20% relaxation, easing Assembly hours and Line throughput together improved the modeled outcome by 400K.
+Assess both assembly capacity and line throughput, and compare coordinated changes with operating improvements available under current limits. A binding constraint by itself is not an investment case.
+
+**Human Judgment**
+
+I would assess assembly hours and line throughput together, including whether operating changes could relieve either limit before adding capacity. Compare any feasible gain with capital and recurring costs, implementation risk, and the risk that easing one limit simply leaves the other as the obstacle. A staged commitment could begin with assessment or a limited operating trial; expand only if it demonstrates a repeatable margin improvement and a credible path to feasibility. The manager should decide whether the evidence justifies further commitment.
+
+## Reproduction
+
+The paid runner is `node advisor-eval/live.mjs` from the Optimization Coach directory. Use `--revised` and optional case IDs to run only selected revised cases. The runner uses the configured local Advisor model, which defaults to `gpt-6-luna`. Routine tests use injected responses and do not dispatch.

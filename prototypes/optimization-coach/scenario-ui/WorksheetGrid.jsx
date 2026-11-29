@@ -6,7 +6,7 @@ export const columnName = index => index <= 26 ? String.fromCharCode(64 + index)
   : columnName(Math.floor((index - 1) / 26)) + columnName((index - 1) % 26 + 1);
 
 export default function WorksheetGrid({ sheet, widths, worksheetZoom, setColumnWidth, sheetDrag,
-  highlighted, changed, roles, selectedPoints, selected, selection, choose, edit, setEdit, applyEdit, setError, correcting, mapping, isEditable }) {
+  highlighted, optimized, roles, selectedPoints, selected, selection, choose, edit, setEdit, applyEdit, setError, correcting, mapping, isEditable }) {
   const columnDrag = useRef(null);
   const inlineCandidate = useRef(null);
   const { name: sheetName, rowCount, colCount } = sheet;
@@ -41,7 +41,7 @@ export default function WorksheetGrid({ sheet, widths, worksheetZoom, setColumnW
                   const value = formatExcelValue(resolvedValue, sheet.cells[cell]?.format);
                   const inline = edit?.inline && keyOf(edit.ref) === keyOf(ref);
                   const range = inRectangle(...selectedPoints, sheetName, row + 1, col + 1);
-                  return <td key={col} aria-label={cell + (value ? ' ' + value : '')} data-cell={cell} data-model-role={cellRoles[0]} data-optimized={changed.has(cell) || undefined} title={sheet.cells[cell]?.recalculationError || (cellRoles.length ? cellRoles.join(', ') : undefined)} data-linked={highlighted.has(cell) || undefined}
+                  return <td key={col} aria-label={cell + (value ? ' ' + value : '')} data-cell={cell} data-model-role={cellRoles[0]} data-optimized-decision={optimized && cellRoles.includes('decision') || undefined} title={sheet.cells[cell]?.recalculationError || (cellRoles.length ? cellRoles.join(', ') : undefined)} data-linked={highlighted.has(cell) || undefined}
                     data-text={typeof resolvedValue === 'string' ? '' : undefined}
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}

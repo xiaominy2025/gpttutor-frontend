@@ -51,18 +51,21 @@ test('shared workspace and print narrative renders paragraphs and emphasis as sa
   assert.equal(markup,'<article><h3>Objectives</h3><p>Compare <strong>automation</strong>.</p><p>Start with <em>a pilot</em> and check &lt;capacity&gt;.</p></article>');
 });
 
-test('only the optimized worksheet exposes the separate changed-value marker',()=>{
+test('both worksheet views use three semantic roles, and every optimized decision is emphasized',()=>{
   const props={sheets:[{name:'Model',rowCount:1,colCount:2,cells:{A1:{value:5},B1:{value:8}}}],
-    shown:true,viewAvailable:true,changed:[],highlights:[],roles:new Map([
+    shown:true,viewAvailable:true,highlights:[],roles:new Map([
       ['["Model","A1"]',['decision']],['["Model","B1"]',['decision']],
     ])};
   const original=make(Worksheet,props);
-  const optimized=make(Worksheet,{...props,readOnly:true,changed:[{sheet:'Model',cell:'B1'}]});
-  assert.doesNotMatch(original,/Changed from original|data-optimized/);
-  assert.match(optimized,/Changed from original/);
-  assert.match(optimized,/data-cell="A1" data-model-role="decision"/);
-  assert.doesNotMatch(optimized,/data-cell="A1"[^>]*data-optimized/);
-  assert.match(optimized,/data-cell="B1" data-model-role="decision" data-optimized="true"/);
+  const optimized=make(Worksheet,{...props,readOnly:true});
+  assert.match(original,/aria-pressed="true">Original/);
+  assert.match(optimized,/aria-pressed="true">Optimized/);
+  for (const view of [original,optimized]) {
+    assert.match(view,/Decision variable.*Objective.*Constraint \/ Limit/);
+    assert.doesNotMatch(view,/Changed from original/);
+  }
+  assert.doesNotMatch(original,/data-optimized-decision/);
+  for (const cell of ['A1','B1']) assert.ok(optimized.includes('data-cell="'+cell+'" data-model-role="decision" data-optimized-decision="true"'));
 });
 
 test('PDF print document uses the same chart, narrative semantics and insights',async()=>{
@@ -90,6 +93,10 @@ test('PDF print document uses the same chart, narrative semantics and insights',
     assert.match(printed,/Coordinated \+5.02M at 8.36%/);
     assert.match(printed,/<h3>Human Judgment<\/h3><p>Compare <strong>automation<\/strong>.<\/p><p>Try <em>a pilot<\/em>.<\/p>/);
     assert.doesNotMatch(printed,/\*\*automation\*\*/);
+    await printReport({book:{name:'Example.xlsx'},result,assessment:{...assessment,economic:[]},
+      advisor:{fallback:[['Human Judgment','Evaluate options.']]},actions:'Review feasibility.'});
+    assert.match(printed,/Management summary \(non-AI fallback\).*Evaluate options/);
+    assert.doesNotMatch(printed,/AI Management Advisor/);
   } finally {
     dom.window.close();
     delete globalThis.document;

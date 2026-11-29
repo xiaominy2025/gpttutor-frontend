@@ -151,9 +151,9 @@ export async function printReport(snapshot) {
   node(doc.body,'h2','Discover Insights');
   findings(result.model,result.outcome,result.metrics,assessment,primary,result.variableLabels).forEach(text=>node(doc.body,'p',text));
   if (managementObjective?.trim()) { node(doc.body,'h2','Management objective'); node(doc.body,'p',managementObjective); }
-  if (advisor.sections) {
-    node(doc.body,'h2','AI Management Advisor');
-    render(doc.body,<AdvisorNarrative sections={advisor.sections}/>);
+  if (advisor.sections || advisor.fallback) {
+    node(doc.body,'h2',advisor.sections ? 'AI Management Advisor' : 'Management summary (non-AI fallback)');
+    render(doc.body,<AdvisorNarrative sections={advisor.sections ?? advisor.fallback}/>);
   }
   if (actions.trim()) {
     node(doc.body,'h2','Management Actions');

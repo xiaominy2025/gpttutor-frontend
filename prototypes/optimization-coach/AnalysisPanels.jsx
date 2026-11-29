@@ -213,6 +213,8 @@ export default function AnalysisPanels({result,assessment,analysisStatus,primary
       {advisor.previous && <details><summary>Previous saved advice</summary><p>Regenerate advice for the current analysis.</p>
         <AdvisorNarrative sections={advisor.previous}/></details>}
       <AdvisorNarrative sections={advisor.sections}/>
+      {advisor.fallback && <div aria-label="Deterministic management summary"><h3>Management summary (non-AI fallback)</h3>
+        <AdvisorNarrative sections={advisor.fallback}/></div>}
       <label className="management-actions">Management Actions<textarea aria-label="Management Actions" value={actions} maxLength={16000} onChange={event=>setActions(event.target.value)}/></label>
       {actions && actionsReview && <p>These actions were recorded before the current model changes.</p>}
     </>)}

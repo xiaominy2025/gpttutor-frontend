@@ -12,7 +12,7 @@ import { compileModel, recalculate } from './model.js';
 import { shape } from './formula.js';
 import { solveModel } from './solve-browser.js';
 import AnalysisPanels, { findings } from './AnalysisPanels.jsx';
-import { advisorEvidence, sameValue } from './management.js';
+import { advisorEvidence, advisorFallback } from './management.js';
 import { analyze, explore } from './analysis.js';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { downloadProject, writeLocalProject } from './local-project-save.js';
@@ -511,19 +511,22 @@ function App() {
     const version = revision.current;
     const adviceVersion = ++adviceRevision.current;
     setAdvisor({ pending: true });
+    const context={managementObjective:managementObjective.trim(),objective:(result.objectiveLabel || result.objectiveRef.cell).slice(0,150),
+      direction:result.model.direction,evidence:advisorEvidence(result,assessment)};
     try {
       const response = await fetch('/api/optimization/management-perspective', { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ managementObjective: managementObjective.trim(), objective: (result.objectiveLabel || result.objectiveRef.cell).slice(0,150), direction: result.model.direction,
-          evidence: advisorEvidence(result,assessment),
+        body: JSON.stringify({ ...context,
           insights: findings(result.model,result.outcome,result.metrics,assessment,primary,result.variableLabels),
           decisions: result.model.variables.slice(0,12).map((item,index) => ({
             label: (result.variableLabels[index] || item.cell).slice(0,120), original: item.original, optimized: result.outcome.optimized.variables[index] })) }) });
-      const body = await response.json();
-      if (!response.ok) throw Error(body.error);
+      const body = await response.json().catch(()=>null);
+      if (!response.ok || !Array.isArray(body?.sections)) throw Error(body?.error || 'The local AI service is unavailable.');
       if (version === revision.current && adviceVersion === adviceRevision.current) { dirty.current = true; setAdvisor({ sections: body.sections }); }
     } catch (error) {
-      if (version === revision.current && adviceVersion === adviceRevision.current) setAdvisor({ error: error.message || 'Advisor unavailable.' });
+      if (version === revision.current && adviceVersion === adviceRevision.current) {
+        setAdvisor({ error:error.message || 'Advisor unavailable.',fallback:advisorFallback(context) });
+      }
     }
   }
 
@@ -581,12 +584,7 @@ function App() {
           <div className="workspace-output">
             <Worksheet key={book.id} shown={Boolean(panels.model)} toggle={() => togglePair('model')} readOnly={optimizedView} viewAvailable={Boolean(result?.outcome.optimized) && !stale}
               onViewChange={setOptimizedView}
-              changed={optimizedView ? result.model.variables.filter((item,index) => {
-                const value=result.outcome.optimized.variables[index];
-                const whole=Math.round(value);
-                const displayed=item.type!=='continuous' && Math.abs(value-whole)<=1e-6 ? whole : value;
-                return !sameValue(item.original,displayed);
-              }) : []} sheets={currentSheets} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
+              sheets={currentSheets} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
               navigation={navigation} roles={roles} highlights={batch ? batch.replacements : editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
               onPick={pick}
               onSheetChange={sheet => {

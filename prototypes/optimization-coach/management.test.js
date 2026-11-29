@@ -41,9 +41,9 @@ test('infeasible original provides exact violations and no achievement compariso
   assert.equal(evidence.violations[1].amount,Math.abs(4-3.99989));
 });
 
-test('Advisor guard accepts verified abbreviations and rejects unsupported amounts',()=>{
-  const evidence={evidence:{optimalObjective:59700389.1,observed:{upper:.010632}}};
-  const text='Objectives\nPlan capacity.\nAnalysis\n59.7M is achievable near the observed 1.1% endpoint.\nHuman Judgment\nReview implementation cost.';
-  assert.equal(validateAdvice(text,evidence).length,3);
-  assert.throws(()=>validateAdvice(text.replace('59.7M','60.7M'),evidence),/evidence check/);
+test('Advisor inserts a verified, rounded outcome without accepting free-form amounts',()=>{
+  const evidence={evidence:{originalFeasible:false,optimalObjective:59700389.1}};
+  const text='Objectives\nPlan capacity.\nAnalysis\n{{bestOutcome}}\nHuman Judgment\nReview implementation cost.';
+  assert.match(validateAdvice(text,evidence)[1][1],/59.7M/);
+  assert.throws(()=>validateAdvice(text.replace('{{bestOutcome}}','60.7M is achievable.'),evidence),/evidence check/);
 });
