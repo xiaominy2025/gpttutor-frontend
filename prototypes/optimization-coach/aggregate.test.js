@@ -12,6 +12,7 @@ const folder = process.env.OPTIMIZATION_BENCHMARKS;
 
 test('aggregate workbook matches an independent GLPK inventory-flow model', { skip: !folder }, async () => {
   const sheets = readWorkbook(readFileSync(folder + '/Aggregate planning with optimization.xlsx'));
+  sheets.push({ name:'Planning assumptions',cells:{ B2:{ value:0 } } });
   const select = range => ({ sheet: 'Model', range });
   const pairs = [
     ['Production capacity', 'B64:E64', '<=', 'B66:E66'],
@@ -21,7 +22,7 @@ test('aggregate workbook matches an independent GLPK inventory-flow model', { sk
   ];
   const model = compileModel(sheets, {
     direction: 'maximize', objective: select('F112'),
-    variables: [{ ...select('B62:E63'), type: 'integer' }],
+    variables: [{ ...select('B62:E63'), type: 'integer', lower:{ sheet:'Planning assumptions',range:'B2' } }],
     constraints: pairs.map(([name, left, relation, right]) => ({ name, left: select(left), relation, right: select(right) })),
   });
   const actual = await solveModel(model);

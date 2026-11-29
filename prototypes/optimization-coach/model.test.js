@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { compileModel } from './model.js';
 import { solveModel } from './solver.js';
+import { analyze, explore } from './analysis.js';
 import { readWorkbook } from './workbook.js';
 
 globalThis.DOMParser = new JSDOM().window.DOMParser;
@@ -20,7 +21,7 @@ test('two-variable benchmark matches an independently enumerated LP optimum', { 
   const sheets = readWorkbook(readFileSync(folder + '/LP model.xlsx'));
   const tab = 'Practice (2)';
   const model = compileModel(sheets, {
-    direction: 'maximize', objective: select(tab, 'D7'), variables: [select(tab, 'B4:C4')],
+    direction: 'maximize', objective: select(tab, 'D7'), variables: [{ ...select(tab, 'B4:C4'), lower: select(tab,'F12') }],
     constraints: [row(tab, 'D9:D11', '<=', 'F9:F11')],
   });
   const solution = await solveModel(model);
@@ -38,29 +39,43 @@ test('production benchmark matches an independent integer enumeration', { skip: 
   const model = compileModel(sheets, {
     direction: 'maximize', objective: select(tab, 'D32'),
     variables: [
-      { ...select(tab, 'B20'), type: 'integer', lower: 10000, upper: 15000 },
-      { ...select(tab, 'C20'), type: 'integer', lower: 9000, upper: 14000 },
+      { ...select(tab, 'B20'), type: 'integer', lower: select(tab,'B14'), upper: select(tab,'B13') },
+      { ...select(tab, 'C20'), type: 'integer', lower: select(tab,'C14'), upper: select(tab,'C13') },
     ],
     constraints: [row(tab, 'D20', '<=', 'G20'), row(tab, 'D24', '<=', 'G24')],
   });
   const solution = await solveModel(model);
   assert.equal(solution.status, 'optimal');
-  let best = -Infinity;
-  for (let a = 10000; a <= 15000; a++) {
-    const b = Math.min(14000, 23000 - a, Math.floor((2376000 - 97 * a) / 110));
-    if (b >= 9000) best = Math.max(best, 2514.3 * a + 2709 * b - 300000);
+  function enumerate(capacity, hoursTimesTen, minimumA) {
+    let best = -Infinity;
+    for (let a = minimumA; a <= 15000; a++) {
+      const b = Math.min(14000, capacity-a, Math.floor((hoursTimesTen-97*a)/110));
+      if (b >= 9000) best = Math.max(best,2514.3*a+2709*b-300000);
+    }
+    return best;
   }
-  close(solution.optimized.objective, best);
+  const best = enumerate(23000,2376000,10000);
+  close(solution.optimized.objective,best);
+  const assessment = await explore(model,solution,analyze(model,solution).rows,solveModel);
+  assert.equal(assessment.classification,'multiple');
+  assert.equal(assessment.primary.ref.cell,'D24');
+  assert.ok(assessment.observed.upper<=.0125);
+  const point=assessment.coordinated.find(item=>item.fraction===.05);
+  const together=enumerate(24150,2494800,9500);
+  const laborOnly=enumerate(23000,2494800,10000);
+  close(point.objective,together);
+  close(point.individualGain,laborOnly-best);
 });
 
 test('different sheet layout supports cross-sheet mapping and rejects nonlinear dependencies', async () => {
   const sheet = 'Weekend plan';
   const input = "Shift's data";
   const sheets = readWorkbook(holdoutWorkbook());
+  sheets.push({ name:'Limit assumptions', cells:{ B2:{ value:7 }, B3:{ value:0 } } });
   const config = {
     direction: 'minimize', objective: select(sheet, 'P18'),
-    variables: [{ ...select(input, 'K89'), type: 'binary' }, select(input, 'K90')],
-    constraints: [row(sheet, 'G31', '>=', 7)],
+    variables: [{ ...select(input, 'K89'), type: 'binary' }, { ...select(input, 'K90'), lower:select('Limit assumptions','B3') }],
+    constraints: [{ name:'Coverage',left:select(sheet,'G31'),relation:'>=',right:select('Limit assumptions','B2') }],
   };
   const result = await solveModel(compileModel(sheets, config));
   assert.equal(result.status, 'optimal');

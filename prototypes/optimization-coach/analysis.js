@@ -38,42 +38,140 @@ export function analyze(model, result) {
   return { feasible, rows };
 }
 
+const identifier = row => row.kind + ':' + row.index;
+export function relaxedModel(model, rows, fraction) {
+  const deltas = new Map(rows.map(row => [identifier(row),(row.relation === '<=' ? 1 : -1) * row.limit * fraction]));
+  return { ...model,
+    constraints: model.constraints.map((row,index) => {
+      const delta = deltas.get('constraint:' + index);
+      if (delta === undefined) return row;
+      return { ...row, rightForm:{ ...row.rightForm,value:row.rightForm.value + delta },
+        form:{ ...row.form,value:row.form.value - delta } };
+    }),
+    variables: model.variables.map((variable,index) => {
+      const lower = deltas.get('lower:' + index), upper = deltas.get('upper:' + index);
+      return lower === undefined && upper === undefined ? variable :
+        { ...variable, lower:variable.lower + (lower ?? 0), upper:variable.upper + (upper ?? 0) };
+    }),
+  };
+}
+
 export async function explore(model, result, rows, solve, active = () => true, progress = () => {}) {
   const candidates = rows.filter(row => row.fixed && !row.structural && row.relation !== '=' && row.limit > 0);
-  if (!candidates.length) return { reason: 'No positive, fixed, individually relaxable limits were available for this comparison.' };
-  if (candidates.length > 20) return { reason: 'More than 20 limits qualify. This bounded assessment cannot establish a primary bottleneck.' };
+  if (!candidates.length) return { classification:'unclear',reason:'No positive, fixed, individually relaxable limits were available for this comparison.' };
+  if (candidates.length > 20) return { classification:'unclear',reason:'More than 20 limits qualify. This bounded assessment cannot establish which limits dominate.' };
   const baseline = result.optimized.objective;
-  async function sample(row, fraction) {
-    const delta = (row.relation === '<=' ? 1 : -1) * row.limit * fraction;
-    const variant = row.kind === 'constraint' ? {
-      ...model, constraints: model.constraints.map((item, index) => index === row.index ?
-        { ...item, form: { ...item.form, value: item.form.value - delta } } : item),
-    } : { ...model, variables: model.variables.map((item, index) => index === row.index ?
-      { ...item, [row.kind]: row.limit + delta } : item) };
-    const trial = await solve(variant);
-    const objective = trial.optimized?.objective;
-    return { fraction, limit: row.limit + delta, objective,
-      gain: objective === undefined ? undefined : improvement(model, baseline, objective), status: trial.status };
+  const threshold = Math.max(1e-6, Math.abs(baseline)*1e-10);
+  const zero = {fraction:0,objective:baseline,gain:0,status:'optimal'};
+  const cache = new Map();
+  async function sample(group, fraction) {
+    if (!active()) return null;
+    const id = group.map(identifier).sort().join(',')+'@'+fraction;
+    if (!cache.has(id)) {
+      const variant = relaxedModel(model,group,fraction);
+      const trial = await solve(variant);
+      const objective = trial.optimized?.objective;
+      const conditions = objective === undefined ? [] : analyze(variant,trial).rows;
+      cache.set(id,{fraction,objective,gain:objective === undefined ? undefined : improvement(model,baseline,objective),
+        status:trial.status,conditions});
+    }
+    const first = group[0];
+    return { ...cache.get(id), limit:first.limit*(1 + (first.relation === '<=' ? fraction : -fraction)) };
   }
   const comparisons = [];
   for (const row of candidates) {
     if (!active()) return null;
-    progress(comparisons.length + 1, candidates.length);
-    comparisons.push({ row, ...await sample(row, .05) });
+    progress(comparisons.length+1,candidates.length);
+    const point = await sample([row],.05);
+    if (!point || !active()) return null;
+    const { conditions, ...comparison } = point;
+    comparisons.push({ row,...comparison });
   }
-  if (!active()) return null;
-  if (comparisons.some(item => item.gain === undefined)) return { comparisons, reason: 'Some trials did not establish an optimum. A primary bottleneck could not be ranked reliably.' };
-  const ranked = [...comparisons].sort((a,b) => b.gain - a.gain);
-  const [best, second] = ranked;
-  const threshold = Math.max(1e-6, Math.abs(baseline) * 1e-10);
-  if (best.gain <= threshold) return { comparisons, reason: 'No individual 5% relaxation produced a verified improvement. Joint limits or discrete thresholds may still matter.' };
-  if (second && best.gain - second.gain <= Math.max(threshold, best.gain * .01)) {
-    return { comparisons, reason: 'Several limits produced comparable gains. The comparison did not establish a unique primary bottleneck.' };
+  if (comparisons.some(item => item.gain === undefined)) return {classification:'unclear',comparisons,
+    reason:'Some individual trials did not establish an optimum, so the limiting conditions could not be ranked reliably.'};
+  const ranked = [...comparisons].sort((a,b)=>b.gain-a.gain);
+  const [best,second] = ranked;
+  const tied = second && best.gain-second.gain <= Math.max(threshold,best.gain*.01);
+  const primary = best.gain > threshold && !tied ? best.row : null;
+  const material = ranked.filter(item => item.gain > Math.max(threshold,best.gain*.05)).map(item => item.row);
+  const samples = [];
+  let observed = null;
+  let endpoint = [];
+  let furtherPrimary = false;
+  let individualIncomplete = false;
+
+  if (primary) {
+    for (const fraction of [.0025,.005,.01,.02,.04,.08,.16,.20]) {
+      const point = await sample([primary],fraction);
+      if (!point || !active()) return null;
+      if (point.gain === undefined) { individualIncomplete = true; break; }
+      samples.push(point);
+      const [previous, before] = samples.slice(0,-1).reverse();
+      const flat = previous && before && point.gain > threshold &&
+        point.gain - before.gain <= Math.max(threshold,point.gain*.002);
+      if (!flat) continue;
+      let lo = samples.findLast(item => item.gain < point.gain-Math.max(threshold,point.gain*.002)) ?? zero;
+      let hi = samples.find(item => item.fraction>lo.fraction) ?? point;
+      for (let i=0;i<4;i++) {
+        const middle = await sample([primary],(lo.fraction+hi.fraction)/2);
+        if (!middle || !active()) return null;
+        if (middle.gain === undefined) { individualIncomplete = true; break; }
+        samples.push(middle);
+        if (middle.gain >= point.gain-Math.max(threshold,point.gain*.002)) hi=middle;
+        else lo=middle;
+      }
+      observed = {lower:lo.fraction,upper:hi.fraction,confirmed:point.fraction,gain:hi.gain};
+      endpoint = hi.conditions;
+      break;
+    }
+    if (!endpoint.length) endpoint = samples.at(-1)?.conditions ?? [];
+    furtherPrimary = !observed && samples.length > 0;
   }
-  const response = [{ fraction: 0, limit: best.row.limit, objective: baseline, gain: 0, status: 'optimal' }];
-  for (const fraction of [.01,.025,.05,.10,.20]) {
-    if (!active()) return null;
-    response.push(fraction === .05 ? best : await sample(best.row, fraction));
+  const endpointById = new Map(endpoint.map(row=>[identifier(row),row]));
+  const near = candidates.filter(row => {
+    const at = endpointById.get(identifier(row)) ?? row;
+    return at.slack <= Math.max(tolerance,.025*row.limit);
+  });
+  const selected = [...new Map([...material,...near].map(row=>[identifier(row),row])).values()].slice(0,4);
+  const group = primary && !selected.some(row=>identifier(row)===identifier(primary)) ?
+    [primary,...selected].slice(0,4) : selected;
+  let coordinated = [];
+  let problem = '';
+  if (group.length > 1) {
+    const diagnostic = await sample(group,.05);
+    if (!diagnostic || !active()) return null;
+    if (diagnostic.gain === undefined) problem = 'The coordinated diagnostic did not establish an optimum.';
+    else if (diagnostic.gain < Math.max(0,best.gain)-threshold) {
+      problem = 'The coordinated solve returned a lower objective improvement than its individual comparison; results were withheld for verification.';
+    } else if (diagnostic.gain > Math.max(0,best.gain)+threshold) {
+      const target = observed ? Math.min(.20,Math.max(.05,observed.upper*2)) : .08;
+      const fractions = [...new Set([.005,.01,.025,.05,target, ...(observed ? [observed.upper] : [])])].sort((a,b)=>a-b);
+      for (const fraction of fractions) {
+        const together = await sample(group,fraction);
+        const individual = primary ? await sample([primary],fraction) : null;
+        if (!together || !active()) return null;
+        if (together.gain === undefined || primary && individual?.gain === undefined ||
+            together.gain < (individual?.gain ?? 0)-threshold) {
+          problem = 'One coordinated chart sample could not be verified. The coordinated chart was withheld.';
+          coordinated = []; break;
+        }
+        coordinated.push({ ...together,individualGain:individual?.gain });
+      }
+    }
   }
-  return { comparisons, primary: best.row, response };
+  const multiple = coordinated.length > 0 || material.length > 1;
+  const response = [zero,...samples].filter(item => !observed || item.fraction <= observed.upper)
+    .sort((a,b)=>a.fraction-b.fraction).map(({conditions,...point})=>point);
+  const baselineById = new Map(candidates.map(row=>[identifier(row),row]));
+  const endpointConditions = near.filter(row=>!primary || identifier(row)!==identifier(primary)).map(row=>{
+    const next=endpointById.get(identifier(row));
+    return {row,slack:next?.slack ?? row.slack,newlyBinding:Boolean(next?.binding && !baselineById.get(identifier(row)).binding)};
+  });
+  return { classification:multiple ? 'multiple' : primary ? 'single' : 'unclear',
+    primary, comparisons, response, observed, furtherPrimary, individualIncomplete, endpointConditions,
+    group:coordinated.length ? group : [], coordinated:coordinated.length ?
+      [{...zero,individualGain:primary ? 0 : undefined},...coordinated.map(({conditions,...point})=>point)] : [],
+    reason:problem || (!multiple && !primary ?
+      'No individual 5% relaxation produced a verified material improvement, and this bounded comparison did not establish a coordinated opportunity.' : ''),
+  };
 }
