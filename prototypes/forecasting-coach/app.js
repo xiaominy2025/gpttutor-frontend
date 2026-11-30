@@ -138,6 +138,7 @@ function help(term, label = term, action) {
 
 document.querySelectorAll("[data-term], [data-help]").forEach(node =>
   node.replaceWith(node.dataset.term ? help(node.dataset.term) : help(node.dataset.help, "")));
+by("advisor-privacy").append(help("AI data sharing", ""));
 
 const icons = {
   upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
