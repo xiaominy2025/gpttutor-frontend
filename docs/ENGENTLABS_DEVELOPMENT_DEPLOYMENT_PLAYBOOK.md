@@ -85,7 +85,7 @@ Do not impose identical layouts, visualizations, source code or a centralized co
 
 Before significant UI development, examine accepted implementations and identify reusable components, interaction patterns and design lessons. Distinguish accepted Production reference implementations from experimental Alpha features.
 
-- **Scenario Analysis:** the accepted Production UI source `4240535a00bbabe5795b26eb166a45bd62779589` is a **primary reference for spreadsheet-based analytical workspaces**. See [accepted release evidence](https://github.com/xiaominy2025/gpttutor-frontend/issues/11#issuecomment-7232340830).
+- **Scenario Analysis:** the latest owner-accepted Production reference is frozen at source [`475295f9518dbc328a940cfe90623e78f1572742`](https://github.com/xiaominy2025/gpttutor-frontend/commit/475295f9518dbc328a940cfe90623e78f1572742), a **primary reference for spreadsheet-based analytical workspaces**. See [owner acceptance and deployed-hash confirmation](https://github.com/xiaominy2025/gpttutor-frontend/issues/25#issuecomment-7265851879) and [frozen reference/limitations](owner-acceptance-scenario-475295f.md). Reuse its relevant interaction practices; this does not mandate an identical layout. Future releases do not silently replace this accepted baseline.
 - **Forecasting:** reference its data/trend/projection workflows and management-oriented AI guidance.
 - **Decision Tree:** reference its graphical modeling and visualization interactions.
 - **Decision Process:** reference structured coaching and authenticated navigation.
