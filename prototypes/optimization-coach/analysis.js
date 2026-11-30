@@ -80,9 +80,9 @@ export async function explore(model,result,rows,solve,active=()=>true,progress=(
   const cancelled=Symbol('relaxation stopped');
   const cache=new Map();
   const visible=({conditions,...point})=>point;
-  const unverified=(reason)=>({classification:'unclear',candidates,reason});
-  if (!candidates.length) return unverified('The current solution has no positive, fixed limit that is binding or practically exhausted.');
-  if (candidates.length>6) return unverified('Too many limits are near exhaustion to isolate their economic effects in this assessment.');
+  const unverified=(reason, assessmentStatus='inconclusive')=>({classification:'unclear',candidates,reason,assessmentStatus});
+  if (!candidates.length) return unverified('The current solution has no positive, fixed limit that is binding or practically exhausted.','no_current_candidates');
+  if (candidates.length>6) return unverified('Too many limits are near exhaustion to isolate their economic effects in this assessment.','candidate_limit');
 
   async function sample(group,fraction) {
     if (!active()) throw cancelled;
@@ -195,7 +195,8 @@ export async function explore(model,result,rows,solve,active=()=>true,progress=(
         }
       }
     }
-    if(!economic.size) return unverified('Adaptive tests did not verify an economic gain from relaxing the current limits.');
+    if(!economic.size) return unverified('Adaptive tests did not verify an economic gain from relaxing the current limits.',
+      diagnostics.some(item=>item.incomplete) ? 'inconclusive' : 'no_verified_gain');
     if(economic.size===1 && (candidates.length>4 || diagnostics.some(item=>item.incomplete && !economic.has(identifier(item.row))))) {
       return unverified('One limit showed an improvement, but the other current candidates could not be ruled out.');
     }

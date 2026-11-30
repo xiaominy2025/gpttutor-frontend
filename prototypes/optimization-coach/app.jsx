@@ -12,6 +12,7 @@ import { compileModel, recalculate } from './model.js';
 import { shape } from './formula.js';
 import { solveModel } from './solve-browser.js';
 import AnalysisPanels from './AnalysisPanels.jsx';
+import { workbookInterpretation } from './workbook-interpretation.js';
 import { advisorEvidence, advisorFallback } from './management.js';
 import { analyze, explore } from './analysis.js';
 import IconAction from './scenario-ui/IconAction.jsx';
@@ -475,7 +476,10 @@ function App() {
           return heading || text(row.label);
         });
       });
-      setResult({ model, outcome, metrics, objectiveLabel: text(config.objective[0].label), objectiveRef:{sheet:config.objective[0].ref.sheet,cell:config.objective[0].ref.range}, variableLabels });
+      const objectiveRef={sheet:config.objective[0].ref.sheet,cell:config.objective[0].ref.range};
+      const objectiveLabel=text(config.objective[0].label);
+      const interpretation=workbookInterpretation(workingSheets(confirmed),model,objectiveRef,objectiveLabel);
+      setResult({ model, outcome, metrics, objectiveLabel, objectiveRef, interpretation, variableLabels });
       setStale(false); setStatus(''); go('results', true);
       setOptimizedView(Boolean(outcome.optimized));
       setPending(false);
@@ -486,7 +490,7 @@ function App() {
             (done,total) => setAnalysisStatus('Checking individual relaxations: ' + done + ' of ' + total + '…'));
           if (revision.current === requested) setAssessment(next);
         } catch {
-          if (revision.current === requested) setAssessment({ reason: 'Constraint relaxation trials could not be completed.' });
+          if (revision.current === requested) setAssessment({ classification:'unclear', assessmentStatus:'inconclusive', reason:'Constraint relaxation trials could not be completed.' });
         } finally {
           if (revision.current === requested) setAnalysisStatus('');
         }
@@ -513,7 +517,7 @@ function App() {
     const version = revision.current;
     const adviceVersion = ++adviceRevision.current;
     setAdvisor({ pending: true });
-    const context={managementObjective:managementObjective.trim(),objective:(result.objectiveLabel || result.objectiveRef.cell).slice(0,150),
+    const context={managementObjective:managementObjective.trim(),objective:(result.interpretation?.objective || result.objectiveLabel || result.objectiveRef.cell).slice(0,150),
       direction:result.model.direction,evidence:advisorEvidence(result,assessment)};
     try {
       const hosted = import.meta.env.MODE === 'alpha';

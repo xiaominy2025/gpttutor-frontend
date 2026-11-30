@@ -10,7 +10,7 @@ import { cases } from './advisor-eval/cases.mjs';
 const server=await createServer({configFile:false,css:{postcss:{plugins:[]}},optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,ws:false}});
 after(()=>server.close());
 
-const {ResponseChart,findings,ConstraintCards}=await server.ssrLoadModule('/AnalysisPanels.jsx');
+const {ResponseChart,findings,ConstraintCards,BottleneckAssessment,bottleneckSummary,opportunity:bottleneckOpportunity}=await server.ssrLoadModule('/AnalysisPanels.jsx');
 const {default:AdvisorNarrative}=await server.ssrLoadModule('/AdvisorNarrative.jsx');
 const {default:Worksheet}=await server.ssrLoadModule('/Worksheet.jsx');
 const {printReport}=await server.ssrLoadModule('/exports.jsx');
@@ -142,4 +142,23 @@ test('PDF print document uses the same chart, narrative semantics and insights',
     delete globalThis.document;
     delete globalThis.window;
   }
+});
+
+test('inconclusive-bottleneck presentation separates operating limits from verified gains',()=>{
+  const assessment={classification:'unclear',assessmentStatus:'candidate_limit',
+    candidates:[{kind:'constraint',name:'Production capacity'},{kind:'constraint',name:'Minimum inventory'}]};
+  const model={direction:'maximize'};
+  const outcome={baseline:{objective:64726412},optimized:{objective:64726412}};
+  const heading=make(BottleneckAssessment,{assessment,primary:'Model'});
+  const summary=bottleneckSummary(assessment);
+  const insights=findings(model,outcome,{feasible:true},assessment,'profit');
+  const opportunity=bottleneckOpportunity(assessment);
+  assert.match(heading,/Further bottleneck assessment recommended/);
+  assert.match(summary,/cannot reliably establish their individual economic significance/);
+  assert.match(insights[0],/maximum achievable profit is 64\.7M.*already achieves the optimum/);
+  assert.match(insights[1],/High utilization alone/);
+  assert.match(insights[2],/potential upside is still unknown/);
+  assert.match(opportunity,/production capacity and minimum inventory as candidates/);
+  assert.match(make(BottleneckAssessment,{assessment:{classification:'unclear',assessmentStatus:'no_verified_gain'}}),
+    /No economic bottleneck verified/);
 });

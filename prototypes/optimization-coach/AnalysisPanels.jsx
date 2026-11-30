@@ -3,16 +3,22 @@ import './constraint-colors.css';
 import AdvisorNarrative from './AdvisorNarrative.jsx';
 import IconAction from './scenario-ui/IconAction.jsx';
 import { PanelHeading } from './scenario-ui/PanelHeading.jsx';
-import { achievableObjective, businessCondition, capacityAvailable, capacityPercent, conditionLabel, conditionPriority, fmt, infeasibilityNote, operational, pct, quantity, sameValue, sentenceCase, unusedCapacity } from './management.js';
+import { achievableObjective, businessCondition, capacityAvailable, capacityPercent, conditionLabel, conditionPriority, constraintCategories, fmt, infeasibilityNote, operational, pct, quantity, sameValue, sentenceCase, unusedCapacity } from './management.js';
 import { address, identifier, improvement, rowName } from './analysis.js';
 
 const clean = label => label?.replace(/^Decision\s*:\s*/i,'');
 const formatLabel = (label,ref,primary) => <>{clean(label) || address(ref,primary)}{label && <small>{address(ref,primary)}</small>}</>;
 
+const needsReview = assessment => ['candidate_limit','inconclusive'].includes(assessment?.assessmentStatus);
+const assessmentHeading = assessment => needsReview(assessment) ? 'Further bottleneck assessment recommended' :
+  ({single:'Single dominant bottleneck',multiple:'Multiple interacting bottlenecks',unclear:'No economic bottleneck verified'})[assessment.classification];
+
 export function bottleneckSummary(assessment) {
   if (!assessment) return 'Economic bottleneck assessment is pending.';
   if (assessment.classification==='single') return sentenceCase(businessCondition(assessment.primary))+' is the practical bottleneck.';
   if (assessment.classification==='multiple') return sentenceCase(new Intl.ListFormat('en').format(assessment.economic.map(businessCondition)))+' limit performance together.';
+  if (assessment.assessmentStatus==='candidate_limit') return 'Several operating constraints are at or near their limits. The current assessment cannot reliably establish their individual economic significance.';
+  if (needsReview(assessment)) return 'The available tests do not establish which limits are economically significant. Further assessment is warranted.';
   return assessment.reason || 'The evidence does not establish a clear economic bottleneck.';
 }
 
@@ -30,10 +36,17 @@ export function opportunity(assessment) {
   if (!assessment.observed && focused?.gain>0 && assessment.furtherPrimary) parts.push('Easing that limit further may offer additional gains.');
   if (together?.gain>0) parts.push('Easing '+(group ? 'the constraints on '+group : 'the constraints')+' together by '+pct(together.fraction)+' improved the modeled outcome by '+
     fmt(together.gain)+'.'+(!assessment.coordinatedObserved ? ' Further coordinated gains may be possible.' : ''));
-  return parts.join(' ') || assessment.reason || 'The tested changes did not establish an improvement.';
+  if (parts.length) return parts.join(' ');
+  if (needsReview(assessment)) {
+    const categories = constraintCategories(assessment.candidates);
+    const scope = categories.length ? ' Review '+new Intl.ListFormat('en').format(categories)+' as candidates.' : '';
+    return 'Additional economic gains have not been quantified. Test targeted changes to individual limits and relevant combinations.'+scope;
+  }
+  return assessment.reason || 'The tested changes did not establish an improvement.';
 }
 
 function constraintNarrative(assessment,metrics) {
+  if (needsReview(assessment)) return 'Review the limits closest to their operating thresholds and test which changes would improve the objective. High utilization alone does not establish economic significance.';
   if (!assessment?.economic?.length) return assessment?.reason || 'The available tests have yet to identify a clear economic bottleneck.';
   const names=[...new Set(assessment.economic.map(businessCondition))];
   const primary=assessment.primary && businessCondition(assessment.primary);
@@ -50,8 +63,11 @@ export function findings(model,outcome,metrics,assessment,objectiveLabel) {
   const comparison=metrics.feasible ? sameValue(original,optimal) ?
     'The confirmed original plan already achieves the optimum.' :
     'That improves on the original plan by '+fmt(improvement(model,original,optimal))+'.' :
-    infeasibilityNote(metrics,true)+' Use the feasible optimized plan as the baseline for evaluating expansion.';
-  return [outcomeText+' '+comparison,constraintNarrative(assessment,metrics),opportunity(assessment)];
+    infeasibilityNote(metrics,true)+' Use the feasible optimized plan as the operating baseline.';
+  const upside=needsReview(assessment) ?
+    'The potential upside is still unknown. Compare targeted changes and combinations before deciding which opportunities merit attention.' :
+    opportunity(assessment);
+  return [outcomeText+' '+comparison,constraintNarrative(assessment,metrics),upside];
 }
 const questions=['What is the best achievable outcome under my current constraints?',
   'Which constraints are limiting my performance?','How much could I improve performance by relaxing the limiting constraints?'];
@@ -103,7 +119,7 @@ export function ConstraintCards({metrics,assessment,primary,variableLabels=[]}) 
 }
 
 export function BottleneckAssessment({assessment,primary}) {
-  return <>{assessment && <h3>{({single:'Single dominant bottleneck',multiple:'Multiple interacting bottlenecks',unclear:'No clear economic bottleneck'})[assessment.classification]}</h3>}
+  return <>{assessment && <h3>{assessmentHeading(assessment)}</h3>}
       {Boolean(assessment?.economic?.length) && <ul className="economic-limits">{assessment.economic.map(row=><li key={identifier(row)}>
         <span>{sentenceCase(businessCondition(row))}<small>{address(row.ref,primary)}</small></span>
         <strong>{role(row,assessment)}{row.kind==='lower' || row.relation==='>=' ? ' · Minimum commitment' : ''}</strong>
@@ -185,7 +201,7 @@ export default function AnalysisPanels({result,assessment,analysisStatus,primary
   const solution=outcome?.optimized;
   const gain=solution && (sameValue(outcome.baseline.objective,solution.objective) ? 0 : improvement(model,outcome.baseline.objective,solution.objective));
   const percent=solution && metrics.feasible && outcome.baseline.objective>0 ? gain/outcome.baseline.objective : null;
-  const insights=solution ? findings(model,outcome,metrics,assessment,objectiveLabel) : [];
+  const insights=solution ? findings(model,outcome,metrics,assessment,result.interpretation?.objective ?? objectiveLabel) : [];
   const pair={results:'results',constraints:'results',assessment:'debottleneck',debottleneck:'debottleneck',insights:'advisor',advisor:'advisor'};
   const panel=(key,title,children)=><Panel id={'optimization-'+key} title={title} open={open[pair[key]]} toggle={()=>toggle(pair[key])}>{children}</Panel>;
   const heads=['Label / Cell','Original','Optimized','Change'];
@@ -207,7 +223,7 @@ export default function AnalysisPanels({result,assessment,analysisStatus,primary
     </>)}
     {panel('debottleneck','Debottlenecking Analysis', assessment?.response?.length>1 || assessment?.coordinated?.length>1 ?
       <ResponseChart assessment={assessment} discrete={model?.variables.some(item=>item.type!=='continuous')}/> :
-      <p>{assessment?.reason || 'Verified relaxation results will appear here.'}</p>)}
+      <p>{assessment ? opportunity(assessment) : 'Verified relaxation results will appear here.'}</p>)}
     {panel('insights','Discover Insights',insights.length ? questions.map((question,i)=>
       <article key={question} className="discovery-item"><strong>{question}</strong><p>{insights[i]}</p></article>) : <p>Run optimization to generate insights.</p>)}
     {panel('advisor','AI Management Advisor', <>

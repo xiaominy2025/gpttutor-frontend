@@ -75,6 +75,13 @@ export function infeasibilityNote(metrics,management=false) {
     '.';
 }
 
+export const operationalResourceCategories = ['production capacity','labor capacity','labor availability','minimum inventory','maximum inventory'];
+
+export function constraintCategories(rows = []) {
+  return [...new Set(rows.filter(row=>row.kind==='constraint').map(row=>businessCondition(row).toLowerCase())
+    .filter(name=>operationalResourceCategories.includes(name)))];
+}
+
 export function advisorEvidence(result,assessment) {
   const { model,outcome,metrics }=result;
   const condition=row=>({name:businessCondition(row).slice(0,120),sheet:row.ref.sheet,cell:row.ref.cell,kind:row.kind});
@@ -87,7 +94,7 @@ export function advisorEvidence(result,assessment) {
     hasDiscreteDecisions:model.variables.some(item=>item.type!=='continuous'),
     originalFeasible:metrics.feasible, originalCalculatedObjective:outcome.baseline.objective,
     optimalObjective:outcome.optimized.objective,
-    improvement:metrics.feasible ? (model.direction==='minimize' ? -1 : 1)*(outcome.optimized.objective-outcome.baseline.objective) : null,
+    improvement:metrics.feasible ? (model.direction==='minimize' ? -1 : 1)*(sameValue(outcome.optimized.objective,outcome.baseline.objective) ? 0 : outcome.optimized.objective-outcome.baseline.objective) : null,
     violationCount:metrics.violations.length,
     violations:metrics.violations.slice(0,8).map(row=>({...condition(row),relation:row.relation,amount:row.amount,actual:row.actual,limit:row.limit,
       unit:laborHours.test(words(row.name)) ? 'hours' : undefined})),
@@ -104,6 +111,10 @@ export function advisorEvidence(result,assessment) {
     coordinatedObserved:assessment?.coordinatedObserved ?? null,
     individualSamples:selectedSamples(assessment?.response), coordinatedSamples:selectedSamples(assessment?.coordinated),
     assessmentLimitation:assessment?.reason ?? '',
+    assessmentStatus:assessment?.assessmentStatus,
+    configuredResourceCategories:constraintCategories(metrics.rows),
+    inventoryCarryover:result.interpretation?.inventoryCarryover === true,
+    inventoryCarryingCost:result.interpretation?.inventoryCarryingCost === true,
     bestIndividual:point(peak(assessment?.response)),
     bestCoordinated:point(peak(assessment?.coordinated)),
   };

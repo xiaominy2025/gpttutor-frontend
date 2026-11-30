@@ -5,6 +5,10 @@ import createGlpk from 'glpk.js/node';
 import { JSDOM } from 'jsdom';
 import { compileModel } from './model.js';
 import { solveModel } from './solver.js';
+import { analyze, explore } from './analysis.js';
+import { advisorEvidence } from './management.js';
+import { advisorInput } from './advisor-narrative.js';
+import { workbookInterpretation } from './workbook-interpretation.js';
 import { readWorkbook } from './workbook.js';
 
 globalThis.DOMParser = new JSDOM().window.DOMParser;
@@ -27,6 +31,18 @@ test('aggregate workbook matches an independent GLPK inventory-flow model', { sk
   });
   const actual = await solveModel(model);
   assert.equal(actual.status, 'optimal');
+
+  const interpretation=workbookInterpretation(sheets,model,{sheet:'Model',cell:'F112'},'Total');
+  assert.deepEqual(interpretation,{objective:'profit',inventoryCarryover:true,inventoryCarryingCost:true});
+  const metrics=analyze(model,actual);
+  const assessment=await explore(model,actual,metrics.rows,()=>assert.fail('candidate cap should prevent relaxation solves'));
+  assert.equal(assessment.assessmentStatus,'candidate_limit');
+  const prompt=JSON.parse(advisorInput({managementObjective:'How to plan production each quarter within constraints to maximize profit?',
+    objective:interpretation.objective,direction:model.direction,evidence:advisorEvidence({model,outcome:actual,metrics,interpretation},assessment)})[1].content);
+  assert.equal(prompt.evidence.planningRelationships.length,2);
+  assert.match(prompt.evidence.assessmentLimitation,/economic significance has not been established/);
+  assert.deepEqual(workbookInterpretation([{name:'Model',cells:{F112:{formula:'=F107-F102'}}}],model,
+    {sheet:'Model',cell:'F112'},'Total'),{objective:'Total',inventoryCarryover:false,inventoryCarryingCost:false});
 
   // Reference uses explicit production and ending-inventory variables.
   // All constants are read from the instructional inputs, never the compiled model.
