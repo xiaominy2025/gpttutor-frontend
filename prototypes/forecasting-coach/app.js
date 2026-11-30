@@ -241,12 +241,12 @@ function resetAdvisor() {
   by("advisor-text").textContent = "";
   by("advisor-run").disabled = false;
   by("advisor-run").removeAttribute("aria-busy");
-  if (mockAdvisorEnabled) {
+  if (mockAdvisorEnabled || hostedAdvisorEnabled) {
     by("advisor-run").hidden = false;
-    by("advisor-status").textContent = "Local mock preview. No provider call is made.";
-  } else if (hostedAdvisorEnabled) {
-    by("advisor-run").hidden = false;
-    by("advisor-status").textContent = "Generating sends the business challenge and a forecast summary to the AI provider.";
+    by("advisor-disclosure").hidden = false;
+    by("advisor-disclosure").textContent = mockAdvisorEnabled ? "Local preview. No data is sent to the AI provider." :
+      "Generation sends the business challenge and a forecast summary to the AI provider.";
+    by("advisor-status").textContent = "";
   }
 }
 

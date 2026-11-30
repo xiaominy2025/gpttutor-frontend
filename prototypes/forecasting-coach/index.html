@@ -93,8 +93,13 @@
         <div class="decision-actions">
         <details class="card" id="communicate-panel" open><summary><h2>Decide on Management Actions</h2></summary>
           <h3>Business Decision or Challenge</h3>
-          <label>What business decision or operational challenge will this forecast support?<textarea id="goal" rows="2" maxlength="250"></textarea></label>
-          <section class="advisor-status"><h3>AI Management Advisor</h3><p id="advisor-status" role="status">Unavailable in this preview. You can record your own actions below.</p><button id="advisor-run" class="icon-action" type="button" aria-label="Generate Management Insights" data-icon="advisor" hidden></button>
+          <label for="goal">What business decision or operational challenge will this forecast support?</label>
+          <div class="advisor-input-row">
+            <textarea id="goal" rows="2" maxlength="250"></textarea>
+            <button id="advisor-run" class="icon-action" type="button" aria-label="Generate Management Insights" aria-describedby="advisor-disclosure" data-icon="advisor" hidden></button>
+          </div>
+          <p id="advisor-disclosure" hidden></p>
+          <section class="advisor-status"><h3>AI Management Advisor</h3><p id="advisor-status" role="status">Unavailable in this preview. You can record your own actions below.</p>
             <div id="advisor-result" hidden><h4>AI Management Insight</h4><p id="advisor-text"></p></div>
           </section>
           <h3>Your Management Actions</h3>
