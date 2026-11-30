@@ -1,0 +1,251 @@
+{
+  "release": "scenario-enhanced-production-475295f-20261129",
+  "url": "https://www.engentlabs.com/scenario-analysis/",
+  "source": "475295f9518dbc328a940cfe90623e78f1572742",
+  "build": {
+    "mode": "scenario-production",
+    "base": "./",
+    "zipSha256": "fb4d856d095631be4fd58feaf537c79e2820ca03c183c6b590ab1c3fde8236fe",
+    "files": [
+      {
+        "path": "index.html",
+        "sha256": "70c41d6e0c034079b895645d7822c1a47051168e3382acb849923abafb79a403"
+      },
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+      },
+      {
+        "path": "assets/index-DdVyTKN6.css",
+        "sha256": "1667d06216fb14f5f32fc9ffba07d2160830c2f05f977f6f73d914504556b940"
+      },
+      {
+        "path": "assets/index-uu3N-4az.js",
+        "sha256": "fcf2d96c0e03d93dc979a0e0c9dae8a6c16791c22fff26cd163c69444f55d5e1"
+      }
+    ]
+  },
+  "published": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/index.html",
+    "version": "mCczvuQev6zoY3Yjt0mJC8qSlPUL7q44",
+    "etag": "\"dfb9d4423ef633d7f665a3a70c609dfd\"",
+    "writeId": "391f4955-e57c-4372-9d63-905ad2d50fbd",
+    "sha256": "70c41d6e0c034079b895645d7822c1a47051168e3382acb849923abafb79a403"
+  },
+  "assets": [
+    {
+      "path": "assets/engent-logo-13TNTF-a.png",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/assets/engent-logo-13TNTF-a.png",
+      "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+      "version": "1q5gp6nGM9ohE_BSOqEfOoul3Tw4lUMN",
+      "reused": true
+    },
+    {
+      "path": "assets/index-DdVyTKN6.css",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/assets/index-DdVyTKN6.css",
+      "sha256": "1667d06216fb14f5f32fc9ffba07d2160830c2f05f977f6f73d914504556b940",
+      "version": "Fc4X3JDhYSWWFLh.mx7w9XGqYbEjLMvR",
+      "reused": false
+    },
+    {
+      "path": "assets/index-uu3N-4az.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/assets/index-uu3N-4az.js",
+      "sha256": "fcf2d96c0e03d93dc979a0e0c9dae8a6c16791c22fff26cd163c69444f55d5e1",
+      "version": "P5YaWqPpIpFyfUPqWst4oSrrFX7.OzEm",
+      "reused": false
+    }
+  ],
+  "rollback": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/index.html",
+    "version": "pli2E3D6DNB.xT536QQbJ4q4o2Uio.Ro",
+    "etag": "\"0898d44a46d40613d014aa01097ce230\"",
+    "sha256": "abd428d40d236b532b0509922ac49d08f85848ad5c8b7542c098cf1f4faf5cb7",
+    "local": "rollback-index.html"
+  },
+  "invalidation": {
+    "id": "I2T83IBNFNJQOZSDB4U8TANBDM",
+    "status": "Completed",
+    "paths": [
+      "/scenario-analysis",
+      "/engent-release-a/scenario-analysis/*",
+      "/scenario-analysis/*"
+    ]
+  },
+  "runtime": {
+    "production": "6",
+    "alpha": "6",
+    "unchanged": true
+  },
+  "protectedAliases": {
+    "simulation-prod-api": {
+      "version": "3",
+      "revision": "735e6b47-4011-49de-8269-e5b41b8bd82e"
+    },
+    "optimization-prod-api": {
+      "version": "3",
+      "revision": "f62f3e40-3c3f-4955-813d-eb4220a440c7"
+    },
+    "scenario-prod-api": {
+      "version": "6",
+      "revision": "919f1d53-fdbd-48e2-803f-9c09821602a9"
+    },
+    "decisionnavigator-prod-api": {
+      "version": "8",
+      "revision": "40eaa894-457e-4658-b558-33a143b5001d"
+    },
+    "forecasting-prod-api": {
+      "version": "6",
+      "revision": "e6afd94e-4939-4e6f-8e29-c6dd988784a5"
+    },
+    "decisiontree-prod-api": {
+      "version": "6",
+      "revision": "12217af7-967f-45ee-8f54-bf86b80ecf6f"
+    },
+    "decisionprocess-prod-api": {
+      "version": "3",
+      "revision": "0522322a-acb7-4ea7-b652-38482ea26e78"
+    },
+    "engent-platform-prod-api": {
+      "version": "5",
+      "revision": "a495aed8-1f66-41dd-b6c8-5cafa5a410e6"
+    },
+    "scenario-alpha-api": {
+      "version": "6",
+      "revision": "ce1483a9-89f7-4e87-95d0-3d1dd76d5298"
+    },
+    "decisionnavigator-alpha-api": {
+      "version": "8",
+      "revision": "c91b7010-4687-42b3-8e47-c72d33a0d8a8"
+    },
+    "forecasting-alpha-api": {
+      "version": "13",
+      "revision": "6396b8a0-6e95-45d9-a32b-c078e9ec33c4"
+    }
+  },
+  "master": {
+    "production": {
+      "suspended": {
+        "BOOL": false
+      },
+      "revision": {
+        "N": "1"
+      }
+    },
+    "alpha": {
+      "revision": {
+        "N": "11"
+      },
+      "suspended": {
+        "BOOL": false
+      }
+    }
+  },
+  "distributionETag": "ENH1HSPANPHIK",
+  "protectedHtml": [
+    {
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/index.html",
+      "version": "80Tx4oRolpLb_faJ2yMcXBwilWCg1hAH",
+      "etag": "\"c610a10b6e42ed4db18f3871e2e2fbd2\"",
+      "sha256": "ad61b547ec9ccf9c56cc5ceeb98ace002ef89fece4ba4b396f3f709b478c382a"
+    },
+    {
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/forecasting/index.html",
+      "version": "nxcqomeP9YFrNpWO5OMzopKstbnJzOga",
+      "etag": "\"eb8c49a5d2267ec3c0884f1857309833\"",
+      "sha256": "4af14a5882e03851df7132b297fdbf7b925b501db54b077f2feccc2a3a3e9956"
+    },
+    {
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/process/index.html",
+      "version": "NK_AE5eowTt_9w13gcha5rwz5QoSbRmx",
+      "etag": "\"fad5de7bb53dd2a2274b1b98ae3eca2a\"",
+      "sha256": "920ce2f9ff43821a985103e1910f21aa227ee6741d9e4d235e92d21a5c260c71"
+    },
+    {
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/index.html",
+      "version": "L7WrzLRjhACtaXrg4NkuPrMzmSGDv6La",
+      "etag": "\"3f9ac230ad40cfb295a731115f4da0ce\"",
+      "sha256": "5a537f7563cb0910951d048acfc6f944d4dae883ff642d27020eb6a7e73056f6"
+    },
+    {
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/index.html",
+      "version": "Qf4JvkKsBAWwpRpwmMvulJwaFSjQTT7J",
+      "etag": "\"af43f87a5df863ff19493346ebf88b71\"",
+      "sha256": "81ff87d72ce699ad1a5425efa7e437e37165d78ea60054fe4f1f2eb023c8493d"
+    }
+  ],
+  "acceptance": {
+    "local": {
+      "hosted": false,
+      "source": "475295f9518dbc328a940cfe90623e78f1572742",
+      "paidCalls": 0,
+      "checks": [
+        "disjoint mapping/Undo/configuration",
+        "zoom",
+        "linked workbook correction/recalculation/stale gate",
+        "real OPFS handles with controlled picker: Save/overwrite/SaveAs/Open",
+        "embedded workbook bytes preserved",
+        "Production Home/Explore/Guest header",
+        "shared bootstrap then same-origin Advisor (synthetic reply, zero provider calls)",
+        "representative analytical insights",
+        "Excel download",
+        "PDF print path and report content",
+        "1440/1280/390 resize without overflow"
+      ],
+      "nativeOSDialogs": false,
+      "passed": true
+    },
+    "hosted": {
+      "hosted": true,
+      "source": "475295f9518dbc328a940cfe90623e78f1572742",
+      "paidCalls": 0,
+      "checks": [
+        "keyboard panel resizing and Restore Layout",
+        "disjoint mapping/Undo/configuration",
+        "zoom",
+        "linked workbook correction/recalculation/stale gate",
+        "real OPFS handles with controlled picker: Save/overwrite/SaveAs/Open",
+        "embedded workbook bytes preserved",
+        "Production Home/Explore/Guest header",
+        "shared bootstrap then same-origin Advisor (synthetic reply, zero provider calls)",
+        "representative analytical insights",
+        "Excel download",
+        "PDF print path and report content",
+        "1440/1280/390 resize without overflow"
+      ],
+      "nativeOSDialogs": false,
+      "passed": true
+    },
+    "allPublicHashes": true,
+    "alphaTestsReused": 143,
+    "paidCalls": 0,
+    "advisorWireContractUnchanged": true
+  },
+  "limits": [
+    "Native OS picker UI not separately driven; real OPFS handles with controlled picker responses were tested.",
+    "Original second workbook 227837eb remains unavailable; prior revised c47a6d41 compatibility evidence reused.",
+    "No new desktop Excel parity run."
+  ],
+  "writes": [
+    {
+      "service": "s3api",
+      "operation": "put-object",
+      "at": "2026-11-30T00:52:54.275Z"
+    },
+    {
+      "service": "s3api",
+      "operation": "put-object",
+      "at": "2026-11-30T00:52:57.378Z"
+    },
+    {
+      "service": "s3api",
+      "operation": "put-object",
+      "at": "2026-11-30T00:54:00.673Z"
+    },
+    {
+      "service": "cloudfront",
+      "operation": "create-invalidation",
+      "at": "2026-11-30T00:55:10.491Z"
+    }
+  ],
+  "backendChanges": false
+}
