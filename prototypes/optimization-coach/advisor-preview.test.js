@@ -160,3 +160,25 @@ test('repairs an omitted economic comparison only after validating the draft and
   const accepted=validateAdvice(draft('{{comparison}}'),optimal,strict)[0][1];
   assert.equal(accepted.match(/same 20%/g).length,1);
 });
+
+test('only verified planning-reference quantities are normalized',()=>{
+  const base=request('already-optimal');
+  const plan={...base,evidence:{...base.evidence,inventoryCarryover:true,planningQuarters:['Q1','Q2','Q3','Q4']}};
+  const statement='Coordinate production across 4 quarters. Carry inventory from Q1 into Q2.';
+  assert.throws(()=>validateAdvice(statement,base),{rule:'unreferenced_quantity',quantityKind:'period_reference'});
+  assert.match(validateAdvice(statement,plan)[0][1],/across the planning horizon.*from the first quarter into the second quarter/);
+  assert.match(validateAdvice('Use the 4-quarter planning horizon. {{bestOutcome}}',plan)[0][1],/Use the planning horizon.*100/);
+  for (const [text,kind] of [
+    ['Schedule production in Q5.','period_reference'],
+    ['Plan across 3 quarters.','period_reference'],
+    ['Plan in Q2.5.','period_reference'],
+    ['Raise profit by 5% across 4 quarters.','currency_scale_or_percent'],
+    ['Invest $4M in Q1.','currency_scale_or_percent'],
+    ['Produce 400 units in Q2.','other_number'],
+    ['Target an output of ٤٠٠ units in Q2.','other_number'],
+    ['Use SKU-12 alongside Q1 inventory.','other_number'],
+  ]) assert.throws(()=>validateAdvice(text,plan),{rule:'unreferenced_quantity',quantityKind:kind});
+  assert.throws(()=>validateAdvice('Q1 labor is the only bottleneck.',{...plan,evidence:{...plan.evidence,classification:'multiple'}}),
+    {rule:'bottleneck_classification'});
+  assert.throws(()=>validateAdvice('The original plan is infeasible in Q1.',plan),{rule:'original_feasibility'});
+});

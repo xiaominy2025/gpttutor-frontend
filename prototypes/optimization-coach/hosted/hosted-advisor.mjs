@@ -99,6 +99,8 @@ export function createHostedAdvisor({ apiId, origin, enabled, provider, admissio
           requestId,
           category: error.category === 'facts' ? 'facts' : 'format',
           rule: rules.has(error.rule) ? error.rule : 'unexpected',
+          ...(['currency_scale_or_percent','period_reference','other_number'].includes(error.quantityKind) ?
+            { quantityKind:error.quantityKind } : {}),
         }));
       }
       if (!narrative) {

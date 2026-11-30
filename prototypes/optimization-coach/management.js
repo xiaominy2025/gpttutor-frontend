@@ -115,6 +115,7 @@ export function advisorEvidence(result,assessment) {
     configuredResourceCategories:constraintCategories(metrics.rows),
     inventoryCarryover:result.interpretation?.inventoryCarryover === true,
     inventoryCarryingCost:result.interpretation?.inventoryCarryingCost === true,
+    planningQuarters:result.interpretation?.quarters,
     bestIndividual:point(peak(assessment?.response)),
     bestCoordinated:point(peak(assessment?.coordinated)),
   };

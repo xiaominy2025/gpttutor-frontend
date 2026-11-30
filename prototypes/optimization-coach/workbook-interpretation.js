@@ -20,6 +20,13 @@ export function workbookInterpretation(sheets, model, objectiveRef, objectiveLab
   const semantics = (!original || /^total$/i.test(original)) && verifiedProfit ? 'profit' : original;
   const variables = new Set(model.variables.filter(variable=>variable.sheet===objectiveRef.sheet).map(variable=>variable.cell));
   const linked = new Set();
+  const quarterLinks = new Set();
+  const quarter = (ref, header) => {
+    const [,column,row] = /^([A-Z]+)(\d+)$/.exec(ref);
+    for (let r=Number(row)-1; r>Math.max(0,Number(row)-5); r--) {
+      if (header.test(label(cells['A'+r]))) return /^Q([1-4])$/i.exec(label(cells[column+r]))?.[1];
+    }
+  };
   for (const [ref,cell] of Object.entries(cells)) {
     if (!address.test(ref) || !tagged(ref,/^ending inventory$/i)) continue;
     const flow = /^([A-Z]+\d+)\+([A-Z]+\d+)-([A-Z]+\d+)$/.exec(compact(cell));
@@ -32,6 +39,11 @@ export function workbookInterpretation(sheets, model, objectiveRef, objectiveLab
         !tagged(begin,/^beginning inventory$/i) || !tagged(demand,/^(?:units? demanded|demand)$/i) ||
         !address.test(previous) || previous.match(/^[A-Z]+/)[0]===period ||
         !tagged(previous,/^ending inventory$/i) || !cells[previous]?.formula) continue;
+    const currentQuarter = quarter(production,/^(?:units? produced|production quantities)$/i);
+    const previousQuarter = quarter(previous,/^ending inventory$/i);
+    if (currentQuarter && previousQuarter && Number(currentQuarter)===Number(previousQuarter)+1) {
+      quarterLinks.add(Number(currentQuarter));
+    }
     linked.add(ref+'+'+begin);
     linked.add(begin+'+'+ref);
   }
@@ -39,5 +51,14 @@ export function workbookInterpretation(sheets, model, objectiveRef, objectiveLab
     const average=/^\(([A-Z]+\d+\+[A-Z]+\d+)\)\/2\*[A-Z]+\d+$/.exec(compact(cell));
     return average && linked.has(average[1]) && tagged(cost,/^(?:(?:quarterly|total) )?inventory (?:carrying )?costs?$/i);
   });
-  return {objective:semantics, inventoryCarryover:linked.size>0, inventoryCarryingCost:carryingCost};
+  const productionHeader = /^(?:units? produced|production quantities)$/i;
+  const decisionQuarters = new Set([...variables].map(ref=>quarter(ref,productionHeader)));
+  const quarters = [];
+  for (let q=2; q<=4 && quarterLinks.has(q); q++) {
+    if (q===2) quarters.push('Q1');
+    quarters.push('Q'+q);
+  }
+  return {objective:semantics, inventoryCarryover:linked.size>0, inventoryCarryingCost:carryingCost,
+    quarters:model.variables.length===variables.size && quarters.length===decisionQuarters.size &&
+      quarters.every((_,index)=>decisionQuarters.has(String(index+1))) ? quarters : []};
 }

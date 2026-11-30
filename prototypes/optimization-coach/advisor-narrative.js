@@ -103,8 +103,24 @@ export function validateAdvice(text,request,{requireEconomicAnchor=false,repairM
     .replace(/:[ \t]+the modeled result from improving that constraint alone is[ \t]+(?=\{\{oneLimit\}\})/gi,'. ')
     .replace(/(^|(?<=[.!?}])\s+)[^.!?{}\n]{1,70} (?:has|retains) (?:unused|spare) capacity[ \t]+(\{\{availableCapacity\}\}), so ([a-z])/gi,
       (_,start,marker,next)=>start+marker+' '+next.toUpperCase());
+  const quarters=request.evidence.planningQuarters;
+  if (request.evidence.inventoryCarryover === true && Array.isArray(quarters) &&
+      quarters.length>=2 && quarters.length<=4 && quarters.every((label,index)=>label==='Q'+(index+1))) {
+    const ordinals=['first','second','third','fourth'];
+    content=content.replace(/\bQ([1-4])\b(?![.,]\d)/gi,(token,number)=>
+      Number(number)<=quarters.length ? 'the '+ordinals[Number(number)-1]+' quarter' : token)
+      .replace(/\b(across|over|throughout) ([2-4]) quarters\b/gi,(phrase,preposition,number)=>
+        Number(number)===quarters.length ? preposition+' the planning horizon' : phrase)
+      .replace(/\b([2-4])-quarter planning horizon\b/gi,(phrase,number)=>
+        Number(number)===quarters.length ? 'planning horizon' : phrase);
+  }
   const unmarked=content.replace(/\{\{[A-Za-z]+\}\}/g,'');
-  if (/[0-9%$€£¥]|\b(?:dollars|euros|million|billion|percent)\b/i.test(unmarked)) throw advisorError('facts','unreferenced_quantity');
+  if (/[\p{N}%$€£¥]|\b(?:dollars|euros|million|billion|percent)\b/iu.test(unmarked)) {
+    const error=advisorError('facts','unreferenced_quantity');
+    error.quantityKind = /[%$€£¥]|\b(?:dollars|euros|million|billion|percent)\b/i.test(unmarked) ? 'currency_scale_or_percent' :
+      /\bQ\d+\b|\b\d+[ -]quarters?\b/i.test(unmarked) ? 'period_reference' : 'other_number';
+    throw error;
+  }
   checkAdvisorProse(unmarked,request.evidence);
   if (!/\p{L}/u.test(unmarked)) throw advisorError('format','narrative');
   const used=new Set();
