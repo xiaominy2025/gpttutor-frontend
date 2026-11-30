@@ -150,8 +150,9 @@
 .seasonal-insights span { display: block; overflow-wrap: anywhere; }
 .advisor-input-row { display: flex; align-items: center; gap: .6rem; }
 .advisor-input-row #goal { flex: 1; margin: 0; }
-#advisor-disclosure { margin: .35rem 0 0; color: #425a68; font-size: .8125rem; }
-#advisor-result h4 { margin-bottom: .2rem; }
+#communicate-panel label { font-weight: 400; }
+.advisor-question { margin-bottom: .4rem; }
+.advisor-question label { display: inline; }
 #advisor-text { white-space: pre-line; overflow-wrap: anywhere; }
 
 .upload-actions { column-gap: 1.5rem; }

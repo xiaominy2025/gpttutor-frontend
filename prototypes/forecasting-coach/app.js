@@ -37,6 +37,8 @@ const productionPlatform = import.meta.env.PROD &&
 const hostedAdvisorEnabled = (alphaPlatform && import.meta.env.MODE === "advisor-alpha") ||
   (productionPlatform && import.meta.env.MODE === "advisor-production");
 const horizons = { ...defaultHorizons };
+const advisorDisclosure = mockAdvisorEnabled ? "Local preview. No data is sent to the AI provider." :
+  "Generation sends the business challenge and a forecast summary to the AI provider.";
 
 function element(type, content) {
   const node = document.createElement(type);
@@ -45,6 +47,7 @@ function element(type, content) {
 }
 
 const definitions = {
+  "AI data sharing": advisorDisclosure,
   "Historical Tests (n)": "The number of past forecasts compared against actual observations at the same lead time.",
   "Evidence categories": "Engent Labs exploratory screening conventions for two-sided p-values, not conventional statistical standards. Very Strong: below 0.05. Strong: 0.05 to below 0.15. Modest: 0.15 to below 0.30. Weak: 0.30 or higher. These categories help identify patterns worth investigating. They do not measure the size of a trend, forecast accuracy, or the probability that a trend is true or will continue.",
   "Seasonal Indices": "An index of 1.00 represents the underlying trend. Above 1.00 is higher than trend, and below 1.00 is lower than trend. Indices are estimated from historical observations using centered moving averages and ratios for each period.",
@@ -243,9 +246,8 @@ function resetAdvisor() {
   by("advisor-run").removeAttribute("aria-busy");
   if (mockAdvisorEnabled || hostedAdvisorEnabled) {
     by("advisor-run").hidden = false;
-    by("advisor-disclosure").hidden = false;
-    by("advisor-disclosure").textContent = mockAdvisorEnabled ? "Local preview. No data is sent to the AI provider." :
-      "Generation sends the business challenge and a forecast summary to the AI provider.";
+    by("advisor-privacy").hidden = false;
+    by("advisor-disclosure").textContent = advisorDisclosure;
     by("advisor-status").textContent = "";
   }
 }
