@@ -3,6 +3,7 @@ import "./style.css";
 import { coordinate, methods, movingWindows, planningScenarios } from "./engine.js";
 import { businessPatterns, evidenceCategory } from "./trend-evidence.js";
 import { calculateRun, methodWorksheet, worksheetNames } from "./method-results.js";
+import { projectFileTypes, writeLocalProject } from "./local-project-save.js";
 import { compareValues, describeSeason, months, regressionChange } from "./interpretation.js";
 import { conversions, convertFrequency, detectFrequency, frequencies } from "./frequency.js";
 import { readSeries, resultWorkbook } from "./excel.js";
@@ -24,6 +25,7 @@ let workbook, report, history, workspaceSeries, workbookRead = 0, projectRead = 
 let manualWindow, sourceName, dirty = false;
 let timelineSelection;
 let advisorRequest, currentAdvice, sourceWorkbookBytes;
+let projectHandle = null, projectBusy = false, projectEdit = 0;
 const completedRuns = new Map();
 const mockAdvisorEnabled = import.meta.env.DEV && import.meta.env.MODE === "advisor-mock" && location.hostname === "127.0.0.1";
 const alphaPlatform = import.meta.env.PROD &&
@@ -139,6 +141,7 @@ const icons = {
   forecast: "M3 3v17h18M7 15l4-4 3 2 6-7m-5 0h5v5",
   export: "M6 3h8l4 4v14H6Zm8 0v5h4M9 11h6v6H9Zm0 3h6m-3-3v6",
   pdf: "M6 3h8l4 4v14H6Zm8 0v5h4M9 12h6m-6 3h6m-6 3h4",
+  saveAs: "M12 3H4v18h16v-8M8 21v-7h6m0-6 5-5 2 2-5 5h-2z",
   plus: "M12 5v14M5 12h14",
   minus: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12h8",
   restore: "M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6M8 8h8v8H8Z",
@@ -913,6 +916,7 @@ function warnOnLeave(event) {
 }
 
 function setDirty(value, message = value ? "Unsaved changes" : "Untitled project") {
+  if (value) projectEdit++;
   if (value !== dirty) {
     window[value ? "addEventListener" : "removeEventListener"]("beforeunload", warnOnLeave);
     dirty = value;
@@ -930,6 +934,7 @@ function confirmDiscard() {
 }
 
 function clearProject() {
+  projectHandle = null;
   for (const id of ["upload-panel", "goal-panel", "approach-panel"]) by(id).open = true;
   workspaceLayout.reset();
   workbook = history = sourceName = manualWindow = timelineSelection = undefined;
@@ -996,25 +1001,39 @@ by("project-new").addEventListener("click", () => {
   setDirty(false);
 });
 
-by("project-save").addEventListener("click", () => {
+function setProjectBusy(busy) {
+  projectBusy = busy;
+  for (const id of ["project-new", "project-open", "project-save", "project-save-as"]) by(id).disabled = busy;
+}
+
+async function saveProject(saveAs) {
+  if (projectBusy) return;
+  setProjectBusy(true);
+  const edit = projectEdit;
   try {
     const project = projectSnapshot();
     validateProject(project);
     const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
     if (blob.size > projectSizeLimit) throw Error("This project exceeds the 2 MB JSON limit.");
     const filename = projectFilename(project.data?.worksheet);
-    download(blob, filename);
+    const result = await writeLocalProject({ blob, name: filename, handle: projectHandle, saveAs,
+      picker: window.showSaveFilePicker?.bind(window), download });
+    if (!result) return;
+    projectHandle = result.handle;
     projectError();
-    setDirty(false, "Download started: " + filename);
+    if (edit === projectEdit) setDirty(false, (result.downloaded ? "Download started: " : "Saved: ") + result.name);
   } catch (error) {
-    projectError("Could not save the project. " + error.message);
+    const permission = ["NotAllowedError", "SecurityError", "NotFoundError"].includes(error?.name);
+    projectError(permission ? "This file could not be written. Try Save As to choose a writable location." :
+      "Could not save the project. " + error.message);
+  } finally {
+    setProjectBusy(false);
   }
-});
+}
+by("project-save").addEventListener("click", () => saveProject(false));
+by("project-save-as").addEventListener("click", () => saveProject(true));
 
-by("project-open").addEventListener("click", () => by("project-file").click());
-by("project-file").addEventListener("change", async () => {
-  const file = by("project-file").files[0];
-  by("project-file").value = "";
+async function openProjectFile(file, handle = null) {
   if (!file) return;
   const read = ++projectRead;
   const currentWorkbookRead = workbookRead;
@@ -1063,10 +1082,31 @@ by("project-file").addEventListener("change", async () => {
       by("export-pdf").disabled = false;
     } else if (project.completedRuns === undefined && workspaceSeries) generateForecast();
     projectError();
+    projectHandle = handle;
     setDirty(false, "Opened " + file.name);
   } catch (error) {
     if (read === projectRead) projectError("Could not open the project. " + error.message);
   }
+}
+by("project-open").addEventListener("click", async () => {
+  if (!window.showOpenFilePicker) { by("project-file").click(); return; }
+  setProjectBusy(true);
+  try {
+    const [handle] = await window.showOpenFilePicker({ multiple: false, types: projectFileTypes });
+    if (handle) await openProjectFile(await handle.getFile(), handle);
+  } catch (error) {
+    if (error?.name !== "AbortError") projectError("Could not open the project. " + error.message);
+  } finally {
+    setProjectBusy(false);
+  }
+});
+by("project-file").addEventListener("change", async () => {
+  const file = by("project-file").files[0];
+  by("project-file").value = "";
+  if (projectBusy || !file) return;
+  setProjectBusy(true);
+  try { await openProjectFile(file); }
+  finally { setProjectBusy(false); }
 });
 
 by("export").addEventListener("click", async () => {
