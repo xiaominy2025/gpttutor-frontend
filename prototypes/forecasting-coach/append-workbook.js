@@ -68,7 +68,10 @@ export function appendWorkbookAnalysis(bytes, analysis) {
   }
   for (const sheet of analysis.worksheets) {
     let name = sheet.name;
-    for (let i = 2; names.has(name.toLowerCase()); i++) name = sheet.name + " (" + i + ")";
+    for (let i = 2; names.has(name.toLowerCase()); i++) {
+      const suffix = " (" + i + ")";
+      name = sheet.name.slice(0, 31 - suffix.length) + suffix;
+    }
     names.add(name.toLowerCase());
     while (parts["xl/worksheets/sheet" + next + ".xml"] || relIds.has("rIdForecastReport" + next)) next++;
     const id = "rIdForecastReport" + next;

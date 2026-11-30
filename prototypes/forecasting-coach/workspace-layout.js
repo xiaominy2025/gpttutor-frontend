@@ -55,7 +55,7 @@ export function setupWorkspaceLayout(by) {
     zoomIn.disabled = zoom === 150;
   }
 
-  const tableViewport = () => preview.querySelector(".preview-grid");
+  const tableViewport = () => preview.querySelector("#preview-body:not([hidden]) .preview-grid, #method-sheet-body:not([hidden]) .preview-grid");
   function setDivider(left) {
     const { width } = dimensions();
     share = clamp(left, minimumConfiguration, Math.max(minimumConfiguration, width - gap - minimumTable)) / width;

@@ -28,6 +28,7 @@ function copyContent(source) {
 
 function forecastTable({ analysis, method, cadence }) {
   const table = node("table");
+  table.className = "forecast-series";
   const values = analysis.predictions[method];
   const scenarios = planningScenarios(values, analysis.leadScores ?? []);
   const ranges = scenarios.some(Boolean);

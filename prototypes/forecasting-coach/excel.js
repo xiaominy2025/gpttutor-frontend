@@ -45,31 +45,43 @@ export function readSeries(sheet, dateColumn, valueColumn, cadence, firstRow = 2
 }
 
 import { methods, nextTime, planningScenarios } from "./engine.js";
+import { methodWorksheet, worksheetNames } from "./method-results.js";
 
 export function resultWorkbook(Excel, result, points, method, goal, cadence, window, unit, headings, context = {}) {
-  const workbook = context.original ?? new Excel.Workbook();
+  const workbook = context.original ?? context.workbook ?? new Excel.Workbook();
   const added = [];
-  function addSheet(name) {
+  function addSheet(name, scoped = true) {
+    if (context.additionalMethod && scoped) name = ({ moving: "MA", trend: "LR", seasonal: "SF" })[method] + " " + name;
+    name = name.slice(0, 31);
     let candidate = name;
     for (let suffix = 2; workbook.worksheets.some(sheet => sheet.name.toLowerCase() === candidate.toLowerCase()); suffix++) {
-      candidate = name + " (" + suffix + ")";
+      const ending = " (" + suffix + ")";
+      candidate = name.slice(0, 31 - ending.length) + ending;
     }
     const sheet = workbook.addWorksheet(candidate);
     added.push(sheet);
     return sheet;
   }
-  const series = addSheet("Series");
+  const series = context.additionalMethod ? null : addSheet("Series");
   const time = headings?.time ?? "Time";
   const target = headings?.target ?? "Value";
   const values = result.predictions[method];
   const scenarios = planningScenarios(values, result.leadScores ?? []);
   const hasPlanning = scenarios.some(Boolean);
-  series.addRow([time, target + " · historical actual", target + " · future forecast (base)",
-    ...(hasPlanning ? ["Illustrative planning low", "Illustrative planning high"] : [])]);
-  series.getColumn(1).numFmt = "yyyy-mm-dd";
-  if (cadence === "periods") series.getColumn(1).numFmt = "0";
-  points.forEach(point => series.addRow([point.time, point.value]));
-  result.future.forEach((time, i) => series.addRow([time, null, values[i], scenarios[i]?.low ?? null, scenarios[i]?.high ?? null]));
+  const timeFormat = cadence === "periods" ? "0" : "yyyy-mm-dd";
+  if (series) {
+    series.addRow([time, target + " · historical actual", target + " · future forecast (base)",
+      ...(hasPlanning ? ["Illustrative planning low", "Illustrative planning high"] : [])]);
+    series.getColumn(1).numFmt = timeFormat;
+    points.forEach(point => series.addRow([point.time, point.value]));
+    result.future.forEach((time, i) => series.addRow([time, null, values[i], scenarios[i]?.low ?? null, scenarios[i]?.high ?? null]));
+  }
+  if (context.run) {
+    const sheet = addSheet(worksheetNames[method], false);
+    const { headers, rows } = methodWorksheet(context.run);
+    sheet.addRows([headers, ...rows]);
+    sheet.getColumn(1).numFmt = timeFormat;
+  }
   const setup = addSheet("Analysis");
   [
     ["Goal", goal], ["Units", unit], ["Cadence", cadence], ["Horizon", result.future.length], ["Method", methods[method]],
@@ -82,16 +94,16 @@ export function resultWorkbook(Excel, result, points, method, goal, cadence, win
     ["Seasonal cycle", method === "seasonal" ? "12 months" : null],
     ["Planning estimates", hasPlanning ? "Base is the forecast. Low and high use historical MAE at the matching lead. No probabilities are assigned." : null]
   ].filter(([, value]) => value != null && value !== "").forEach(row => setup.addRow(row));
-  if (context.history && context.aggregation) {
+  if (context.history && context.aggregation && !context.additionalMethod) {
     const historical = addSheet("Selected historical data");
     historical.addRows([[time, target], ...context.history.map(point => [point.time, point.value])]);
     if (context.history[0]?.time instanceof Date) historical.getColumn(1).numFmt = "yyyy-mm-dd";
   }
-  if (context.fitted?.length) {
+  if (context.fitted?.length && !context.additionalMethod) {
     const fitted = addSheet("Historical fitted values");
     fitted.addRows([[time, "Historical actual", "In-sample fitted value"],
       ...points.map((point, i) => [point.time, point.value, context.fitted[i]])]);
-    fitted.getColumn(1).numFmt = series.getColumn(1).numFmt;
+    fitted.getColumn(1).numFmt = timeFormat;
   }
   if (method === "trend") {
     const runs = result.runs;

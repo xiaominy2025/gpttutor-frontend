@@ -56,14 +56,16 @@
     <div id="workspace-divider" role="separator" aria-label="Adjust configuration and data width" aria-orientation="vertical"
       aria-controls="preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40" tabindex="0" hidden></div>
     <div class="results">
-      <details class="card" id="preview" hidden><summary>Show Data Table</summary>
+      <details class="card" id="preview" hidden><summary>Data &amp; Results</summary>
         <div class="table-tools" role="group" aria-label="Data table display">
           <button type="button" class="icon-action" id="zoom-out" aria-label="Zoom out data table" data-icon="minus"></button>
           <output id="table-zoom" aria-label="Current data table zoom">100%</output>
           <button type="button" class="icon-action" id="zoom-in" aria-label="Zoom in data table" data-icon="plus"></button>
           <button type="button" class="icon-action" id="restore-layout" aria-label="Restore Layout" data-tooltip="Restore default data panel size and divider" data-icon="restore" disabled></button>
         </div>
+        <label class="worksheet-choice" id="worksheet-choice" hidden>Worksheet<select id="result-sheet"></select></label>
         <div id="preview-body"></div>
+        <div id="method-sheet-body" hidden></div>
         <button type="button" id="resize-data-panel" aria-label="Resize data panel" data-tooltip="Resize data panel (drag or use arrow keys)" data-icon="corner"></button>
       </details>
       <details class="card" id="patterns" hidden open><summary>Explore Historical Data</summary><div id="history-chart"></div>

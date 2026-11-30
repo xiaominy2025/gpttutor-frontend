@@ -169,6 +169,34 @@
 .table-tools button { width: 34px; height: 34px; }
 .table-tools output { min-inline-size: 3em; text-align: center; font: 600 .8rem system-ui,sans-serif; }
 .preview-grid table { zoom: var(--table-zoom, 1); }
+:root {
+  --series-time: #dceff8;
+  --series-observed: #e4f4ef;
+  --series-forecast: #ede1f7;
+  --series-observed-ink: #087167;
+  --series-forecast-ink: #674194;
+}
+:is(.historical-series, .forecast-series) :is(th, td):first-child { background: var(--series-time); }
+.historical-series :is(th, td):not(:first-child), .semantic-observed-key { background: var(--series-observed); }
+.forecast-series :is(th, td):not(:first-child) { background: var(--series-forecast); }
+.worksheet-choice { max-inline-size: 16rem; margin-block: .65rem; }
+.method-series table { min-width: 100%; }
+.method-series :is(th, td) { min-inline-size: 8rem; }
+.method-series [data-series="time"] { background: var(--series-time); }
+.method-series [data-series="observed"] { background: var(--series-observed); }
+.method-series [data-series="forecast"] { background: var(--series-forecast); }
+.semantic-time-key { background: var(--series-time); }
+:is(.semantic-time-key, .semantic-observed-key) { padding: .12rem .35rem; border-radius: 4px; }
+.legend :is(.semantic-actual-line, .semantic-forecast-line)::before {
+  content: ""; display: inline-block; width: 1.15em; border-top: 2px solid var(--series-observed-ink);
+  margin-inline-end: .35em; vertical-align: middle;
+}
+.legend .semantic-forecast-line::before { border-top: 2px dashed var(--series-forecast-ink); }
+.chart .historical-line { stroke: var(--series-observed-ink); }
+.chart .forecast-line, .chart .forecast-divider { stroke: var(--series-forecast-ink); }
+.chart .forecast-region { fill: var(--series-forecast); fill-opacity: .55; }
+.chart .timeline-marker[data-kind="forecast"] { fill: var(--series-forecast-ink); }
+.chart :is(.historical-marker, .timeline-marker[data-kind="actual"]) { fill: var(--series-observed-ink); }
 #workspace-divider, #resize-data-panel { display: none; }
 @media (min-width: 821px) {
   .workspace {

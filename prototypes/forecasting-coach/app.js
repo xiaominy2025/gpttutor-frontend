@@ -1,7 +1,8 @@
 import Excel from "exceljs/dist/exceljs.min.js";
 import "./style.css";
-import { coordinate, forecast, linearFit, methods, movingWindows, planningScenarios } from "./engine.js";
-import { businessPatterns, evidenceCategory, regressionEvidence } from "./trend-evidence.js";
+import { coordinate, methods, movingWindows, planningScenarios } from "./engine.js";
+import { businessPatterns, evidenceCategory } from "./trend-evidence.js";
+import { calculateRun, methodWorksheet, worksheetNames } from "./method-results.js";
 import { compareValues, describeSeason, months, regressionChange } from "./interpretation.js";
 import { conversions, convertFrequency, detectFrequency, frequencies } from "./frequency.js";
 import { readSeries, resultWorkbook } from "./excel.js";
@@ -23,6 +24,7 @@ let workbook, report, history, workspaceSeries, workbookRead = 0, projectRead = 
 let manualWindow, sourceName, dirty = false;
 let timelineSelection;
 let advisorRequest, currentAdvice, sourceWorkbookBytes;
+const completedRuns = new Map();
 const mockAdvisorEnabled = import.meta.env.DEV && import.meta.env.MODE === "advisor-mock" && location.hostname === "127.0.0.1";
 const alphaPlatform = import.meta.env.PROD &&
   ["alpha-workspace", "advisor-alpha"].includes(import.meta.env.MODE) &&
@@ -205,6 +207,8 @@ function table(headers, rows, numericColumns = []) {
 }
 
 function invalidate() {
+  completedRuns.clear();
+  updateWorksheet("original");
   resetAdvisor();
   report = undefined;
   by("results").hidden = true;
@@ -236,6 +240,42 @@ function selectedSeries() {
   return readSeries(currentSheet(), +by("date").value, +by("target").value, "auto", +by("row").value);
 }
 
+function updateWorksheet(selected = by("result-sheet").value) {
+  const original = by("preview-body");
+  const methodBody = by("method-sheet-body");
+  const views = [...(original.querySelector(".preview-grid") ? [["original", "Original Data"]] : []),
+    ...Object.entries(worksheetNames).filter(([method]) => completedRuns.has(method))];
+  options("result-sheet", views, views.some(([value]) => value === selected) ? selected : views[0]?.[0]);
+  by("worksheet-choice").hidden = !views.length;
+  const run = completedRuns.get(by("result-sheet").value);
+  original.hidden = Boolean(run);
+  methodBody.hidden = !run;
+  if (!run) {
+    methodBody.replaceChildren();
+    return;
+  }
+  const { headers, rows, forecastColumn, hasPlanning } = methodWorksheet(run);
+  const unit = run.unit || run.headings.target.match(/\(([^()]+)\)|\[([^\]]+)\]/)?.slice(1).find(Boolean) || "as recorded";
+  const description = [
+    worksheetNames[run.method], frequencies[run.cadence], `Horizon: ${run.horizon}`, `Units: ${unit}`,
+    run.method === "moving" && `Window: ${run.window} periods`, run.method === "seasonal" && "Cycle: 12 months"
+  ].filter(Boolean).join(" · ");
+  const grid = table(headers, rows.map(([time, ...values]) => [timeLabel(time), ...values.map(value =>
+    Number.isFinite(value) ? format(value) : "")]), headers.slice(1).map((_, i) => i + 1));
+  grid.classList.add("preview-grid", "method-series");
+  grid.tabIndex = 0;
+  grid.setAttribute("role", "region");
+  grid.setAttribute("aria-label", worksheetNames[run.method] + " worksheet");
+  for (const row of grid.querySelectorAll("tr")) {
+    for (const [i, cell] of [...row.cells].entries()) {
+      cell.dataset.series = i === 0 ? "time" : i === 1 ? "observed" : i >= forecastColumn ? "forecast" : "calculated";
+    }
+  }
+  methodBody.replaceChildren(element("p", description), grid);
+  if (hasPlanning) methodBody.append(help("Planning Scenarios", "Illustrative MAE-based planning estimates"));
+}
+by("result-sheet").addEventListener("change", () => updateWorksheet());
+
 function preview() {
   invalidate();
   timelineSelection = undefined;
@@ -247,7 +287,15 @@ function preview() {
     const { points, cached } = selectedSeries();
     const { time, target } = selectedHeadings();
     const grid = table([time, target], points.map(p => [timeLabel(p.time), format(p.value)]), [1]);
-    grid.classList.add("preview-grid");
+    grid.classList.add("preview-grid", "historical-series");
+    const key = element("p");
+    key.className = "legend";
+    const timeKey = element("span", "Time / date");
+    timeKey.className = "semantic-time-key";
+    const observedKey = element("span", "Historical observations");
+    observedKey.className = "semantic-observed-key";
+    key.append(timeKey, " · ", observedKey);
+    grid.prepend(key);
     grid.tabIndex = 0;
     grid.setAttribute("role", "region");
     grid.setAttribute("aria-label", "Imported observations");
@@ -272,6 +320,7 @@ function preview() {
     by("preview-body").replaceChildren(element("p", error.message));
   }
   updateSettings();
+  updateWorksheet("original");
 }
 
 function columns() {
@@ -351,7 +400,6 @@ by("sheet").addEventListener("change", () => { columns(); setDirty(true); });
 for (const id of ["date", "target", "row"]) by(id).addEventListener("input", preview);
 
 by("unit").addEventListener("input", () => {
-  invalidate();
   if (history) renderHistory(history.points);
 });
 by("goal").addEventListener("input", resetAdvisor);
@@ -391,7 +439,6 @@ by("advisor-run").addEventListener("click", async () => {
 });
 for (const id of ["cadence", "aggregation", "approach", "horizon", "window-mode", "window"]) {
   by(id).addEventListener("input", () => {
-    const hadForecast = Boolean(report);
     if (id === "window") manualWindow = Number(by("window").value);
     if (id === "cadence") {
       by("aggregation").value = "";
@@ -399,9 +446,8 @@ for (const id of ["cadence", "aggregation", "approach", "horizon", "window-mode"
     }
     if (id === "horizon") horizons[by("approach").value] = by("horizon").value;
     if (id === "approach") by("horizon").value = horizons[by("approach").value] ?? 6;
-    invalidate();
+    if (id === "cadence" || id === "aggregation") invalidate();
     updateSettings();
-    if (hadForecast && !by("run").disabled) generateForecast();
   });
 }
 
@@ -606,8 +652,16 @@ function drawChart(points, future, predictions, headings, unit, target = "chart"
   const y = value => bottom - (value - lo + span * .07) / (span * 1.14) * (bottom - top);
   const line = (values, i = 0) => values.map((value, j) => `${x(i + j)},${y(value)}`).join(" ");
   const ticks = Array.from({ length: 5 }, (_, i) => lo + (hi - lo) * i / 4).filter((value, i, ticks) => !i || value !== ticks[i - 1]);
-  const legend = element("p", `${headings.target} by ${headings.time} · Actual (solid)${future.length ? " · Forecast (dashed)" : ""}${unit && unit !== headings.target ? " · " + unit : ""}`);
+  const legend = element("p", `${headings.target} by ${headings.time}${unit && unit !== headings.target ? " · " + unit : ""} · `);
   legend.className = "legend";
+  const actualKey = element("span", "Historical observations (solid)");
+  actualKey.className = "semantic-actual-line";
+  legend.append(actualKey);
+  if (future.length) {
+    const forecastKey = element("span", "Forecast period (dashed)");
+    forecastKey.className = "semantic-forecast-line";
+    legend.append(" · ", forecastKey);
+  }
   const plot = element("div");
   container.replaceChildren(legend, plot);
   let previousWidth;
@@ -620,7 +674,6 @@ function drawChart(points, future, predictions, headings, unit, target = "chart"
     const actual = index < before.length;
     marker.setAttribute("cx", x(index));
     marker.setAttribute("cy", y(all[index]));
-    marker.setAttribute("fill", actual ? "#1c526b" : "#087167");
     marker.dataset.kind = actual ? "actual" : "forecast";
     marker.dataset.index = index + 1;
   }
@@ -631,17 +684,17 @@ function drawChart(points, future, predictions, headings, unit, target = "chart"
     right = width - 16;
     const divider = future.length ? (x(before.length - 1) + x(before.length)) / 2 : right;
     plot.innerHTML = `<svg class="chart" viewBox="0 0 ${width} 210" role="img" aria-label="${future.length ? "Historical actuals and projected forecast across time" : "Historical observations across time"}">
-      ${future.length ? `<rect x="${divider}" y="${top}" width="${right - divider}" height="${bottom - top}" fill="#e4f4ef"/>
-      <line x1="${divider}" y1="${top}" x2="${divider}" y2="${bottom}" stroke="#6e9c99" stroke-dasharray="3 5"/>` : ""}
+      ${future.length ? `<rect class="forecast-region" x="${divider}" y="${top}" width="${right - divider}" height="${bottom - top}"/>
+      <line class="forecast-divider" x1="${divider}" y1="${top}" x2="${divider}" y2="${bottom}" stroke-dasharray="3 5"/>` : ""}
       ${ticks.map(value => {
         const label = formatDisplayedValue(value);
         return `<line x1="${left}" y1="${y(value)}" x2="${right}" y2="${y(value)}" stroke="#d8e5eb"/>
         <text x="${left - 7}" y="${y(value) + 4}" text-anchor="end" fill="#375469" font-size="12">${label.length > 8 ? compactAxis.format(value) : label}</text>`;
       }).join("")}
-      <polyline points="${line(before)}" fill="none" stroke="#1c526b" stroke-width="2"/>
-      ${future.length ? `<polyline points="${line([before.at(-1), ...predictions], before.length - 1)}" fill="none" stroke="#087167" stroke-width="2" stroke-dasharray="7 4"/>
-      <circle class="timeline-marker" r="5" fill="#087167" stroke="white" stroke-width="2"/>`
-        : '<circle r="5" fill="#087167" stroke="white" stroke-width="2"/>'}
+      <polyline class="historical-line" points="${line(before)}" fill="none" stroke-width="2"/>
+      ${future.length ? `<polyline class="forecast-line" points="${line([before.at(-1), ...predictions], before.length - 1)}" fill="none" stroke-width="2" stroke-dasharray="7 4"/>
+      <circle class="timeline-marker" r="5" stroke="white" stroke-width="2"/>`
+        : '<circle class="historical-marker" r="5" stroke="white" stroke-width="2"/>'}
       <text x="${left}" y="195" fill="#375469" font-size="12">${timeLabel(dates[0])}</text>
       <text x="${right}" y="195" text-anchor="end" fill="#375469" font-size="12">${timeLabel(dates.at(-1))}</text>
     </svg>`;
@@ -692,10 +745,10 @@ function renderForecastAccuracy({ analysis, method, points, headings, unit }, { 
     const scenario = actual ? null : scenarios[lead];
     timelineSelection = { date, kind };
     slider.setAttribute("aria-valuetext", date + ", " + kind + " " + formatDisplayedValue(value) + " " + valueLabel);
-    const names = scenario ? ["Time", "Low", "Base", "High"] : ["Time", actual ? "Actual" : "Base Forecast"];
+    const names = scenario ? ["Time / date", "Low", "Base forecast", "High"] : ["Time / date", actual ? "Historical observation" : "Base forecast"];
     const amounts = scenario ? [scenario.low, value, scenario.high] : [value];
     const grid = table(names, [[date, ...amounts.map(formatDisplayedValue)]], scenario ? [1, 2, 3] : [1]);
-    grid.classList.add("selected-period");
+    grid.classList.add("selected-period", actual ? "historical-series" : "forecast-series");
     period.replaceChildren(grid);
     if (scenario) period.append(help("Planning Scenarios", "MAE-based planning scenarios"));
     if (!actual && !scenario) {
@@ -802,13 +855,7 @@ function render() {
     + (approach === "recommend" ? ". " + reason : "");
   const plot = drawChart(points, a.future, pred, headings, unit);
   renderForecastAccuracy(report, plot);
-  const stats = method === "trend" ? regressionEvidence(points) : null;
-  report.stats = stats;
-  if (method !== "moving") {
-    const fit = linearFit(points);
-    report.fitted = points.map(({ time }) => fit.predict(time) *
-      (method === "seasonal" ? a.factors[time.getUTCMonth()].factor : 1));
-  }
+  const { stats } = report;
   by("trend-reliability").hidden = !stats;
   if (stats) renderTrendEvidence(report, stats);
   else by("trend-evidence").replaceChildren();
@@ -821,21 +868,23 @@ function render() {
 function generateForecast() {
   if (!workspaceSeries || !by("goal-form").reportValidity()) return;
   try {
-    const { points, window, omitted, windowComparison } = workspaceSeries;
+    const { points, window, omitted } = workspaceSeries;
     const cadence = by("cadence").value;
     const approach = by("approach").value;
     const horizon = approach === "moving" ? 1 : +by("horizon").value;
     const method = approach === "recommend" ? (horizon === 1 && window ? "moving" : "trend") : approach;
-    const analysis = forecast(points, cadence, horizon, window ?? Infinity, method === "seasonal",
-      { student: true, method, windowEvaluationSize: windowComparison.evaluationSize });
+    const run = calculateRun({ points, cadence, omitted, headings: selectedHeadings(), frequency: history.frequency,
+      aggregation: by("aggregation").value }, { method, approach, horizon, window: method === "moving" ? window : null,
+      unit: by("unit-field").hidden ? "" : by("unit").value.trim() });
     resetAdvisor();
-    report = { analysis, method, approach, points, cadence, horizon, window, omitted, windowComparison, headings: selectedHeadings(),
-      frequency: history.frequency, aggregation: by("aggregation").value,
-      unit: by("unit-field").hidden ? "" : by("unit").value.trim() };
+    report = run;
     by("error").hidden = true;
     by("forecast-panel").open = true;
     by("decision-panel").open = true;
     render();
+    completedRuns.set(method, run);
+    updateWorksheet(method);
+    setDirty(true);
     by("upload-panel").open = false;
     by("goal-panel").open = false;
     by("preview").open = false;
@@ -896,6 +945,7 @@ function clearProject() {
   by("file-status").textContent = "No Excel workbook loaded.";
   by("unit-field").hidden = false;
   by("preview").hidden = true;
+  by("preview-body").replaceChildren();
   by("patterns").hidden = true;
   by("statistical-details").open = false;
   invalidate();
@@ -917,7 +967,10 @@ function projectSnapshot() {
       aggregation: history ? by("aggregation").value : "", windowMode: by("window-mode").value,
       manualWindow: manualWindow ?? null,
       horizons: Object.fromEntries(Object.keys(defaultHorizons).map(key => [key, Number(horizons[key])])) },
-    goal: by("goal").value, units: by("unit").value, communication: by("reflection").value
+    goal: by("goal").value, units: by("unit").value, communication: by("reflection").value,
+    completedRuns: [...completedRuns.values()].map(({ method, approach, horizon, window, unit }) =>
+      ({ method, approach, horizon, window, unit })),
+    activeMethod: report?.method ?? null
   };
 }
 
@@ -970,6 +1023,14 @@ by("project-file").addEventListener("change", async () => {
     if (!/\.json$/i.test(file.name) || file.size > projectSizeLimit) throw Error("Choose a Forecasting Coach .json project up to 2 MB.");
     const project = parseProject(await file.text());
     if (!isCurrent()) return;
+    const { settings } = project;
+    const savedRuns = project.completedRuns?.length ? (() => {
+      const frequency = detectFrequency(project.points);
+      const context = { ...convertFrequency(project.points, frequency, settings.frequency, settings.aggregation),
+        cadence: settings.frequency, aggregation: settings.aggregation, frequency,
+        headings: { time: project.data.timeHeading, target: project.data.targetHeading } };
+      return project.completedRuns.map(spec => calculateRun(context, spec));
+    })() : [];
     let restored;
     if (project.data) {
       restored = new Excel.Workbook();
@@ -981,7 +1042,6 @@ by("project-file").addEventListener("change", async () => {
     workbookRead++;
     clearProject();
     if (restored) showWorkbook(restored, project.data.source);
-    const { settings } = project;
     Object.assign(horizons, settings.horizons);
     by("approach").value = settings.approach;
     by("horizon").value = horizons[settings.approach] ?? defaultHorizons.recommend;
@@ -994,7 +1054,14 @@ by("project-file").addEventListener("change", async () => {
     by("reflection").value = project.communication;
     if (project.points.length) renderHistory(project.points);
     updateSettings();
-    if (workspaceSeries) generateForecast();
+    if (savedRuns.length) {
+      savedRuns.forEach(run => completedRuns.set(run.method, run));
+      report = completedRuns.get(project.activeMethod);
+      render();
+      updateWorksheet(report.method);
+      by("export").disabled = false;
+      by("export-pdf").disabled = false;
+    } else if (project.completedRuns === undefined && workspaceSeries) generateForecast();
     projectError();
     setDirty(false, "Opened " + file.name);
   } catch (error) {
@@ -1010,14 +1077,17 @@ by("export").addEventListener("click", async () => {
   const goal = by("goal").value.trim();
   const context = { source: sourceName, history: history.points, frequency: frequencies[snapshot.frequency],
     aggregation: snapshot.aggregation, omitted: snapshot.omitted.map(timeLabel).join(", "),
-    actions: by("reflection").value.trim(), stats: snapshot.stats, fitted: snapshot.fitted,
-    windowComparison: snapshot.windowComparison };
+    actions: by("reflection").value.trim(), sourceIncluded: Boolean(bytes) };
   button.disabled = true;
   button.setAttribute("aria-busy", "true");
   try {
-    context.sourceIncluded = Boolean(bytes);
-    const { analysis, points, method, cadence, window, unit, headings } = snapshot;
-    const out = resultWorkbook(Excel, analysis, points, method, goal, cadence, window, unit, headings, context);
+    const out = new Excel.Workbook();
+    for (const run of [snapshot, ...[...completedRuns.values()].filter(run => run !== snapshot)]) {
+      const { analysis, points, method, cadence, window, unit, headings, stats, fitted, windowComparison } = run;
+      resultWorkbook(Excel, analysis, points, method, goal, cadence, window, unit, headings, {
+        ...context, workbook: out, run, stats, fitted, windowComparison, additionalMethod: run !== snapshot
+      });
+    }
     const output = bytes ? appendWorkbookAnalysis(bytes, out) : await out.xlsx.writeBuffer();
     const blob = new Blob([output], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     download(blob, "forecasting-coach-results.xlsx");

@@ -47,7 +47,18 @@ export function validateProject(project) {
   valid(frequency ? conversions[frequency].includes(settings.frequency) : settings.frequency === null,
     "Forecast frequency does not match the historical data.");
   valid(settings.frequency !== frequency || settings.aggregation === "", "Aggregation requires a coarser forecast frequency.");
-  return { data, settings, goal, units, communication, points };
+  const { completedRuns, activeMethod } = project;
+  if (completedRuns !== undefined) {
+    valid(Array.isArray(completedRuns) && completedRuns.length <= 3 &&
+      completedRuns.every(run => record(run) && ["moving", "trend", "seasonal"].includes(run.method) &&
+        (run.approach === run.method || (run.approach === "recommend" && run.method !== "seasonal")) &&
+        integer(run.horizon, 1, 60) && bounded(run.unit, 50) &&
+        (run.method === "moving" ? run.horizon === 1 && integer(run.window, 2, 12) : run.window === null)) &&
+      new Set(completedRuns.map(run => run.method)).size === completedRuns.length &&
+      (completedRuns.length ? Boolean(frequency) && completedRuns.some(run => run.method === activeMethod) : activeMethod === null),
+    "Invalid saved forecasting runs.");
+  }
+  return { data, settings, goal, units, communication, points, ...(completedRuns !== undefined && { completedRuns, activeMethod }) };
 }
 
 export function parseProject(text) {
