@@ -155,6 +155,17 @@ document.querySelectorAll("[data-icon]").forEach(trigger => {
 });
 const workspaceLayout = setupWorkspaceLayout(by);
 help("Adjust configuration and data width (drag or use arrow keys)", "", { control: by("workspace-divider") });
+function linkPanels(first, second, container) {
+  const sync = (from, to) => {
+    from.addEventListener("toggle", () => {
+      if (!container.hidden && to.open !== from.open) to.open = from.open;
+    });
+  };
+  sync(first, second);
+  sync(second, first);
+}
+linkPanels(by("upload-panel"), by("preview"), by("preview"));
+linkPanels(by("decision-panel"), by("communicate-panel"), by("decision-row"));
 document.querySelectorAll("[data-project-icon]").forEach(control => {
   const glyph = element("span");
   glyph.className = "project-icon project-icon-" + control.dataset.projectIcon;
@@ -344,6 +355,7 @@ function showWorkbook(imported, label, bytes) {
   by("mapping").disabled = false;
   by("row").value = 2;
   by("preview").open = true;
+  by("upload-panel").open = true;
   by("patterns").open = true;
   projectError();
   columns();
@@ -884,6 +896,7 @@ function generateForecast() {
     by("error").hidden = true;
     by("forecast-panel").open = true;
     by("decision-panel").open = true;
+    by("communicate-panel").open = true;
     render();
     completedRuns.set(method, run);
     updateWorksheet(method);

@@ -136,7 +136,8 @@
 .upload-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; }
 .upload-actions #sample { margin-top: 0; }
 .workspace :is(input, select, textarea) { font-weight: 400; }
-#forecast-panel > summary h2, #trend-reliability > summary h2, #decision-panel > summary h2 { display: inline; }
+#forecast-panel > summary h2, #trend-reliability > summary h2, #decision-panel > summary h2,
+#communicate-panel > summary h2 { display: inline; }
 #export-status { flex-basis: 100%; color: #425a68; font-size: .875rem; }
 .timeline-labels { display: flex; justify-content: space-between; gap: .8rem; color: #425a68; font-size: .85rem; margin: -.6rem 0 .7rem; }
 .scenario-strip.single-value { grid-template-columns: 1fr; }
