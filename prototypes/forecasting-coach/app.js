@@ -1021,7 +1021,13 @@ async function saveProject(saveAs) {
     if (!result) return;
     projectHandle = result.handle;
     projectError();
-    if (edit === projectEdit) setDirty(false, (result.downloaded ? "Download started: " : "Saved: ") + result.name);
+    if (edit === projectEdit) {
+      if (result.downloaded) {
+        by("project-status").textContent = "Download started: " + result.name + (dirty ? " · Unsaved changes" : "");
+      } else {
+        setDirty(false, "Saved: " + result.name);
+      }
+    }
   } catch (error) {
     const permission = ["NotAllowedError", "SecurityError", "NotFoundError"].includes(error?.name);
     projectError(permission ? "This file could not be written. Try Save As to choose a writable location." :
