@@ -17,12 +17,13 @@ export function setupWorkspaceLayout(by) {
   const zoomOut = by("zoom-out");
   const zoomIn = by("zoom-in");
   const desktop = matchMedia("(min-width: 821px)");
+  const defaultShare = Number(getComputedStyle(workspace).getPropertyValue("--configuration-default-share"));
   let share, height, extra = 0, zoom = 100, gesture;
 
   function dimensions() {
     const box = workspace.getBoundingClientRect();
     const room = Math.max(0, document.documentElement.clientWidth - box.right - edgeGap);
-    const defaultLeft = clamp(box.width * .30, minimumConfiguration, 340);
+    const defaultLeft = (box.width - gap) * defaultShare;
     const left = clamp(share == null ? defaultLeft : share * box.width,
       minimumConfiguration, Math.max(minimumConfiguration, box.width - gap - minimumTable));
     return { width: box.width, room, left, extra: Math.min(extra, room) };

@@ -154,6 +154,7 @@
 .upload-actions { column-gap: 1.5rem; }
 .upload-actions #sample { font-size: .8125rem; }
 
+.workspace { --configuration-default-share: .35; }
 .workspace-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 24px; flex-wrap: wrap; }
 .workspace-heading .intro { flex: 1 1 23rem; }
 .workspace-heading .project-toolbar { margin-inline-start: auto; justify-content: flex-end; max-width: 100%; }
@@ -166,7 +167,10 @@
 .preview-grid table { zoom: var(--table-zoom, 1); }
 #workspace-divider, #resize-data-panel { display: none; }
 @media (min-width: 821px) {
-  .workspace { position: relative; grid-template-columns: var(--configuration-width, clamp(250px,30%,340px)) minmax(0,1fr); }
+  .workspace {
+    position: relative;
+    grid-template-columns: var(--configuration-width, max(250px, calc((100% - 20px) * var(--configuration-default-share)))) minmax(0,1fr);
+  }
   #preview { width: calc(100% + var(--preview-extra, 0px)); }
   #preview .preview-grid { height: var(--preview-height, auto); max-height: var(--preview-height, 30rem); }
   #workspace-divider {
