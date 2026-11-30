@@ -23,18 +23,19 @@
   </div>
   <div class="workspace">
     <aside>
-      <section class="card"><h2>Upload Data</h2><div class="upload-area"><div class="upload-actions"><input id="file" type="file" accept=".xlsx" aria-label="Upload Excel workbook" aria-describedby="file-status"><label class="upload-action icon-action" for="file" data-icon="upload"></label><button type="button" id="sample">Try with sample data</button></div><p id="file-status" role="status">No Excel workbook loaded.</p></div>
+      <details class="card configuration-panel" id="upload-panel" open><summary><h2>Upload Data</h2></summary><div class="upload-area"><div class="upload-actions"><input id="file" type="file" accept=".xlsx" aria-label="Upload Excel workbook" aria-describedby="file-status"><label class="upload-action icon-action" for="file" data-icon="upload"></label><button type="button" id="sample">Try with sample data</button></div><p id="file-status" role="status">No Excel workbook loaded.</p></div>
         <fieldset id="mapping" disabled><label>Worksheet<select id="sheet"></select></label><div class="pair"><label>Time column<select id="date"></select></label><label>Target variable<select id="target"></select></label></div><label>Observations begin on row<input id="row" type="number" min="2" max="5000" value="2"></label></fieldset>
-      </section>
-      <section class="card" id="goal-panel" aria-labelledby="goal-heading"><h2 id="goal-heading">Define Forecast</h2>
+      </details>
+      <details class="card configuration-panel" id="goal-panel" open><summary><h2>Define Forecast</h2></summary>
         <dl class="goal-data"><dt><span data-term="Data Frequency"></span></dt><dd id="data-frequency">Upload data to detect frequency</dd></dl>
         <div class="help-field"><label for="cadence">Forecast Frequency</label><span data-help="Forecast Frequency"></span><select id="cadence" disabled></select></div>
         <label id="aggregation-field" hidden>Aggregation method<select id="aggregation"><option value="">Confirm an aggregation method</option><option value="sum">Sum</option><option value="average">Average</option><option value="last">Last Value</option></select></label>
         <label id="unit-field">Measurement Units (optional)<input id="unit" maxlength="50" placeholder="e.g. thousands of dollars"></label>
         <dl class="goal-data"><dt>Complete observations at forecast frequency</dt><dd id="complete-observations">—</dd></dl>
         <p id="frequency-note" role="status"></p>
-      </section>
-      <form class="card" id="goal-form" aria-labelledby="approach-heading"><h2 id="approach-heading">Select Forecasting Approach</h2>
+      </details>
+      <details class="card configuration-panel" id="approach-panel" open><summary><h2 id="approach-heading">Select Forecasting Approach</h2></summary>
+      <form id="goal-form" aria-labelledby="approach-heading">
         <label>Forecasting method<select id="approach"><option value="recommend">Recommend a method</option><option value="moving">Moving Average</option><option value="trend">Linear Regression</option><option value="seasonal">Seasonal Forecasting</option></select></label>
         <div class="help-field" id="horizon-field"><label for="horizon">Forecast Horizon</label><span data-help="Forecast Horizon"></span><input id="horizon" type="number" min="1" max="60" value="6" required></div>
         <section id="moving-settings" hidden>
@@ -50,9 +51,10 @@
         <p id="approach-note" role="status"></p>
         <button id="run" class="icon-action" aria-label="Generate forecast" data-icon="forecast" disabled></button>
       </form>
+      </details>
     </aside>
     <div id="workspace-divider" role="separator" aria-label="Adjust configuration and data width" aria-orientation="vertical"
-      aria-controls="preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" tabindex="0" hidden></div>
+      aria-controls="preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40" tabindex="0" hidden></div>
     <div class="results">
       <details class="card" id="preview" hidden><summary>Show Data Table</summary>
         <div class="table-tools" role="group" aria-label="Data table display">
@@ -75,11 +77,17 @@
           <p id="recommendation"></p>
           <div id="chart"></div><div id="prediction-table"></div>
         </details>
+      </section>
+    </div>
+    <div class="decision-row" id="decision-row" hidden>
+        <div class="decision-insights">
         <details class="card" id="trend-reliability" hidden>
           <summary><h2>Historical Patterns &amp; Business Implications</h2></summary>
           <div id="trend-evidence"></div>
         </details>
         <details class="card" id="decision-panel" open><summary><h2>Discover Key Insights</h2></summary><div id="interpretation"></div></details>
+        </div>
+        <div class="decision-actions">
         <section class="card" id="communicate-panel"><h2>Decide on Management Actions</h2>
           <h3>Business Decision or Challenge</h3>
           <label>What business decision or operational challenge will this forecast support?<textarea id="goal" rows="2" maxlength="250"></textarea></label>
@@ -94,7 +102,7 @@
           <h3>Historical Forecast Accuracy</h3>
           <div id="accuracy"></div>
         </details>
-      </section>
+        </div>
     </div>
   </div>
 </main><script type="module" src="/app.js"></script></body></html>

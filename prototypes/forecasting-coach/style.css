@@ -17,7 +17,7 @@
   .workspace > aside,
   .workspace > .results { display: contents; }
   #preview, #patterns { order: 1; }
-  #goal-form { order: 2; }
+  #approach-panel { order: 2; }
   #error, #results { order: 3; }
 }
 
@@ -39,7 +39,7 @@
 .window-table .selected-window { font-weight: 700; }
 #approach-note:empty { display: none; }
 @media (max-width: 820px) {
-  #goal-panel, #goal-form { order: 2; }
+  #goal-panel, #approach-panel { order: 2; }
 }
 
 #sample { display: block; margin-top: .45rem; padding: 0; border: 0; border-radius: 0; background: transparent; color: #46616f; font-size: .875rem; font-weight: 500; text-decoration: underline; }
@@ -154,7 +154,11 @@
 .upload-actions { column-gap: 1.5rem; }
 .upload-actions #sample { font-size: .8125rem; }
 
-.workspace { --configuration-default-share: .35; }
+.workspace { --configuration-default-share: .40; }
+.configuration-panel > summary h2 { display: inline; }
+.configuration-panel[open] > summary { margin-bottom: 11px; }
+.decision-row { display: grid; gap: 20px; align-items: start; grid-column: 1 / -1; min-width: 0; }
+.decision-insights, .decision-actions { min-width: 0; }
 .workspace-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 24px; flex-wrap: wrap; }
 .workspace-heading .intro { flex: 1 1 23rem; }
 .workspace-heading .project-toolbar { margin-inline-start: auto; justify-content: flex-end; max-width: 100%; }
@@ -169,8 +173,10 @@
 @media (min-width: 821px) {
   .workspace {
     position: relative;
-    grid-template-columns: var(--configuration-width, max(250px, calc((100% - 20px) * var(--configuration-default-share)))) minmax(0,1fr);
+    --workspace-columns: var(--configuration-width, max(250px, calc((100% - 20px) * var(--configuration-default-share)))) minmax(0,1fr);
+    grid-template-columns: var(--workspace-columns);
   }
+  .decision-row { grid-template-columns: var(--workspace-columns); }
   #preview { width: calc(100% + var(--preview-extra, 0px)); }
   #preview .preview-grid { height: var(--preview-height, auto); max-height: var(--preview-height, 30rem); }
   #workspace-divider {
@@ -189,6 +195,7 @@
 }
 @media (max-width: 820px) {
   .table-tools { inset-block-start: 15px; inset-inline-end: 15px; }
+  .decision-row { order: 4; grid-template-columns: minmax(0,1fr); gap: 0; }
 }
 @media (max-width: 360px) {
   #preview[open] > summary { padding-inline-end: 0; }

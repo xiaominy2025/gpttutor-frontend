@@ -208,6 +208,7 @@ function invalidate() {
   resetAdvisor();
   report = undefined;
   by("results").hidden = true;
+  by("decision-row").hidden = true;
   by("export").disabled = true;
   by("export-pdf").disabled = true;
   by("export-status").hidden = true;
@@ -290,7 +291,7 @@ function showWorkbook(imported, label, bytes) {
   by("file-status").textContent = label;
   by("mapping").disabled = false;
   by("row").value = 2;
-  by("preview").open = false;
+  by("preview").open = true;
   by("patterns").open = true;
   projectError();
   columns();
@@ -814,6 +815,7 @@ function render() {
   renderInterpretation(report, stats);
   renderMethodStatistics(report, stats);
   by("results").hidden = false;
+  by("decision-row").hidden = false;
 }
 
 function generateForecast() {
@@ -834,6 +836,9 @@ function generateForecast() {
     by("forecast-panel").open = true;
     by("decision-panel").open = true;
     render();
+    by("upload-panel").open = false;
+    by("goal-panel").open = false;
+    by("preview").open = false;
     by("patterns").open = false;
     by("export").disabled = by("export").hasAttribute("aria-busy");
     by("export-pdf").disabled = false;
@@ -876,6 +881,7 @@ function confirmDiscard() {
 }
 
 function clearProject() {
+  for (const id of ["upload-panel", "goal-panel", "approach-panel"]) by(id).open = true;
   workspaceLayout.reset();
   workbook = history = sourceName = manualWindow = timelineSelection = undefined;
   sourceWorkbookBytes = undefined;
