@@ -7,6 +7,7 @@
   <span class="session-state" role="status">Local preview · session unavailable</span>
 </header>
 <main>
+  <div class="workspace-heading">
   <section class="intro"><h1>Forecasting Coach</h1><p>Use historical data to forecast what may happen next and decide how to respond.</p></section>
   <div class="project-toolbar" role="group" aria-label="Project actions">
     <button type="button" class="project-action" id="project-new" aria-label="New Project" data-project-icon="new"></button>
@@ -18,6 +19,7 @@
     <span id="project-status" role="status">Untitled project</span>
     <span id="project-error" role="alert" hidden></span>
     <span id="export-status" role="status" hidden></span>
+  </div>
   </div>
   <div class="workspace">
     <aside>
@@ -49,8 +51,19 @@
         <button id="run" class="icon-action" aria-label="Generate forecast" data-icon="forecast" disabled></button>
       </form>
     </aside>
+    <div id="workspace-divider" role="separator" aria-label="Adjust configuration and data width" aria-orientation="vertical"
+      aria-controls="preview" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" tabindex="0" hidden></div>
     <div class="results">
-      <details class="card" id="preview" hidden><summary>Show Data Table</summary><div id="preview-body"></div></details>
+      <details class="card" id="preview" hidden><summary>Show Data Table</summary>
+        <div class="table-tools" role="group" aria-label="Data table display">
+          <button type="button" class="icon-action" id="zoom-out" aria-label="Zoom out data table" data-icon="minus"></button>
+          <output id="table-zoom" aria-label="Current data table zoom">100%</output>
+          <button type="button" class="icon-action" id="zoom-in" aria-label="Zoom in data table" data-icon="plus"></button>
+          <button type="button" class="icon-action" id="restore-layout" aria-label="Restore Layout" data-tooltip="Restore default data panel size and divider" data-icon="restore" disabled></button>
+        </div>
+        <div id="preview-body"></div>
+        <button type="button" id="resize-data-panel" aria-label="Resize data panel" data-tooltip="Resize data panel (drag or use arrow keys)" data-icon="corner"></button>
+      </details>
       <details class="card" id="patterns" hidden open><summary>Explore Historical Data</summary><div id="history-chart"></div>
         <label>Inspect observation<input id="observation-index" type="range" min="1" step="1"></label>
         <output id="observation-value" for="observation-index"></output>

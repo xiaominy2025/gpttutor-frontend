@@ -11,6 +11,7 @@ import { forecastPeriodLabel, measuredValue, movingInsight, regressionInsight, r
 import { buildAdvisorRequest, requestAdvisor } from "./management-advisor.js";
 import { printForecastReport } from "./print-report.js";
 import { appendWorkbookAnalysis } from "./append-workbook.js";
+import { setupWorkspaceLayout } from "./workspace-layout.js";
 
 const by = id => document.getElementById(id);
 const nf = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
@@ -136,13 +137,19 @@ const icons = {
   forecast: "M3 3v17h18M7 15l4-4 3 2 6-7m-5 0h5v5",
   export: "M6 3h8l4 4v14H6Zm8 0v5h4M9 11h6v6H9Zm0 3h6m-3-3v6",
   pdf: "M6 3h8l4 4v14H6Zm8 0v5h4M9 12h6m-6 3h6m-6 3h4",
+  plus: "M12 5v14M5 12h14",
+  minus: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 12h8",
+  restore: "M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6M8 8h8v8H8Z",
+  corner: "M7 19 19 7m-6 12 6-6m-1 6 1-1",
   advisor: "M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9L10 3Zm9 10v6m-3-3h6M19 3v4m-2-2h4"
 };
 document.querySelectorAll("[data-icon]").forEach(trigger => {
   trigger.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[trigger.dataset.icon]}"/></svg>`;
   const control = trigger.dataset.icon === "upload" ? by("file") : trigger;
-  help(control.getAttribute("aria-label"), "", { control, trigger });
+  help(control.dataset.tooltip ?? control.getAttribute("aria-label"), "", { control, trigger });
 });
+const workspaceLayout = setupWorkspaceLayout(by);
+help("Adjust configuration and data width (drag or use arrow keys)", "", { control: by("workspace-divider") });
 document.querySelectorAll("[data-project-icon]").forEach(control => {
   const glyph = element("span");
   glyph.className = "project-icon project-icon-" + control.dataset.projectIcon;
@@ -275,6 +282,7 @@ function columns() {
 }
 
 function showWorkbook(imported, label, bytes) {
+  workspaceLayout.reset();
   workbook = imported;
   sourceWorkbookBytes = bytes;
   sourceName = label;
@@ -868,6 +876,7 @@ function confirmDiscard() {
 }
 
 function clearProject() {
+  workspaceLayout.reset();
   workbook = history = sourceName = manualWindow = timelineSelection = undefined;
   sourceWorkbookBytes = undefined;
   for (const id of ["goal", "unit", "reflection", "aggregation", "file", "project-file"]) by(id).value = "";
