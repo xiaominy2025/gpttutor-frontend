@@ -1,0 +1,432 @@
+{
+  "source": "0b1177cac9739985e058582cba43e255de2ee5c6",
+  "baseSource": "2ae07b3a3c02fcdc76556ef17f69407b4ab8f4c4",
+  "alpha": {
+    "manifest": {
+      "source": "0b1177cac9739985e058582cba43e255de2ee5c6",
+      "mode": "advisor-alpha",
+      "base": "./",
+      "sha256": "d0ee88f1d36f18034c8f79f202173d695a5fe913185cf9a3fd2ae02bccf625af",
+      "files": [
+        {
+          "path": "assets/alpha-header-BsL9mC4Y.css",
+          "sha256": "33560ab3991a6f140f3e21c66721603f3f87c67f92c0acf8d70638b593b99876"
+        },
+        {
+          "path": "assets/alpha-header-CX8FV5Ad.js",
+          "sha256": "8e7db2e0d9a0a6ff50d137b39be3af2bc0bf16814f821a37f0140794914f19d5"
+        },
+        {
+          "path": "assets/engent-logo-13TNTF-a.png",
+          "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+        },
+        {
+          "path": "assets/index-6YbouFno.js",
+          "sha256": "1fe62dce4f70c6b5e084b46d2360d493a7cbbfe82ec09266a7d423c57aed961c"
+        },
+        {
+          "path": "assets/index-D_oD7cAx.css",
+          "sha256": "a9c31fd67ea4bfe39ba36211a40a68bca0585397d61afc41c0177fe25d11364a"
+        },
+        {
+          "path": "index.html",
+          "sha256": "53398f5d13442fb88b34ffd7be12e6329811f80b4dab6db8641b9c0375110000"
+        }
+      ]
+    },
+    "publication": {
+      "source": "0b1177cac9739985e058582cba43e255de2ee5c6",
+      "manifest": {
+        "source": "0b1177cac9739985e058582cba43e255de2ee5c6",
+        "mode": "advisor-alpha",
+        "base": "./",
+        "sha256": "d0ee88f1d36f18034c8f79f202173d695a5fe913185cf9a3fd2ae02bccf625af",
+        "files": [
+          {
+            "path": "assets/alpha-header-BsL9mC4Y.css",
+            "sha256": "33560ab3991a6f140f3e21c66721603f3f87c67f92c0acf8d70638b593b99876"
+          },
+          {
+            "path": "assets/alpha-header-CX8FV5Ad.js",
+            "sha256": "8e7db2e0d9a0a6ff50d137b39be3af2bc0bf16814f821a37f0140794914f19d5"
+          },
+          {
+            "path": "assets/engent-logo-13TNTF-a.png",
+            "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+          },
+          {
+            "path": "assets/index-6YbouFno.js",
+            "sha256": "1fe62dce4f70c6b5e084b46d2360d493a7cbbfe82ec09266a7d423c57aed961c"
+          },
+          {
+            "path": "assets/index-D_oD7cAx.css",
+            "sha256": "a9c31fd67ea4bfe39ba36211a40a68bca0585397d61afc41c0177fe25d11364a"
+          },
+          {
+            "path": "index.html",
+            "sha256": "53398f5d13442fb88b34ffd7be12e6329811f80b4dab6db8641b9c0375110000"
+          }
+        ]
+      },
+      "originPrefix": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled",
+      "releasePrefix": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c",
+      "url": "https://d6owpirihdsus.cloudfront.net/engent-alpha/forecasting/0b1177c/index.html",
+      "rollback": {
+        "url": "https://d6owpirihdsus.cloudfront.net/engent-alpha/forecasting/2ae07b3/index.html",
+        "head": {
+          "AcceptRanges": "bytes",
+          "LastModified": "2026-12-01T03:36:34+00:00",
+          "ContentLength": 10519,
+          "ETag": "\"ac8048eb74ae892984610a0467027037\"",
+          "VersionId": "X9xGIET7tA6RIt4tbio3EUkLyUh7Y2uy",
+          "CacheControl": "public,max-age=31536000,immutable",
+          "ContentType": "text/html; charset=utf-8",
+          "ServerSideEncryption": "AES256",
+          "Metadata": {}
+        },
+        "sha256": "de3c08b233bc2f589d4840d1e7bfeec0bec5431267cd11db607f0317d669f21e"
+      },
+      "events": [
+        {
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/alpha-header-BsL9mC4Y.css",
+          "result": {
+            "ETag": "\"caad00f8ce20d775bd0488ffba0e496c\"",
+            "ChecksumCRC64NVME": "14GtAdejvuM=",
+            "ChecksumType": "FULL_OBJECT",
+            "ServerSideEncryption": "AES256",
+            "VersionId": ".apss9zCG9KHqGjrJQUwtbD2QORb2.jg"
+          }
+        },
+        {
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/alpha-header-CX8FV5Ad.js",
+          "result": {
+            "ETag": "\"0d8891ae3a12b5ed2f85b4434d5e1b00\"",
+            "ChecksumCRC64NVME": "W0bFjbu9CiM=",
+            "ChecksumType": "FULL_OBJECT",
+            "ServerSideEncryption": "AES256",
+            "VersionId": "5gReoDMSRCaRDFnkHnMJHtAOUUfm_EkS"
+          }
+        },
+        {
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/engent-logo-13TNTF-a.png",
+          "result": {
+            "ETag": "\"ef9ad7ba18abb601237bace0298dc16a\"",
+            "ChecksumCRC64NVME": "laz+z+XGrU4=",
+            "ChecksumType": "FULL_OBJECT",
+            "ServerSideEncryption": "AES256",
+            "VersionId": "EYULo396cnB2yKjujNnpzc3DFnvTh3Hl"
+          }
+        },
+        {
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/index-6YbouFno.js",
+          "result": {
+            "ETag": "\"c5717d571e229ad456416d0b0ab7d9f7\"",
+            "ChecksumCRC64NVME": "GlcG+3iZzbM=",
+            "ChecksumType": "FULL_OBJECT",
+            "ServerSideEncryption": "AES256",
+            "VersionId": "yBQPmT.7T8iziJ7KCDcrKFE5fFAGO_WO"
+          }
+        },
+        {
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/index-D_oD7cAx.css",
+          "result": {
+            "ETag": "\"d647610163badce119a594b49a9a8c22\"",
+            "ChecksumCRC64NVME": "dUrOEOTTkHI=",
+            "ChecksumType": "FULL_OBJECT",
+            "ServerSideEncryption": "AES256",
+            "VersionId": "F2KwTfbczOSkRsihiTm1.Pm212ay4bTf"
+          }
+        },
+        {
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/index.html",
+          "result": {
+            "ETag": "\"522f3724d52ea11d51c54a7893750078\"",
+            "ChecksumCRC64NVME": "oAPwVGJot7E=",
+            "ChecksumType": "FULL_OBJECT",
+            "ServerSideEncryption": "AES256",
+            "VersionId": "dxOlbw38vIEkps_lo9Tuzn_2oqk1qC06"
+          }
+        }
+      ],
+      "files": [
+        {
+          "path": "assets/alpha-header-BsL9mC4Y.css",
+          "sha256": "33560ab3991a6f140f3e21c66721603f3f87c67f92c0acf8d70638b593b99876",
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/alpha-header-BsL9mC4Y.css",
+          "version": ".apss9zCG9KHqGjrJQUwtbD2QORb2.jg",
+          "etag": "\"caad00f8ce20d775bd0488ffba0e496c\""
+        },
+        {
+          "path": "assets/alpha-header-CX8FV5Ad.js",
+          "sha256": "8e7db2e0d9a0a6ff50d137b39be3af2bc0bf16814f821a37f0140794914f19d5",
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/alpha-header-CX8FV5Ad.js",
+          "version": "5gReoDMSRCaRDFnkHnMJHtAOUUfm_EkS",
+          "etag": "\"0d8891ae3a12b5ed2f85b4434d5e1b00\""
+        },
+        {
+          "path": "assets/engent-logo-13TNTF-a.png",
+          "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/engent-logo-13TNTF-a.png",
+          "version": "EYULo396cnB2yKjujNnpzc3DFnvTh3Hl",
+          "etag": "\"ef9ad7ba18abb601237bace0298dc16a\""
+        },
+        {
+          "path": "assets/index-6YbouFno.js",
+          "sha256": "1fe62dce4f70c6b5e084b46d2360d493a7cbbfe82ec09266a7d423c57aed961c",
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/index-6YbouFno.js",
+          "version": "yBQPmT.7T8iziJ7KCDcrKFE5fFAGO_WO",
+          "etag": "\"c5717d571e229ad456416d0b0ab7d9f7\""
+        },
+        {
+          "path": "assets/index-D_oD7cAx.css",
+          "sha256": "a9c31fd67ea4bfe39ba36211a40a68bca0585397d61afc41c0177fe25d11364a",
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/assets/index-D_oD7cAx.css",
+          "version": "F2KwTfbczOSkRsihiTm1.Pm212ay4bTf",
+          "etag": "\"d647610163badce119a594b49a9a8c22\""
+        },
+        {
+          "path": "index.html",
+          "sha256": "53398f5d13442fb88b34ffd7be12e6329811f80b4dab6db8641b9c0375110000",
+          "key": "releases/engent-release-b-alpha/platform/b097a787d652d093bfb72f0f70303518b06ec876-enabled/forecasting/0b1177c/index.html",
+          "version": "dxOlbw38vIEkps_lo9Tuzn_2oqk1qC06",
+          "etag": "\"522f3724d52ea11d51c54a7893750078\""
+        }
+      ],
+      "completed": true
+    },
+    "acceptance": {
+      "source": "0b1177cac9739985e058582cba43e255de2ee5c6",
+      "environment": "alpha",
+      "passed": true,
+      "url": "https://d6owpirihdsus.cloudfront.net/engent-alpha/forecasting/0b1177c/index.html",
+      "checks": [
+        {
+          "width": 1440,
+          "home": "https://d6owpirihdsus.cloudfront.net/engent-alpha/",
+          "status": 200,
+          "blockedPostAttempts": [],
+          "apiPostRequests": 0,
+          "exploreHref": "/explore"
+        },
+        {
+          "width": 390,
+          "home": "https://d6owpirihdsus.cloudfront.net/engent-alpha/",
+          "status": 200,
+          "blockedPostAttempts": [],
+          "apiPostRequests": 0,
+          "exploreHref": "/explore"
+        }
+      ],
+      "publicHashes": [
+        {
+          "path": "assets/alpha-header-BsL9mC4Y.css",
+          "sha256": "33560ab3991a6f140f3e21c66721603f3f87c67f92c0acf8d70638b593b99876"
+        },
+        {
+          "path": "assets/alpha-header-CX8FV5Ad.js",
+          "sha256": "8e7db2e0d9a0a6ff50d137b39be3af2bc0bf16814f821a37f0140794914f19d5"
+        },
+        {
+          "path": "assets/engent-logo-13TNTF-a.png",
+          "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+        },
+        {
+          "path": "assets/index-6YbouFno.js",
+          "sha256": "1fe62dce4f70c6b5e084b46d2360d493a7cbbfe82ec09266a7d423c57aed961c"
+        },
+        {
+          "path": "assets/index-D_oD7cAx.css",
+          "sha256": "a9c31fd67ea4bfe39ba36211a40a68bca0585397d61afc41c0177fe25d11364a"
+        },
+        {
+          "path": "index.html",
+          "sha256": "53398f5d13442fb88b34ffd7be12e6329811f80b4dab6db8641b9c0375110000"
+        }
+      ],
+      "paidCalls": 0
+    },
+    "routingUnchanged": true
+  },
+  "production": {
+    "manifest": {
+      "source": "0b1177cac9739985e058582cba43e255de2ee5c6",
+      "mode": "advisor-production",
+      "base": "/forecasting/",
+      "sha256": "f3fe4d14b8d0089355a381083b3a764e542975c3711157584119c107d1f2a315",
+      "files": [
+        {
+          "path": "assets/alpha-header-BsL9mC4Y.css",
+          "sha256": "33560ab3991a6f140f3e21c66721603f3f87c67f92c0acf8d70638b593b99876"
+        },
+        {
+          "path": "assets/alpha-header-DnflH_Xn.js",
+          "sha256": "9269a0f6e8482de6f3075078831041d302d20ee3f88f51c548e0b563767d7a45"
+        },
+        {
+          "path": "assets/engent-logo-13TNTF-a.png",
+          "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+        },
+        {
+          "path": "assets/index-DxA5ZHa4.js",
+          "sha256": "7a640c615e814131beac44903fce5aa1b5c9291b396d67779a876b81145ebd5c"
+        },
+        {
+          "path": "assets/index-D_oD7cAx.css",
+          "sha256": "a9c31fd67ea4bfe39ba36211a40a68bca0585397d61afc41c0177fe25d11364a"
+        },
+        {
+          "path": "index.html",
+          "sha256": "d28526329ca1b2c8c94e5d4d8d8ff0f20bd2c8e4cf53955ccbead5e9f2e9d22b"
+        }
+      ]
+    },
+    "assets": [
+      {
+        "path": "assets/alpha-header-BsL9mC4Y.css",
+        "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/forecasting/assets/alpha-header-BsL9mC4Y.css",
+        "sha256": "33560ab3991a6f140f3e21c66721603f3f87c67f92c0acf8d70638b593b99876",
+        "version": "zd9jrntjzGmThA00u0Eu.hZcYHDcB26k",
+        "reused": true
+      },
+      {
+        "path": "assets/alpha-header-DnflH_Xn.js",
+        "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/forecasting/assets/alpha-header-DnflH_Xn.js",
+        "sha256": "9269a0f6e8482de6f3075078831041d302d20ee3f88f51c548e0b563767d7a45",
+        "version": "8nmgo8uVnlHpQEO9i4syTQPTy7ngwdBi",
+        "reused": false
+      },
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/forecasting/assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+        "version": "Z8HyhgaubPmBWAdDqXMnIW6IWxFlA4LQ",
+        "reused": true
+      },
+      {
+        "path": "assets/index-DxA5ZHa4.js",
+        "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/forecasting/assets/index-DxA5ZHa4.js",
+        "sha256": "7a640c615e814131beac44903fce5aa1b5c9291b396d67779a876b81145ebd5c",
+        "version": "ltOnjAuOcHlCeIsvaptunUUMdG4_M1Jy",
+        "reused": false
+      },
+      {
+        "path": "assets/index-D_oD7cAx.css",
+        "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/forecasting/assets/index-D_oD7cAx.css",
+        "sha256": "a9c31fd67ea4bfe39ba36211a40a68bca0585397d61afc41c0177fe25d11364a",
+        "version": "hYeN1VTWG6ebM4IRNGkmBz9FId_f2ySX",
+        "reused": true
+      }
+    ],
+    "published": {
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/forecasting/index.html",
+      "version": "xxfLmDXkW4SpcpE4YI4GlQrgI2wrzhCP",
+      "etag": "\"48e87c248e3f60167579bed265311a1c\"",
+      "writeId": "7a3608d9-00ed-4212-8333-8bbb26c68fae",
+      "sha256": "d28526329ca1b2c8c94e5d4d8d8ff0f20bd2c8e4cf53955ccbead5e9f2e9d22b"
+    },
+    "rollback": {
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/forecasting/index.html",
+      "version": "vV7MUhxzWzTneupBybdAmNLiXCQTUrJn",
+      "etag": "\"24ba5586fe2f25db4036fda46d549c90\"",
+      "sha256": "0844e8b32b39131b79fcd2e060a40a98103e76dd2687d230f5f487a5afcba9f2",
+      "local": "rollback-index.html"
+    },
+    "invalidation": {
+      "id": "I7YDHIH0W5PTBCCETT2974VA4G",
+      "status": "Completed"
+    },
+    "acceptance": {
+      "source": "0b1177cac9739985e058582cba43e255de2ee5c6",
+      "environment": "production",
+      "passed": true,
+      "url": "https://www.engentlabs.com/forecasting/",
+      "checks": [
+        {
+          "width": 1440,
+          "home": "https://www.engentlabs.com/",
+          "status": 200,
+          "blockedPostAttempts": [
+            "https://www.google-analytics.com/g/collect",
+            "https://www.google.com/g/collect"
+          ],
+          "apiPostRequests": 0,
+          "exploreHref": "/explore"
+        },
+        {
+          "width": 390,
+          "home": "https://www.engentlabs.com/",
+          "status": 200,
+          "blockedPostAttempts": [
+            "https://www.google-analytics.com/g/collect",
+            "https://www.google.com/g/collect"
+          ],
+          "apiPostRequests": 0,
+          "exploreHref": "/explore"
+        }
+      ],
+      "publicHashes": [
+        {
+          "path": "assets/alpha-header-BsL9mC4Y.css",
+          "sha256": "33560ab3991a6f140f3e21c66721603f3f87c67f92c0acf8d70638b593b99876"
+        },
+        {
+          "path": "assets/alpha-header-DnflH_Xn.js",
+          "sha256": "9269a0f6e8482de6f3075078831041d302d20ee3f88f51c548e0b563767d7a45"
+        },
+        {
+          "path": "assets/engent-logo-13TNTF-a.png",
+          "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+        },
+        {
+          "path": "assets/index-DxA5ZHa4.js",
+          "sha256": "7a640c615e814131beac44903fce5aa1b5c9291b396d67779a876b81145ebd5c"
+        },
+        {
+          "path": "assets/index-D_oD7cAx.css",
+          "sha256": "a9c31fd67ea4bfe39ba36211a40a68bca0585397d61afc41c0177fe25d11364a"
+        },
+        {
+          "path": "index.html",
+          "sha256": "d28526329ca1b2c8c94e5d4d8d8ff0f20bd2c8e4cf53955ccbead5e9f2e9d22b"
+        }
+      ],
+      "paidCalls": 0
+    }
+  },
+  "runtime": {
+    "production": {
+      "AliasArn": "arn:aws:lambda:us-east-1:771049112957:function:forecasting-prod-api:live",
+      "Name": "live",
+      "FunctionVersion": "6",
+      "Description": "Quota-only853ed3f; no financial cutoff",
+      "RevisionId": "e6afd94e-4939-4e6f-8e29-c6dd988784a5"
+    },
+    "alpha": {
+      "AliasArn": "arn:aws:lambda:us-east-1:771049112957:function:forecasting-alpha-api:live",
+      "Name": "live",
+      "FunctionVersion": "13",
+      "Description": "",
+      "RevisionId": "6396b8a0-6e95-45d9-a32b-c078e9ec33c4"
+    }
+  },
+  "master": {
+    "production": {
+      "suspended": {
+        "BOOL": false
+      },
+      "revision": {
+        "N": "1"
+      }
+    },
+    "alpha": {
+      "revision": {
+        "N": "11"
+      },
+      "suspended": {
+        "BOOL": false
+      }
+    }
+  },
+  "protectedStateUnchanged": true,
+  "paidCalls": 0
+}
