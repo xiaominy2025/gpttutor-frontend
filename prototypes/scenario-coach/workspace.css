@@ -401,8 +401,19 @@ main { max-width: 1440px; }
 .data-model-toolbar input[data-correction-state="applied"] { background: #ffedbd; border-color: #a87622; }
 .data-model-toolbar input[data-correction-state="confirmed"] { background: #e8f5f0; border-color: #539587; }
 @media (min-width: 811px) {
-  .workspace-group[data-group="decision"] > :is(.workspace-controls, .workspace-output):has(:is(#decision-input-content, #decision-results-content):not([hidden])) {
+  :is(
+    .workspace-group[data-group="results"]:has(#what-if-content:not([hidden])),
+    .workspace-group[data-group="decision"]:has(#decision-input-content:not([hidden])):has(#decision-results-content:not([hidden])),
+    .workspace-group[data-group="advisor"]:has(#discover-insights-content:not([hidden])):has(#management-perspective-content:not([hidden]))
+  ) > :is(.workspace-controls, .workspace-output) {
+    align-self: stretch;
     align-content: stretch;
+  }
+  .workspace-group[data-group="results"]:has(#what-if-content:not([hidden])) > .workspace-output {
+    grid-template-rows: minmax(min-content, 1fr) auto;
+  }
+  .workspace-group[data-group="results"]:has(#what-if-content:not([hidden])) > .workspace-output:has(#sensitivity-content:not([hidden])) {
+    grid-template-rows: auto minmax(min-content, 1fr);
   }
 }
 .configuration-panel .compact-mapping tbody th[scope="row"] { min-width: 8rem; }
