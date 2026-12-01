@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { PanelHeading } from '../WhatIfWorkspace.jsx';
 
 const layout = [
@@ -16,7 +16,34 @@ export const simulationViews = [
 
 export default function SimulationGroups({ groups, toggleGroup, targets }) {
   const [sensitivityOpen, setSensitivityOpen] = useState(true);
-  return layout.map(([group, ...columns]) => <div className="workspace-group" data-group={group} key={group}>
+  const groupNodes = useRef({});
+  useLayoutEffect(() => {
+    // Outer panel alignment is intrinsic CSS. Observe only the divider threshold.
+    const contents = Object.values(groupNodes.current).flatMap(node =>
+      [...node.querySelectorAll('#simulationControls, #simulationAlternatives, #simulationDecision, #simulationInsights, #simulationAdvisor')]);
+    const desktop = window.matchMedia('(min-width: 811px)');
+    const updateDividers = () => {
+      for (const content of contents) {
+        const panel = content.parentElement;
+        const padding = parseFloat(getComputedStyle(panel).paddingBottom);
+        const spare = panel.getBoundingClientRect().bottom - content.getBoundingClientRect().bottom - padding;
+        content.toggleAttribute('data-content-end-divider', desktop.matches && !content.hidden && spare >= 32);
+      }
+    };
+    const observer = new ResizeObserver(updateDividers);
+    for (const content of contents) {
+      observer.observe(content);
+      observer.observe(content.parentElement);
+    }
+    desktop.addEventListener('change', updateDividers);
+    updateDividers();
+    return () => {
+      observer.disconnect();
+      desktop.removeEventListener('change', updateDividers);
+    };
+  }, []);
+
+  return layout.map(([group, ...columns]) => <div className="workspace-group" data-group={group} key={group} ref={node => { groupNodes.current[group] = node; }}>
     {columns.map(([title, id], i) => <div className={i ? 'workspace-output' : 'workspace-controls'} key={id}>
       <section>
         <PanelHeading {...{ title, id }} open={Boolean(groups[group])} toggle={() => toggleGroup(group)}>

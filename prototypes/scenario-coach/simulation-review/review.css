@@ -257,17 +257,21 @@
 #simulationAlternatives .simulation-dial-touch-tooltip { position:absolute; top:.25rem; right:0; }
 .decision-range-caps { fill:none; stroke:currentColor; stroke-width:1.25; }
 @media (min-width: 811px) {
-  .simulation-review .workspace-group[data-group="decision"]:has(#simulationAlternatives:not([hidden])):has(#simulationDecision:not([hidden]))
-    > :is(.workspace-controls, .workspace-output) {
+  .simulation-review :is(
+    .workspace-group[data-group="results"]:has(#simulationControls:not([hidden])):has(#simulationOutcome:not([hidden])) > .workspace-controls,
+    .workspace-group[data-group="decision"]:has(#simulationAlternatives:not([hidden])):has(#simulationDecision:not([hidden])) > :is(.workspace-controls, .workspace-output),
+    .workspace-group[data-group="advisor"]:has(#simulationInsights:not([hidden])):has(#simulationAdvisor:not([hidden])) > :is(.workspace-controls, .workspace-output)
+  ) {
     align-self: stretch;
     align-content: stretch;
   }
-  .simulation-review .workspace-group[data-group="decision"] > :is(.workspace-controls, .workspace-output) > section {
-    display: flex;
-    flex-direction: column;
-  }
-  .simulation-review :is(#simulationAlternatives, #simulationDecision):not([hidden]) {
-    margin-block: auto;
+  .simulation-review [data-content-end-divider] { position: relative; }
+  .simulation-review [data-content-end-divider]::after {
+    content: '';
+    position: absolute;
+    inset: calc(100% + 14px) 0 auto;
+    border-top: 1px solid #d5e0e6;
+    pointer-events: none;
   }
 }
 #simulationAdvisor .perspective-form { align-items: center; gap: .3rem .55rem; }
