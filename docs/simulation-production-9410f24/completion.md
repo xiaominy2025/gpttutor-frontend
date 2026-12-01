@@ -1,0 +1,13 @@
+# Enhanced Simulation Production publication — 9410f24
+
+Exact accepted source: `9410f246d252cda7138cf0f6368233294ab7b45f`. Canonical default-branch Playbook v2.7 blob `77f48f3e7db07f386ac00e58e5b117015d656ab3` reviewed. Handoff: Issue #11 comment 7265585177; accepted Alpha evidence: Issue #26 comment 7265582400.
+
+Built the exact Git archive from prototypes/scenario-coach with Vite --config simulation-review/vite.config.js --mode simulation-production --base ./. Used existing installed dependencies; no source, dependency or configuration changes. Existing publication maps the built simulation-review.html bytes to index.html. The Alpha ZIP was not deployed. The accepted worker and logo remain byte-identical.
+
+See production-receipt.json for source, all five artifact hashes, S3 versions, HTML release ownership, scoped invalidation, acceptance and rollback. Full guarded journal, captured previous HTML, browser harnesses, screenshots and exports remain in .artifacts/simulation-production-9410f24/.
+
+Reuse accepted 171-test evidence (one optional Scenario reference test skipped). Focused build/browser verification covers Production Home and same-origin Advisor binding, Guest header, two existing teaching-project compatibility, 200 fresh Worker draws per fixture, likelihood/confidence, sensitivity, paired decisions, Insights, Management Actions, download Save/Open, Excel/PDF, worksheet roles, disjoint selection, review/apply/cancel/undo and resize/restore preserving zoom/selection. No live Advisor dispatch is permitted by the harness. Native OS pickers/native Excel and broad analytical/paid-AI campaigns were not repeated.
+
+Independent static rollback: require the receipt current HTML VersionId, ETag and release write ID before replacing anything. Fetch previous HTML version L7WrzLRjhACtaXrg4NkuPrMzmSGDv6La; require SHA-256 5a537f7563cb0910951d048acfc6f944d4dae883ff642d27020eb6a7e73056f6. Restore verified bytes with If-Match, preserve HTML content/cache settings, record a new rollback write ID, then fresh invalidation only for /simulation, /simulation/* and /engent-release-a/simulation/*. Stop on drift. Retain old and new immutable assets. No runtime rollback is needed; Production and Alpha AI remain ON on version3.
+
+Hosted publication complete: https://www.engentlabs.com/simulation/ . All five served hashes and the canonical entry match the Production build. Both 1440px and 390px workflows and the resize/mapping harness passed. Actual Production Guest recognition, Explore launch and Home navigation passed; Advisor calls were blocked. Single scoped invalidation completed. Post-publication guards confirmed captured aliases, master controls, other entrypoints and distribution unchanged. No new release limitations found.

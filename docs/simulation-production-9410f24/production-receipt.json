@@ -1,0 +1,175 @@
+{
+  "source": "9410f246d252cda7138cf0f6368233294ab7b45f",
+  "mode": "simulation-production",
+  "url": "https://www.engentlabs.com/simulation/",
+  "manifest": {
+    "source": "9410f246d252cda7138cf0f6368233294ab7b45f",
+    "mode": "simulation-production",
+    "sha256": "19caccff6e8ae51378acc22907574ec40baefdb259676f0235c8ae5fef2ad61a",
+    "files": [
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+      },
+      {
+        "path": "assets/simulation-review-BAGZiAEl.css",
+        "sha256": "fefd4192fe5d0d035600914557dec259843890f5b11ea8c6200ad9900850b5ad"
+      },
+      {
+        "path": "assets/simulation-review-NTQjF6dq.js",
+        "sha256": "f9e64b3be0818025fba3d4be1714c5ad03ed246b1df425b2456208aca7583d57"
+      },
+      {
+        "path": "assets/simulation-worker-SKBQiIDi.js",
+        "sha256": "af2e9760517eaf0fd1af14539fafc33c93a3e1d1970ff0ef4befab1f7f1b8b82"
+      },
+      {
+        "path": "index.html",
+        "sha256": "3991022ec2652df992236084b159810df6326dca145a96c6a0644698ac0dd389"
+      }
+    ]
+  },
+  "assets": [
+    {
+      "path": "assets/engent-logo-13TNTF-a.png",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/assets/engent-logo-13TNTF-a.png",
+      "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+      "version": "GfBjNx19YEMhKEBQIQvngehmFxaCDcrX",
+      "reused": true
+    },
+    {
+      "path": "assets/simulation-review-BAGZiAEl.css",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/assets/simulation-review-BAGZiAEl.css",
+      "sha256": "fefd4192fe5d0d035600914557dec259843890f5b11ea8c6200ad9900850b5ad",
+      "version": "1SRSViP6F9gW3YMyVQ7oKacvbkR_BqME",
+      "reused": false
+    },
+    {
+      "path": "assets/simulation-review-NTQjF6dq.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/assets/simulation-review-NTQjF6dq.js",
+      "sha256": "f9e64b3be0818025fba3d4be1714c5ad03ed246b1df425b2456208aca7583d57",
+      "version": "MNXRbHvOx_oyjz7sx814iShaaZr3ZFME",
+      "reused": false
+    },
+    {
+      "path": "assets/simulation-worker-SKBQiIDi.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/assets/simulation-worker-SKBQiIDi.js",
+      "sha256": "af2e9760517eaf0fd1af14539fafc33c93a3e1d1970ff0ef4befab1f7f1b8b82",
+      "version": "YjAR9MIMZgU3Oah_4yHJ_9Onik5TlzpG",
+      "reused": true
+    }
+  ],
+  "published": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/index.html",
+    "version": "LrL0wmJSXaRSZPPyA_BmRbjaQ2hrkPuZ",
+    "etag": "\"4ee606f210e3eaa4ee8fd9b0d942d993\"",
+    "writeId": "0434e353-cdb8-41a7-9fb9-726fb345ae59",
+    "sha256": "3991022ec2652df992236084b159810df6326dca145a96c6a0644698ac0dd389"
+  },
+  "rollback": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/index.html",
+    "version": "L7WrzLRjhACtaXrg4NkuPrMzmSGDv6La",
+    "etag": "\"3f9ac230ad40cfb295a731115f4da0ce\"",
+    "sha256": "5a537f7563cb0910951d048acfc6f944d4dae883ff642d27020eb6a7e73056f6",
+    "local": "rollback-index.html"
+  },
+  "invalidation": {
+    "id": "IECUT55GCR4H613SS5XU1I6HMF",
+    "status": "Completed"
+  },
+  "publicHashes": {
+    "passed": true,
+    "source": "9410f246d252cda7138cf0f6368233294ab7b45f",
+    "files": [
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+        "status": 200
+      },
+      {
+        "path": "assets/simulation-review-BAGZiAEl.css",
+        "sha256": "fefd4192fe5d0d035600914557dec259843890f5b11ea8c6200ad9900850b5ad",
+        "status": 200
+      },
+      {
+        "path": "assets/simulation-review-NTQjF6dq.js",
+        "sha256": "f9e64b3be0818025fba3d4be1714c5ad03ed246b1df425b2456208aca7583d57",
+        "status": 200
+      },
+      {
+        "path": "assets/simulation-worker-SKBQiIDi.js",
+        "sha256": "af2e9760517eaf0fd1af14539fafc33c93a3e1d1970ff0ef4befab1f7f1b8b82",
+        "status": 200
+      },
+      {
+        "path": "index.html",
+        "sha256": "3991022ec2652df992236084b159810df6326dca145a96c6a0644698ac0dd389",
+        "status": 200
+      }
+    ],
+    "canonicalHTML": true
+  },
+  "results": [
+    {
+      "passed": true,
+      "width": 1440,
+      "paidRequests": 0,
+      "workerRuns": 200,
+      "home": "/",
+      "source": "9410f246d252cda7138cf0f6368233294ab7b45f"
+    },
+    {
+      "passed": true,
+      "width": 390,
+      "paidRequests": 0,
+      "workerRuns": 200,
+      "home": "/",
+      "source": "9410f246d252cda7138cf0f6368233294ab7b45f"
+    }
+  ],
+  "navigation": {
+    "exploreLaunch": true,
+    "directRoute": true,
+    "home": true,
+    "paidCalls": 0
+  },
+  "workspace": {
+    "roles": true,
+    "disjointSelection": true,
+    "reviewApplyCancelUndo": true,
+    "resizeRestore": true,
+    "zoomSelectionPreserved": true,
+    "mobile": true
+  },
+  "ai": {
+    "production": {
+      "version": "3",
+      "codeSha256": "rQCx5Www5woNFDhYuwgDlRp7HZnDW1wZYvtGLGgtNCE=",
+      "mode": "live"
+    },
+    "alpha": {
+      "version": "3",
+      "codeSha256": "qZSDA3vTXXRxBK1Q9ymp/DlwRVNySM+DhU/uqRju2Is=",
+      "mode": "live"
+    },
+    "verification": "Read-only get-function-configuration on qualified live aliases; only mode/version/code digest selected."
+  },
+  "aliases": {
+    "production": {
+      "AliasArn": "arn:aws:lambda:us-east-1:771049112957:function:simulation-prod-api:live",
+      "Name": "live",
+      "FunctionVersion": "3",
+      "Description": "Simulation live100f7be",
+      "RevisionId": "735e6b47-4011-49de-8269-e5b41b8bd82e"
+    },
+    "alpha": {
+      "AliasArn": "arn:aws:lambda:us-east-1:771049112957:function:simulation-alpha-api:live",
+      "Name": "live",
+      "FunctionVersion": "3",
+      "Description": "Simulation Alpha live Advisor, quota-only Type C",
+      "RevisionId": "5f8d6a05-8cf5-4250-9adc-30560286db93"
+    }
+  },
+  "protectedStateUnchanged": true,
+  "paidCalls": 0
+}
