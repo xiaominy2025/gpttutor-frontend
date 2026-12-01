@@ -1,0 +1,187 @@
+{
+  "source": "4be128cc2292eb95f80327327314fa6e178ae9af",
+  "release": "optimization-production-4be128c-20261130",
+  "manifest": {
+    "source": "4be128cc2292eb95f80327327314fa6e178ae9af",
+    "productionBindingsOnly": true,
+    "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'",
+    "files": [
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+      },
+      {
+        "path": "assets/highs-DJjroKmQ.wasm",
+        "sha256": "69a85477acde13876c8fe83357959724e795abdfd144af0531f920d41b5f813e"
+      },
+      {
+        "path": "assets/index-B38QhFjs.css",
+        "sha256": "3e611393f93974945efb4668e65a4f063927b011fb3df0509e11df301dc6374e"
+      },
+      {
+        "path": "assets/index-D0zGmFpz.js",
+        "sha256": "fdc1f9d71777c43e6d191dc96e92a8482a454fc67c6a4f0ee9a3307f3defbafd"
+      },
+      {
+        "path": "assets/solver-worker-CyWGS1ZF.js",
+        "sha256": "66dda82dd6e3790363739b0978177260f43d942080a9d625077304ce9783dec7"
+      },
+      {
+        "path": "index.html",
+        "sha256": "384c4e3fafd36dbcec744d3ac34f860036b1838de77090376870c560441df65d"
+      }
+    ],
+    "sha256": "316c1acb34a5b407fe765d88e086212227d2567c4de496c0043a49f0410120e4"
+  },
+  "assets": [
+    {
+      "path": "assets/engent-logo-13TNTF-a.png",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/engent-logo-13TNTF-a.png",
+      "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+      "version": "gBNe8QzpnK1SBzr.Z.FBrVL8oclO_NXt",
+      "reused": true
+    },
+    {
+      "path": "assets/highs-DJjroKmQ.wasm",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/highs-DJjroKmQ.wasm",
+      "sha256": "69a85477acde13876c8fe83357959724e795abdfd144af0531f920d41b5f813e",
+      "version": "7RMyefUE14q3w4FNvkg08yFbv8AP9zVA",
+      "reused": true
+    },
+    {
+      "path": "assets/index-B38QhFjs.css",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/index-B38QhFjs.css",
+      "sha256": "3e611393f93974945efb4668e65a4f063927b011fb3df0509e11df301dc6374e",
+      "version": "lbdxzcRvT1StgJg._5OXvwXNERYe_te.",
+      "reused": false
+    },
+    {
+      "path": "assets/index-D0zGmFpz.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/index-D0zGmFpz.js",
+      "sha256": "fdc1f9d71777c43e6d191dc96e92a8482a454fc67c6a4f0ee9a3307f3defbafd",
+      "version": "lL922WrLZVO.lk.KPaHo0r8Xuy7Bhm6_",
+      "reused": false
+    },
+    {
+      "path": "assets/solver-worker-CyWGS1ZF.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/solver-worker-CyWGS1ZF.js",
+      "sha256": "66dda82dd6e3790363739b0978177260f43d942080a9d625077304ce9783dec7",
+      "version": "6lSY4A911pTjB7wiLUHEwMtwCjdlrFoJ",
+      "reused": true
+    }
+  ],
+  "published": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/index.html",
+    "version": "3RDkEzVGrlzCi1pXfdJyQ.ZYOBI37lka",
+    "etag": "\"2519dc31775f65c55e265a4ae2931cd5\"",
+    "writeId": "850f6968-f2ce-4c6c-b843-0792343dc871",
+    "sha256": "384c4e3fafd36dbcec744d3ac34f860036b1838de77090376870c560441df65d"
+  },
+  "rollback": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/index.html",
+    "version": "7VQc8ix4SEPnqNOEp39Ql727VsWgm38K",
+    "etag": "\"c7b32bf6e4fe9d02aaa5b0f53fa55a97\"",
+    "sha256": "45f39c2083f52d9f98940eea1c5f22033b03cdaf781965aae515226906ca6634",
+    "local": "rollback-index.html"
+  },
+  "invalidation": {
+    "id": "ICQ5KOQPVZGV4VERY59JG6UTMW",
+    "status": "Completed"
+  },
+  "acceptance": {
+    "source": "4be128cc2292eb95f80327327314fa6e178ae9af",
+    "passed": true,
+    "aggregate": "64.7M",
+    "lowerAndUpperReferences": true,
+    "lowerAndUpperStatuses": true,
+    "heights": {
+      "results": [
+        846.96875,
+        846.96875
+      ],
+      "assessment": [
+        195.984375,
+        195.984375
+      ],
+      "advisorShort": [
+        493.640625,
+        493.640625
+      ],
+      "advisorLong": [
+        622.953125,
+        622.953125
+      ]
+    },
+    "scrolling": {
+      "client": 755,
+      "scroll": 2920,
+      "overflow": "auto"
+    },
+    "pdfOriginalConstraints": true,
+    "saveAsOpen": true,
+    "exploreNavigation": true,
+    "mobileStackingAndCollapse": true,
+    "widths": [
+      1440,
+      1024,
+      768,
+      390
+    ],
+    "paidCalls": 0,
+    "providerFreeAdvisorFixtures": 2
+  },
+  "publicHashes": {
+    "passed": true,
+    "source": "4be128cc2292eb95f80327327314fa6e178ae9af",
+    "files": [
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+        "status": 200
+      },
+      {
+        "path": "assets/highs-DJjroKmQ.wasm",
+        "sha256": "69a85477acde13876c8fe83357959724e795abdfd144af0531f920d41b5f813e",
+        "status": 200
+      },
+      {
+        "path": "assets/index-B38QhFjs.css",
+        "sha256": "3e611393f93974945efb4668e65a4f063927b011fb3df0509e11df301dc6374e",
+        "status": 200
+      },
+      {
+        "path": "assets/index-D0zGmFpz.js",
+        "sha256": "fdc1f9d71777c43e6d191dc96e92a8482a454fc67c6a4f0ee9a3307f3defbafd",
+        "status": 200
+      },
+      {
+        "path": "assets/solver-worker-CyWGS1ZF.js",
+        "sha256": "66dda82dd6e3790363739b0978177260f43d942080a9d625077304ce9783dec7",
+        "status": 200
+      },
+      {
+        "path": "index.html",
+        "sha256": "384c4e3fafd36dbcec744d3ac34f860036b1838de77090376870c560441df65d",
+        "status": 200
+      }
+    ],
+    "canonicalHTML": true
+  },
+  "runtime": {
+    "AliasArn": "arn:aws:lambda:us-east-1:771049112957:function:optimization-prod-api:live",
+    "Name": "live",
+    "FunctionVersion": "5",
+    "Description": "Optimization livede69247",
+    "RevisionId": "606bf0f0-eb8f-49f4-834b-7b22d64599bc"
+  },
+  "protectedStateUnchanged": true,
+  "master": {
+    "suspended": {
+      "BOOL": false
+    },
+    "revision": {
+      "N": "1"
+    }
+  },
+  "paidCalls": 0
+}
