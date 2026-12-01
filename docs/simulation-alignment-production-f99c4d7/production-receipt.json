@@ -1,0 +1,182 @@
+{
+  "source": "f99c4d7737a2e023bd438599e03ae584b7cb7bd3",
+  "mode": "simulation-production",
+  "url": "https://www.engentlabs.com/simulation/",
+  "manifest": {
+    "source": "f99c4d7737a2e023bd438599e03ae584b7cb7bd3",
+    "mode": "simulation-production",
+    "sha256": "1b645bdb8c3d73c18703ab27cb7e4d902c7acdad4393f8c441400051a2bc84b0",
+    "files": [
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+      },
+      {
+        "path": "assets/simulation-review-B7SAZjWM.js",
+        "sha256": "5ff35f9ca796bbc9c0e017b715e0ea67de9bd83ba2b4e54f90ec50e50021bfd7"
+      },
+      {
+        "path": "assets/simulation-review-CCa19GJR.css",
+        "sha256": "ccf99f0fd3e4cfeb84d333527a909be20233c7869c89f15d67d76ee82e76722f"
+      },
+      {
+        "path": "assets/simulation-worker-SKBQiIDi.js",
+        "sha256": "af2e9760517eaf0fd1af14539fafc33c93a3e1d1970ff0ef4befab1f7f1b8b82"
+      },
+      {
+        "path": "index.html",
+        "sha256": "109152ab5aad7fb4d572116931a60f0c9e052576f2f0eba3fab07707b00e7a57"
+      }
+    ]
+  },
+  "assets": [
+    {
+      "path": "assets/engent-logo-13TNTF-a.png",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/assets/engent-logo-13TNTF-a.png",
+      "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+      "version": "GfBjNx19YEMhKEBQIQvngehmFxaCDcrX",
+      "reused": true
+    },
+    {
+      "path": "assets/simulation-review-B7SAZjWM.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/assets/simulation-review-B7SAZjWM.js",
+      "sha256": "5ff35f9ca796bbc9c0e017b715e0ea67de9bd83ba2b4e54f90ec50e50021bfd7",
+      "version": "PhRrZMECg3B3VYxPq2VsjqvR45HIUG7V",
+      "reused": false
+    },
+    {
+      "path": "assets/simulation-review-CCa19GJR.css",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/assets/simulation-review-CCa19GJR.css",
+      "sha256": "ccf99f0fd3e4cfeb84d333527a909be20233c7869c89f15d67d76ee82e76722f",
+      "version": "eweSL91Yw_9maXjUySw5ECMog_6MnsgD",
+      "reused": false
+    },
+    {
+      "path": "assets/simulation-worker-SKBQiIDi.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/assets/simulation-worker-SKBQiIDi.js",
+      "sha256": "af2e9760517eaf0fd1af14539fafc33c93a3e1d1970ff0ef4befab1f7f1b8b82",
+      "version": "YjAR9MIMZgU3Oah_4yHJ_9Onik5TlzpG",
+      "reused": true
+    }
+  ],
+  "published": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/index.html",
+    "version": "I0sd3SDgTXk8apFyxU.GPhqaizM0PBrm",
+    "etag": "\"97e5ac6446297302e18f33eb95e07ce9\"",
+    "writeId": "55ac1f38-c2f7-40af-8dc7-4116b32cd781",
+    "sha256": "109152ab5aad7fb4d572116931a60f0c9e052576f2f0eba3fab07707b00e7a57"
+  },
+  "rollback": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/simulation/index.html",
+    "version": "LrL0wmJSXaRSZPPyA_BmRbjaQ2hrkPuZ",
+    "etag": "\"4ee606f210e3eaa4ee8fd9b0d942d993\"",
+    "sha256": "3991022ec2652df992236084b159810df6326dca145a96c6a0644698ac0dd389",
+    "local": "rollback-index.html"
+  },
+  "invalidation": {
+    "id": "I4W9D2B5JA8Y88FFF4P3JXA5BX",
+    "status": "Completed"
+  },
+  "publicHashes": {
+    "passed": true,
+    "source": "f99c4d7737a2e023bd438599e03ae584b7cb7bd3",
+    "files": [
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+        "status": 200
+      },
+      {
+        "path": "assets/simulation-review-B7SAZjWM.js",
+        "sha256": "5ff35f9ca796bbc9c0e017b715e0ea67de9bd83ba2b4e54f90ec50e50021bfd7",
+        "status": 200
+      },
+      {
+        "path": "assets/simulation-review-CCa19GJR.css",
+        "sha256": "ccf99f0fd3e4cfeb84d333527a909be20233c7869c89f15d67d76ee82e76722f",
+        "status": 200
+      },
+      {
+        "path": "assets/simulation-worker-SKBQiIDi.js",
+        "sha256": "af2e9760517eaf0fd1af14539fafc33c93a3e1d1970ff0ef4befab1f7f1b8b82",
+        "status": 200
+      },
+      {
+        "path": "index.html",
+        "sha256": "109152ab5aad7fb4d572116931a60f0c9e052576f2f0eba3fab07707b00e7a57",
+        "status": 200
+      }
+    ],
+    "canonicalHTML": true
+  },
+  "hosted": {
+    "source": "f99c4d7737a2e023bd438599e03ae584b7cb7bd3",
+    "passed": true,
+    "widths": [
+      1440,
+      1280,
+      390
+    ],
+    "groups": [
+      "Likelihood/Confidence versus Results+Sensitivity",
+      "De-risking controls versus decision results",
+      "Insights versus Advisor"
+    ],
+    "tallerContentAlignment": true,
+    "conditionalDividers": true,
+    "compactCollapseAndReopen": true,
+    "separateSensitivityToggle": true,
+    "shortLongInterceptedAdvisor": true,
+    "authoredActions": true,
+    "mobileNaturalStacking": true,
+    "worksheetResizeRestoreNoOverlap": true,
+    "worksheetZoomScroll": true,
+    "home": "/",
+    "paidCalls": 0,
+    "reusedNumericalFileExportAI": true
+  },
+  "navigation": {
+    "exploreLaunch": true,
+    "directRoute": true,
+    "home": true,
+    "paidCalls": 0
+  },
+  "runtime": {
+    "production": {
+      "AliasArn": "arn:aws:lambda:us-east-1:771049112957:function:simulation-prod-api:live",
+      "Name": "live",
+      "FunctionVersion": "3",
+      "Description": "Simulation live100f7be",
+      "RevisionId": "735e6b47-4011-49de-8269-e5b41b8bd82e"
+    },
+    "alpha": {
+      "AliasArn": "arn:aws:lambda:us-east-1:771049112957:function:simulation-alpha-api:live",
+      "Name": "live",
+      "FunctionVersion": "3",
+      "Description": "Simulation Alpha live Advisor, quota-only Type C",
+      "RevisionId": "5f8d6a05-8cf5-4250-9adc-30560286db93"
+    }
+  },
+  "aiModes": {
+    "production": {
+      "Version": "3",
+      "Hash": "rQCx5Www5woNFDhYuwgDlRp7HZnDW1wZYvtGLGgtNCE=",
+      "Mode": "live"
+    },
+    "alpha": {
+      "Version": "3",
+      "Hash": "qZSDA3vTXXRxBK1Q9ymp/DlwRVNySM+DhU/uqRju2Is=",
+      "Mode": "live"
+    }
+  },
+  "master": {
+    "suspended": {
+      "BOOL": false
+    },
+    "revision": {
+      "N": "1"
+    }
+  },
+  "protectedStateUnchanged": true,
+  "paidCalls": 0
+}
