@@ -161,17 +161,21 @@ document.querySelectorAll("[data-icon]").forEach(trigger => {
 });
 const workspaceLayout = setupWorkspaceLayout(by);
 help("Adjust configuration and data width (drag or use arrow keys)", "", { control: by("workspace-divider") });
-function linkPanels(first, second, container) {
+function linkPanels(first, second) {
   const sync = (from, to) => {
     from.addEventListener("toggle", () => {
-      if (!container.hidden && to.open !== from.open) to.open = from.open;
+      if (from.open === to.open || from.closest("[hidden]") || to.closest("[hidden]")) return;
+      to.open = from.open;
     });
   };
   sync(first, second);
   sync(second, first);
 }
-linkPanels(by("upload-panel"), by("preview"), by("preview"));
-linkPanels(by("decision-panel"), by("communicate-panel"), by("decision-row"));
+linkPanels(by("upload-panel"), by("preview"));
+linkPanels(by("goal-panel"), by("patterns"));
+linkPanels(by("approach-panel"), by("forecast-panel"));
+linkPanels(by("decision-panel"), by("communicate-panel"));
+linkPanels(by("trend-reliability"), by("statistical-details"));
 
 function putCell(cell, value) {
   if (value instanceof Node) cell.append(value);
@@ -354,7 +358,6 @@ function showWorkbook(imported, label, bytes) {
   by("row").value = 2;
   by("preview").open = true;
   by("upload-panel").open = true;
-  by("patterns").open = true;
   projectError();
   columns();
 }
@@ -567,6 +570,7 @@ function renderHistory(points) {
     control.setAttribute("aria-valuetext", label);
   };
   control.oninput();
+  if (by("patterns").hidden) by("patterns").open = by("goal-panel").open;
   by("patterns").hidden = false;
 }
 
@@ -874,6 +878,8 @@ function render() {
   else by("trend-evidence").replaceChildren();
   renderInterpretation(report, stats);
   renderMethodStatistics(report, stats);
+  if (stats) by("trend-reliability").open = by("statistical-details").open;
+  if (by("results").hidden) by("forecast-panel").open = by("approach-panel").open;
   by("results").hidden = false;
   by("decision-row").hidden = false;
 }
@@ -892,6 +898,7 @@ function generateForecast() {
     resetAdvisor();
     report = run;
     by("error").hidden = true;
+    by("approach-panel").open = true;
     by("forecast-panel").open = true;
     by("decision-panel").open = true;
     by("communicate-panel").open = true;
