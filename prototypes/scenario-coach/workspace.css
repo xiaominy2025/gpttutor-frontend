@@ -446,7 +446,8 @@ main { max-width: 1440px; }
   .mapped-workspace > .workspace-group[data-model-open="true"] {
     display: grid; grid-area: 2 / 1 / 3 / -1; width: calc(100% + var(--model-extra, 0px));
     grid-template-columns: minmax(0, var(--model-configuration-width, 45fr)) 14px minmax(0, 55fr);
-    min-height: 0; height: var(--model-height, auto);
+    /* The automatic row still reserves space for both panels when a resize requests less. */
+    min-height: var(--model-height, 0px);
   }
   [data-model-open="true"] > .workspace-controls { grid-area: 1 / 1; align-content: stretch; }
   [data-model-open="true"] > .workspace-output { grid-area: 1 / 3; position: relative; min-height: 430px; }

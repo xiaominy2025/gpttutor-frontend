@@ -78,8 +78,7 @@ export function useModelLayout(bookId) {
         rememberScroll();
         const row=event.currentTarget.closest('[data-group="model"]');
         gesture.current={id:event.pointerId,x:event.clientX,y:event.clientY,left,extra,
-          height:row.getBoundingClientRect().height,
-          minHeight:parseFloat(getComputedStyle(row.querySelector('.workspace-output')).minHeight)||240};
+          height:row.getBoundingClientRect().height};
         event.currentTarget.setPointerCapture(event.pointerId);
       },
       onPointerMove:event=>{
@@ -89,7 +88,7 @@ export function useModelLayout(bookId) {
         if (kind==='divider') { setDivider(start.left+dx); return; }
         const nextExtra=clamp(start.extra+dx,Math.max(0,start.left+minimumWorksheet-width),space.extra);
         setLayout(current=>({...current,extra:nextExtra,
-          height:Math.max(start.minHeight,start.height+event.clientY-start.y)}));
+          height:Math.max(0,start.height+event.clientY-start.y)}));
       },
       onLostPointerCapture:()=>{gesture.current=null;},
     };
@@ -112,8 +111,7 @@ export function useModelLayout(bookId) {
     const row=event.currentTarget.closest('[data-group="model"]');
     const vertical=event.key==='ArrowUp' || event.key==='ArrowDown';
     const step=event.key==='ArrowUp' || event.key==='ArrowLeft' ? -24 : 24;
-    const minimumHeight=parseFloat(getComputedStyle(row.querySelector('.workspace-output')).minHeight)||240;
-    setLayout(current=>vertical ? {...current,height:Math.max(minimumHeight,row.getBoundingClientRect().height+step)} :
+    setLayout(current=>vertical ? {...current,height:Math.max(0,row.getBoundingClientRect().height+step)} :
       {...current,extra:clamp(extra+step,Math.max(0,left+minimumWorksheet-width),space.extra)});
   }
 
