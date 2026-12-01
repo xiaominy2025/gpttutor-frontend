@@ -128,7 +128,7 @@ export async function printReport(snapshot) {
       continue;
     }
     if (title === 'Constraint Analysis') {
-      render(doc.body,<ConstraintCards metrics={result.metrics} assessment={assessment} primary={primary} variableLabels={result.variableLabels}/>);
+      render(doc.body,<ConstraintCards combineConstraints={false} metrics={result.metrics} assessment={assessment} primary={primary} variableLabels={result.variableLabels}/>);
       continue;
     }
     if (title === 'Bottleneck Assessment') {

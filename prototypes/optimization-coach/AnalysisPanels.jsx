@@ -77,15 +77,30 @@ function Table({heads,rows}) {
     <tbody>{rows.map((row,i)=><tr key={i}>{row.map((item,j)=><td key={j}>{item}</td>)}</tr>)}</tbody></table></div>;
 }
 function Panel({id,title,open,toggle,children}) {
-  return <section><PanelHeading id={id} title={title} open={open} toggle={toggle}/><div id={id} hidden={!open}>{children}</div></section>;
+  return <section data-analysis-panel={id}><PanelHeading id={id} title={title} open={open} toggle={toggle}/><div id={id} hidden={!open}>{children}</div></section>;
 }
 const role = (row,assessment) => conditionPriority(row,assessment)===0 ? 'Bottleneck' :
   row.structural ? 'Structural domain' : row.binding ? 'At limit' : conditionPriority(row,assessment)===1 ? 'Near limit' :
     capacityAvailable(row,assessment) ? 'Available capacity' : 'Within limits';
 
-export function ConstraintCards({metrics,assessment,primary,variableLabels=[]}) {
+function constraintGroups(rows) {
+  const byCell=Map.groupBy(rows,row=>JSON.stringify([row.ref.sheet,row.ref.cell]));
+  return [...byCell.values()].flatMap(group=>{
+    const lower=group.find(row=>row.relation==='>=');
+    const upper=group.find(row=>row.relation==='<=');
+    return group.length===2 && lower?.fixed && upper?.fixed &&
+      Number.isFinite(lower.limit) && Number.isFinite(upper.limit) && lower.limit<=upper.limit &&
+      Number.isFinite(lower.value) && sameValue(lower.value,upper.value) ? [[lower,upper]] : group.map(row=>[row]);
+  });
+}
+
+const boundLabel = row => clean(row.name)?.replace(/^(?:minimum|maximum|min|max)\s+/i,'');
+const constraintSource = row => typeof row.right==='object' && row.right?.cell ? address(row.right) : null;
+
+export function ConstraintCards({metrics,assessment,primary,variableLabels=[],combineConstraints=true}) {
   const bounds=Map.groupBy(metrics.rows.filter(row=>row.kind!=='constraint'),row=>row.index);
-  const cards=[...metrics.rows.filter(row=>row.kind==='constraint').map(row=>[row]),...bounds.values()]
+  const constraints=metrics.rows.filter(row=>row.kind==='constraint');
+  const cards=[...(combineConstraints ? constraintGroups(constraints) : constraints.map(row=>[row])),...bounds.values()]
     .map(rows=>({rows,priority:Math.min(...rows.map(row=>conditionPriority(row,assessment)))}))
     .sort((a,b)=>a.priority-b.priority);
   const tooltip=row=>(row.binding ? 'Mathematically binding' : 'Mathematically nonbinding')+' · Slack '+fmt(row.slack);
@@ -93,26 +108,42 @@ export function ConstraintCards({metrics,assessment,primary,variableLabels=[]}) 
   return <div className="constraint-cards">
     {cards.map(({rows,priority})=>{
       const row=rows[0];
-      const tone=priority===0 ? 'bottleneck' : capacityAvailable(row,assessment) ? 'available' : 'neutral';
-      if (row.kind==='constraint') return <article className="constraint-card" data-condition-tone={tone} key={identifier(row)} title={tooltip(row)}>
+      const combined=row.kind==='constraint' && rows.length===2;
+      const available=combined ? priority===2 && capacityAvailable(rows[1],assessment) : capacityAvailable(row,assessment);
+      const tone=priority===0 ? 'bottleneck' : available ? 'available' : 'neutral';
+      if (row.kind==='constraint' && !combined) return <article className="constraint-card" data-condition-tone={tone} key={identifier(row)} title={tooltip(row)}>
       <header><span>{clean(row.name) || address(row.ref,primary)}
         {row.name && <small>{address(row.ref,primary)}</small>}</span>{status(row)}</header>
+      {constraintSource(row) && <small>Limit source: {constraintSource(row)}</small>}
       {row.utilization!=null && <meter min="0" max="1" value={row.utilization} aria-label={'Utilization of '+rowName(row,primary)}/>}
       <p>{operational(row.value)} {row.utilization!=null ? '/' : ({'<=':'≤','>=':'≥','=':'='})[row.relation]} {operational(row.limit)} · {
         row.relation==='=' ? 'Residual '+operational(Math.abs(row.slack)) : row.relation==='>=' ?
           'Above minimum '+operational(row.slack) : operational(row.slack)+' remaining'}</p>
     </article>;
       const {index}=row;
-      const lower=rows.find(row=>row.kind==='lower'),upper=rows.find(row=>row.kind==='upper');
-      const item=rows[0], ranged=lower && upper && upper.limit>lower.limit;
-      const fill=ranged ? Math.max(0,Math.min(100,(item.value-lower.limit)*100/(upper.limit-lower.limit))) : 0;
-      return <article className="constraint-card" data-condition-tone={tone} key={'bound-'+index}>
-        <header><span>{clean(variableLabels[index]) || 'Decision variable'}<small>{address(item.ref,primary)}{item.structural ? ' · Structural domain' : ''}</small></span>
-          {status(rows.find(row=>conditionPriority(row,assessment)===priority))}</header>
-        {ranged && <div className="bound-track" role="img" aria-label={operational(item.value)+' between '+operational(lower.limit)+' and '+operational(upper.limit)}>
+      const lower=combined ? rows[0] : rows.find(item=>item.kind==='lower');
+      const upper=combined ? rows[1] : rows.find(item=>item.kind==='upper');
+      const ranged=lower && upper && upper.limit>lower.limit;
+      const fill=ranged ? Math.max(0,Math.min(100,(row.value-lower.limit)*100/(upper.limit-lower.limit))) : 0;
+      const label=combined ? boundLabel(lower) && boundLabel(lower).toLowerCase()===boundLabel(upper)?.toLowerCase()
+        ? boundLabel(lower) : 'Model quantity' : clean(variableLabels[index]) || 'Decision variable';
+      const position=rows.some(item=>item.slack < -1e-6) ? 'Outside limits' : lower?.binding && upper?.binding ? 'At minimum and maximum' :
+        lower?.binding ? 'At minimum' : upper?.binding ? 'At maximum' : 'Within limits';
+      const economic=combined && rows.filter(item=>conditionPriority(item,assessment)===0)
+        .map(item=>item===lower ? 'minimum' : 'maximum');
+      return <article className="constraint-card" data-condition-tone={tone}
+        key={combined ? rows.map(identifier).join('+') : 'bound-'+index}>
+        <header><span>{label}<small>{combined ? address(row.ref) : address(row.ref,primary)}{row.structural ? ' · Structural domain' : ''}</small></span>
+          {combined ? <strong>{position}</strong> : status(rows.find(item=>conditionPriority(item,assessment)===priority))}</header>
+        {ranged && <div className="bound-track" role="img" aria-label={operational(row.value)+' between '+operational(lower.limit)+' and '+operational(upper.limit)}>
           <span style={{left:fill+'%'}}/></div>}
-        <p>{lower ? 'Min '+operational(lower.limit) : 'No minimum'} · <strong>{operational(item.value)} optimal</strong> · {upper ? 'Max '+operational(upper.limit) : 'No maximum'}</p>
-        {!item.structural && <small>{rows.map(row=><span key={identifier(row)} title={tooltip(row)}>{row.kind==='lower' ? 'Above minimum ' : 'Below maximum '}{operational(row.slack)}{' · '}</span>)}</small>}
+        <p>{lower ? 'Min '+operational(lower.limit) : 'No minimum'} · <strong>{operational(row.value)} optimal</strong> · {upper ? 'Max '+operational(upper.limit) : 'No maximum'}</p>
+        {!row.structural && <small>{rows.map(item=><span key={identifier(item)} title={tooltip(item)}>{item===lower ? 'Above minimum ' : 'Below maximum '}{operational(item.slack)}{' · '}</span>)}</small>}
+        {Boolean(economic?.length) && <p><strong>Verified bottleneck: {new Intl.ListFormat('en').format(economic)}</strong></p>}
+        {combined && rows.map(item=><small className="constraint-bound-source" key={identifier(item)}>
+          {item===lower ? 'Minimum' : 'Maximum'}: {clean(item.name) || 'Constraint '+(item.index+1)}
+          {constraintSource(item) && ' · '+constraintSource(item)}
+        </small>)}
       </article>;
     })}
   </div>;

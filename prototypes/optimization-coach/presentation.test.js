@@ -162,3 +162,43 @@ test('inconclusive-bottleneck presentation separates operating limits from verif
   assert.match(make(BottleneckAssessment,{assessment:{classification:'unclear',assessmentStatus:'no_verified_gain'}}),
     /No economic bottleneck verified/);
 });
+
+test('pairs fixed worksheet constraints by qualified cell and retains each original bound',()=>{
+  const ref=(sheet,cell)=>({sheet,cell});
+  const pair=(sheet,index,value,min=200,max=1000)=>[
+    {kind:'constraint',name:'Minimum inventory',ref:ref(sheet,'B80'),right:ref(sheet,'B83'),index,relation:'>=',
+      fixed:true,limit:min,value,slack:value-min,binding:value===min},
+    {kind:'constraint',name:'Maximum inventory',ref:ref(sheet,'B80'),right:ref(sheet,'B86'),index:index+1,relation:'<=',
+      fixed:true,limit:max,value,slack:max-value,binding:value===max,utilization:value/max},
+  ];
+  const [lower,upper]=pair('Model',0,200);
+  const cap=pair('Capacity',2,1000);
+  const inside=pair('Warehouse',4,600);
+  const equal=pair('Fixed',6,200,200,200);
+  const rows=[lower,...cap,...inside,...equal,upper];
+  const html=make(ConstraintCards,{metrics:{rows},assessment:{economic:[lower]},primary:'Model'});
+  const cards=[...new JSDOM(html).window.document.querySelectorAll('.constraint-card')];
+  assert.equal(cards.length,4);
+  assert.equal(cards[0].dataset.conditionTone,'bottleneck');
+  assert.match(cards[0].textContent,/inventoryModel!B80At minimum/);
+  assert.match(cards[0].textContent,/Above minimum 0.*Below maximum 800.*Verified bottleneck: minimum/);
+  assert.match(cards[0].textContent,/Model!B83.*Model!B86/);
+  assert.equal(cards[1].dataset.conditionTone,'neutral');
+  assert.match(cards[1].textContent,/Capacity!B80At maximum/);
+  const warehouse=cards.find(card=>card.textContent.includes('Warehouse!B80'));
+  assert.equal(warehouse.dataset.conditionTone,'available');
+  assert.match(warehouse.textContent,/Warehouse!B80Within limits/);
+  assert.equal(warehouse.querySelector('.bound-track span').style.left,'50%');
+  const fixed=cards.find(card=>card.textContent.includes('Fixed!B80'));
+  assert.match(fixed.textContent,/At minimum and maximum/);
+  assert.equal(fixed.querySelector('.bound-track'),null);
+  const sameCell=(items)=>new JSDOM(make(ConstraintCards,{metrics:{rows:items},primary:'Model'}))
+    .window.document.querySelectorAll('.constraint-card').length;
+  assert.equal(sameCell([lower,upper,{...lower,index:8,limit:100}]),3);
+  assert.equal(sameCell([lower,{...upper,fixed:false}]),2);
+  assert.equal(sameCell([lower,{...upper,ref:ref('Other','B80')}]),2);
+  assert.equal(sameCell([lower,{...upper,relation:'='}]),2);
+  assert.equal(sameCell([lower,{...upper,limit:100}]),2);
+  assert.equal(new JSDOM(make(ConstraintCards,{metrics:{rows},combineConstraints:false})).window.document
+    .querySelectorAll('.constraint-card').length,8);
+});
