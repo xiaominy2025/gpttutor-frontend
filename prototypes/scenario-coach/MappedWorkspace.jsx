@@ -560,6 +560,29 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     return '';
   }
   const workspace = layout.workspace;
+  useLayoutEffect(() => {
+    const contents = workspace.current.querySelectorAll('#what-if-content, #decision-input-content, #discover-insights-content');
+    const desktop = window.matchMedia('(min-width: 811px)');
+    const updateDividers = () => {
+      for (const content of contents) {
+        const panel = content.parentElement;
+        const padding = parseFloat(getComputedStyle(panel).paddingBottom);
+        const spare = panel.getBoundingClientRect().bottom - content.getBoundingClientRect().bottom - padding;
+        content.toggleAttribute('data-content-end-divider', desktop.matches && !content.hidden && spare >= 32);
+      }
+    };
+    const observer = new ResizeObserver(updateDividers);
+    for (const content of contents) {
+      observer.observe(content);
+      observer.observe(content.parentElement);
+    }
+    desktop.addEventListener('change', updateDividers);
+    updateDividers();
+    return () => {
+      observer.disconnect();
+      desktop.removeEventListener('change', updateDividers);
+    };
+  }, [workspace]);
   useEffect(() => {
     function exitOutside(event) {
       if (!workspace.current?.contains(event.target)) setActivePanel(null);
