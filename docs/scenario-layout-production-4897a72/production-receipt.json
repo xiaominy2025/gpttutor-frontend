@@ -1,0 +1,158 @@
+{
+  "source": "4897a72a0b15040b798a6caa12accd8b0248cac0",
+  "mode": "scenario-production",
+  "url": "https://www.engentlabs.com/scenario-analysis/",
+  "manifest": {
+    "base": "./",
+    "validation": "Chrome 1440/1280/390, layout and intercepted Production routing",
+    "files": [
+      {
+        "path": "index.html",
+        "sha256": "de2dcbab95b18aa9ce27dd585aa609292d389fd2892d4ed7199dcb5edb8435a4"
+      },
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295"
+      },
+      {
+        "path": "assets/index-EqlgR3bZ.js",
+        "sha256": "e5643c237232c1aa5f06b9ababe19682df6e64906344cd4e670649c1a0a9ac7f"
+      },
+      {
+        "path": "assets/index-Tjk3TxPY.css",
+        "sha256": "d42daf0a6dbdc0c2dae3f4d4a7d98f988e77097039a276cd3da4ce622b535d16"
+      }
+    ],
+    "sourceCommit": "4897a72a0b15040b798a6caa12accd8b0248cac0",
+    "mode": "scenario-production",
+    "archiveSha256": "0b16733a08f25ba8c8ac0ace6d6cfcfec094de88fcc14306a4f5a9d0caee6fbd",
+    "source": "4897a72a0b15040b798a6caa12accd8b0248cac0",
+    "sha256": "0b16733a08f25ba8c8ac0ace6d6cfcfec094de88fcc14306a4f5a9d0caee6fbd"
+  },
+  "assets": [
+    {
+      "path": "assets/engent-logo-13TNTF-a.png",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/assets/engent-logo-13TNTF-a.png",
+      "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+      "version": "1q5gp6nGM9ohE_BSOqEfOoul3Tw4lUMN",
+      "reused": true
+    },
+    {
+      "path": "assets/index-EqlgR3bZ.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/assets/index-EqlgR3bZ.js",
+      "sha256": "e5643c237232c1aa5f06b9ababe19682df6e64906344cd4e670649c1a0a9ac7f",
+      "version": "qEUOWz8Fsm.3tvm.SWqhRRdpLyWxej_u",
+      "reused": false
+    },
+    {
+      "path": "assets/index-Tjk3TxPY.css",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/assets/index-Tjk3TxPY.css",
+      "sha256": "d42daf0a6dbdc0c2dae3f4d4a7d98f988e77097039a276cd3da4ce622b535d16",
+      "version": "jxOMwJgnUXI34YWP4yroe2je_VAkOi.H",
+      "reused": false
+    }
+  ],
+  "published": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/index.html",
+    "version": "yGeWcJrQirkdhPSVV0jBYVl3wyR82nWS",
+    "etag": "\"b27fbd259196cab57edcf89d306a1a50\"",
+    "writeId": "0171f0a6-86ae-4898-b546-f8447c156e82",
+    "sha256": "de2dcbab95b18aa9ce27dd585aa609292d389fd2892d4ed7199dcb5edb8435a4"
+  },
+  "rollback": {
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/scenario-analysis/index.html",
+    "version": "mCczvuQev6zoY3Yjt0mJC8qSlPUL7q44",
+    "etag": "\"dfb9d4423ef633d7f665a3a70c609dfd\"",
+    "sha256": "70c41d6e0c034079b895645d7822c1a47051168e3382acb849923abafb79a403",
+    "local": "rollback-index.html"
+  },
+  "invalidation": {
+    "id": "I9DCJ7E5MU49H0BPVJ9QEM3SJP",
+    "status": "Completed"
+  },
+  "publicHashes": {
+    "passed": true,
+    "source": "4897a72a0b15040b798a6caa12accd8b0248cac0",
+    "files": [
+      {
+        "path": "index.html",
+        "sha256": "de2dcbab95b18aa9ce27dd585aa609292d389fd2892d4ed7199dcb5edb8435a4",
+        "status": 200
+      },
+      {
+        "path": "assets/engent-logo-13TNTF-a.png",
+        "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+        "status": 200
+      },
+      {
+        "path": "assets/index-EqlgR3bZ.js",
+        "sha256": "e5643c237232c1aa5f06b9ababe19682df6e64906344cd4e670649c1a0a9ac7f",
+        "status": 200
+      },
+      {
+        "path": "assets/index-Tjk3TxPY.css",
+        "sha256": "d42daf0a6dbdc0c2dae3f4d4a7d98f988e77097039a276cd3da4ce622b535d16",
+        "status": 200
+      }
+    ],
+    "canonicalHTML": true
+  },
+  "acceptance": {
+    "source": "4897a72a0b15040b798a6caa12accd8b0248cac0",
+    "passed": true,
+    "widths": [
+      1440,
+      1280,
+      390
+    ],
+    "pairedAlignment": true,
+    "dynamicInterceptedAdvisor": true,
+    "dividersSpacingAndCollapse": true,
+    "naturalModelRowFloor": true,
+    "pointerAndKeyboardShrinkGrow": true,
+    "restoreLayout": true,
+    "configurationCollapseReopen": true,
+    "worksheetZoomScroll": true,
+    "noDownstreamOverlap": true,
+    "mobileNaturalStacking": true,
+    "homeHref": "/",
+    "interceptedPosts": [
+      "/api/platform/navigator/session",
+      "/api/platform/scenario/management-perspective"
+    ],
+    "allAPIsIntercepted": true,
+    "paidCalls": 0
+  },
+  "navigation": {
+    "exploreLaunch": true,
+    "directRoute": true,
+    "home": true,
+    "paidCalls": 0
+  },
+  "runtime": {
+    "production": {
+      "AliasArn": "arn:aws:lambda:us-east-1:771049112957:function:scenario-prod-api:live",
+      "Name": "live",
+      "FunctionVersion": "6",
+      "Description": "Scenario quota-only c6d91c5; no financial accounting",
+      "RevisionId": "919f1d53-fdbd-48e2-803f-9c09821602a9"
+    },
+    "alpha": {
+      "AliasArn": "arn:aws:lambda:us-east-1:771049112957:function:scenario-alpha-api:live",
+      "Name": "live",
+      "FunctionVersion": "6",
+      "Description": "",
+      "RevisionId": "ce1483a9-89f7-4e87-95d0-3d1dd76d5298"
+    }
+  },
+  "master": {
+    "suspended": {
+      "BOOL": false
+    },
+    "revision": {
+      "N": "1"
+    }
+  },
+  "protectedStateUnchanged": true,
+  "paidCalls": 0
+}

@@ -1,0 +1,13 @@
+# Scenario panel-alignment Production release — 4897a72
+
+Exact owner-accepted source: `4897a72a0b15040b798a6caa12accd8b0248cac0`. Scenario ownership supplied the frozen scenario-production build with base ./ and the focused harness. ZIP SHA-256 `0b16733a08f25ba8c8ac0ace6d6cfcfec094de88fcc14306a4f5a9d0caee6fbd`; each of the four input file hashes was independently verified. Only MappedWorkspace.jsx, model-layout.js and workspace.css differ from the frozen 475295f baseline. No analytical, AI, backend, authentication or dependency changes.
+
+Canonical Playbook v2.8, default-branch blob dbed5f95407f9d917d7660c016c14df322d93457 reviewed. This separate accepted enhancement release does not rewrite or silently replace the owner-acceptance/frozen-reference records for 475295f. Its original source, evidence, files and rollback are retained.
+
+See production-receipt.json for artifact hashes, S3 versions, conditional HTML ownership, hosted acceptance and invalidation. Local guarded journal, captured previous bytes, supplied manifest/ZIP and focused browser screenshots remain in .artifacts/scenario-alignment-production-4897a72/.
+
+Immediate independent rollback is frozen 475295f HTML VersionId mCczvuQev6zoY3Yjt0mJC8qSlPUL7q44, ETag dfb9d4423ef633d7f665a3a70c609dfd, SHA-256 70c41d6e0c034079b895645d7822c1a47051168e3382acb849923abafb79a403. Before restoring, require the current VersionId/ETag/release write ID from the new receipt; fetch and hash-check the prior bytes, then use If-Match and record a fresh rollback write ID. Invalidate only /scenario-analysis, /scenario-analysis/* and /engent-release-a/scenario-analysis/*. Stop on drift. Retain all old and new immutable assets. Runtime6 requires no rollback or change.
+
+Accepted analytical and live-AI evidence reused. The focused harness intercepts every API request and checks actual Production Home and same-origin bootstrap/Advisor path selection, not backend AI response quality. No paid calls. Native file dialogs, extensive analytical tests and AI acceptance are not repeated for this layout-only release. Prior documented limitations remain.
+
+Production completion: https://www.engentlabs.com/scenario-analysis/ . All four public file hashes and canonical HTML match the pinned build. Hosted Chrome passed at 1440/1280/390px for dynamic paired alignment, divider visibility/spacing, collapse, model-row natural minimum, keyboard/pointer resize, Restore Layout, configuration reopening, worksheet zoom/scroll and no downstream overlap. Actual Explore launch and Home navigation passed separately. Scoped invalidation completed. Alpha/Production runtime6, master controls, protected other-Coach aliases/HTML and distribution unchanged. Zero paid calls. No new release limitations found.
