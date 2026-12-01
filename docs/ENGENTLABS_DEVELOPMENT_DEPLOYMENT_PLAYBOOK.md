@@ -231,7 +231,6 @@ Earlier v1.0–v1.5 proposals established the basic lifecycle, Type A/B/C header
 | **v2.6** | **Nov 27, 2026** | Consolidated flexible UI guidance, shared interactions, Excel-based analytical workflows and the accepted Scenario Production reference; documentation only |
 | **v2.7** | **Nov 29, 2026** | Added concise recommended spreadsheet workspace interactions and explicitly provisional Optimization Issue #28 reference; no unverified source links or acceptance claims |
 | **v2.8** | **Nov 30, 2026** | Recommended dynamic paired analytical panel alignment; Scenario enhancement remains a candidate pending Alpha acceptance; frozen Production reference preserved |
-
 | **v2.9** | **Nov 30, 2026** | Recorded owner-accepted Scenario Production UI reference 4897a72 and verified panel alignment, dividers, natural resize minimum, overlap prevention and Restore Layout; retained frozen analytical reference 475295f and immutable acceptance/rollback links |
 
 ---
