@@ -124,7 +124,24 @@ export function setupWorkspaceLayout(by) {
   zoomIn.addEventListener("click", () => zoomTable(zoom + 10));
   preview.addEventListener("toggle", render);
   desktop.addEventListener("change", render);
-  const observer = new ResizeObserver(render);
+  const contentBlocks = workspace.querySelectorAll(".panel-content");
+  function markContentEnds() {
+    for (const content of contentBlocks) {
+      const panel = content.parentElement;
+      const padding = parseFloat(getComputedStyle(panel).paddingBottom);
+      const remaining = panel.getBoundingClientRect().bottom - content.getBoundingClientRect().bottom - padding;
+      content.toggleAttribute("data-content-end", desktop.matches && panel.open &&
+        panel.getClientRects().length > 0 && remaining > 32);
+    }
+  }
+  const observer = new ResizeObserver(() => {
+    render();
+    markContentEnds();
+  });
+  for (const content of contentBlocks) {
+    observer.observe(content);
+    observer.observe(content.parentElement);
+  }
   observer.observe(workspace);
   observer.observe(preview);
   observer.observe(document.documentElement);

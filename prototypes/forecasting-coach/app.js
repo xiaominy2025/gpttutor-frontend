@@ -141,6 +141,8 @@ document.querySelectorAll("[data-term], [data-help]").forEach(node =>
 by("advisor-privacy").append(help("AI data sharing", ""));
 
 const icons = {
+  folderOpen: "M3 19V6h7l2 2h7v4M3 19l3-7h15l-3 7Z",
+  save: "M5 4h12l3 3v13H4V4Zm3 0v6h8V4M8 20v-6h8v6",
   upload: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
   forecast: "M3 3v17h18M7 15l4-4 3 2 6-7m-5 0h5v5",
   export: "M6 3h8l4 4v14H6Zm8 0v5h4M9 11h6v6H9Zm0 3h6m-3-3v6",
@@ -170,13 +172,6 @@ function linkPanels(first, second, container) {
 }
 linkPanels(by("upload-panel"), by("preview"), by("preview"));
 linkPanels(by("decision-panel"), by("communicate-panel"), by("decision-row"));
-document.querySelectorAll("[data-project-icon]").forEach(control => {
-  const glyph = element("span");
-  glyph.className = "project-icon project-icon-" + control.dataset.projectIcon;
-  glyph.setAttribute("aria-hidden", "true");
-  control.append(glyph);
-  help(control.getAttribute("aria-label"), "", { control });
-});
 
 function putCell(cell, value) {
   if (value instanceof Node) cell.append(value);
