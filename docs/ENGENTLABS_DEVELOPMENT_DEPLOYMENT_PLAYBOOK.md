@@ -1,6 +1,6 @@
 # Engent Labs — Development and Deployment Playbook
 
-**Version:** 2.8 (paired analytical panel alignment guidance)  
+**Version:** 2.9 (accepted Scenario analytical and UI references)  
 **Updated:** November 30, 2026  
 **Status:** Canonical current engineering guidance on the default branch. This document records accepted engineering standards and standing authorization boundaries. It does not independently authorize material deviations from those boundaries.
 
@@ -83,21 +83,22 @@ Do not impose identical layouts, visualizations, source code or a centralized co
 
 ### 3.3b Paired analytical panel alignment
 
-Where corresponding analytical control and result panels benefit from visual alignment, consider these recommended patterns:
+The owner-accepted Scenario Production UI at `4897a72` is the verified reference for these practices (source and acceptance links in Section 3.4). Adapt them where corresponding analytical control and result panels benefit from alignment:
 
-- Dynamically match expanded paired panel heights to the taller content; keep controls, charts and text naturally sized and top-aligned.
-- Use subtle content-ending dividers when alignment creates meaningful unused space.
-- Accommodate dynamic content, expansion/collapse and workspace resizing; keep collapsed panels compact and mobile layouts naturally sized.
-- Avoid fixed heights, unnecessary internal scrolling and stretched visualizations.
+- Dynamically align expanded pairs to the taller content, including a corresponding stack of result panels and changing Advisor text. Keep controls, charts and text naturally sized and top-aligned.
+- Show subtle content-ending dividers only when stretching leaves meaningful unused space; hide them for collapsed panels and naturally stacked mobile layouts.
+- Treat manual Data & Model height as a minimum request on an intrinsically sized row. Preserve its natural content minimum, including after configuration expansion, so subsequent analytical rows cannot overlap the model panels.
+- Support pointer and keyboard resizing, expansion/collapse and **Restore Layout** while preserving worksheet zoom, scroll and selection. Restore Layout returns temporary sizing to the natural layout.
+- Keep collapsed panels compact and mobile panels naturally sized. Avoid fixed heights that undercut content, unnecessary internal scrolling and stretched visualizations.
 
-Optimize each Coach's layout for its analytical function; these are recommendations, not mandatory specifications.
+These are verified, reusable implementation practices, not mandatory identical layouts or a new shared styling system. Each Coach owns selective adoption and focused acceptance.
 
 ### 3.4 Reference implementations and reuse
 
 Before significant UI development, examine accepted implementations and identify reusable components, interaction patterns and design lessons. Distinguish accepted Production reference implementations from experimental Alpha features.
 
-- **Scenario Analysis:** the latest owner-accepted Production reference is frozen at source [`475295f9518dbc328a940cfe90623e78f1572742`](https://github.com/xiaominy2025/gpttutor-frontend/commit/475295f9518dbc328a940cfe90623e78f1572742), a **primary reference for spreadsheet-based analytical workspaces**. See [owner acceptance and deployed-hash confirmation](https://github.com/xiaominy2025/gpttutor-frontend/issues/25#issuecomment-7265851879) and [frozen reference/limitations](owner-acceptance-scenario-475295f.md). Reuse its relevant interaction practices; this does not mandate an identical layout. Future releases do not silently replace this accepted baseline.
-- **Scenario panel-alignment enhancement (candidate):** record the exact commit-qualified implementation and acceptance evidence after Alpha acceptance; this candidate does not replace the frozen Scenario Production reference above. Coordinate selective adoption through the Forecasting and Simulation development workstreams and consider applicability to Optimization. Each Coach owns its implementation and focused acceptance.
+- **Scenario analytical reference (frozen):** the owner-accepted analytical reference remains frozen at source [`475295f9518dbc328a940cfe90623e78f1572742`](https://github.com/xiaominy2025/gpttutor-frontend/commit/475295f9518dbc328a940cfe90623e78f1572742), a **primary reference for spreadsheet-based analytical workspaces**. See [owner acceptance and deployed-hash confirmation](https://github.com/xiaominy2025/gpttutor-frontend/issues/25#issuecomment-7265851879) and [frozen reference/limitations](owner-acceptance-scenario-475295f.md). Reuse its relevant interaction practices; this does not mandate an identical layout. Future releases do not silently replace this accepted baseline.
+- **Scenario UI reference (latest accepted):** owner-accepted Production source [`4897a72a0b15040b798a6caa12accd8b0248cac0`](https://github.com/xiaominy2025/gpttutor-frontend/commit/4897a72a0b15040b798a6caa12accd8b0248cac0). See [Production acceptance, artifact hashes and rollback evidence](https://github.com/xiaominy2025/gpttutor-frontend/issues/32#issuecomment-7299408646) and the [immutable deployment receipt](https://github.com/xiaominy2025/gpttutor-frontend/blob/b663921b7592459c73412aa23f6007db44b5e6a4/docs/scenario-layout-production-4897a72/production-receipt.json). Its verified implementation covers dynamic paired-panel heights, content-ending dividers, natural minimum resize height, overlap prevention and Restore Layout: [MappedWorkspace.jsx](https://github.com/xiaominy2025/gpttutor-frontend/blob/4897a72a0b15040b798a6caa12accd8b0248cac0/prototypes/scenario-coach/MappedWorkspace.jsx), [model-layout.js](https://github.com/xiaominy2025/gpttutor-frontend/blob/4897a72a0b15040b798a6caa12accd8b0248cac0/prototypes/scenario-coach/model-layout.js) and [workspace.css](https://github.com/xiaominy2025/gpttutor-frontend/blob/4897a72a0b15040b798a6caa12accd8b0248cac0/prototypes/scenario-coach/workspace.css). This UI reference complements, and does not replace, the frozen `475295f` analytical reference or its acceptance history. Coordinate selective adoption through the relevant Coach workstream; no automatic changes to other Coaches.
 - **Forecasting:** reference its data/trend/projection workflows and management-oriented AI guidance.
 - **Decision Tree:** reference its graphical modeling and visualization interactions.
 - **Decision Process:** reference structured coaching and authenticated navigation.
@@ -230,6 +231,8 @@ Earlier v1.0–v1.5 proposals established the basic lifecycle, Type A/B/C header
 | **v2.6** | **Nov 27, 2026** | Consolidated flexible UI guidance, shared interactions, Excel-based analytical workflows and the accepted Scenario Production reference; documentation only |
 | **v2.7** | **Nov 29, 2026** | Added concise recommended spreadsheet workspace interactions and explicitly provisional Optimization Issue #28 reference; no unverified source links or acceptance claims |
 | **v2.8** | **Nov 30, 2026** | Recommended dynamic paired analytical panel alignment; Scenario enhancement remains a candidate pending Alpha acceptance; frozen Production reference preserved |
+
+| **v2.9** | **Nov 30, 2026** | Recorded owner-accepted Scenario Production UI reference 4897a72 and verified panel alignment, dividers, natural resize minimum, overlap prevention and Restore Layout; retained frozen analytical reference 475295f and immutable acceptance/rollback links |
 
 ---
 
