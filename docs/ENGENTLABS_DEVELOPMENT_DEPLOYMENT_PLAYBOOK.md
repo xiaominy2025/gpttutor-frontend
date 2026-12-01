@@ -1,7 +1,7 @@
 # Engent Labs — Development and Deployment Playbook
 
-**Version:** 2.7 (provisional analytical workspace guidance)  
-**Updated:** November 29, 2026  
+**Version:** 2.8 (paired analytical panel alignment guidance)  
+**Updated:** November 30, 2026  
 **Status:** Canonical current engineering guidance on the default branch. This document records accepted engineering standards and standing authorization boundaries. It does not independently authorize material deviations from those boundaries.
 
 ## 1. Purpose and operating principles
@@ -81,11 +81,23 @@ Choose only the interactions that improve a Coach's analytical purpose. Do not i
 
 Do not impose identical layouts, visualizations, source code or a centralized component library.
 
+### 3.3b Paired analytical panel alignment
+
+Where corresponding analytical control and result panels benefit from visual alignment, consider these recommended patterns:
+
+- Dynamically match expanded paired panel heights to the taller content; keep controls, charts and text naturally sized and top-aligned.
+- Use subtle content-ending dividers when alignment creates meaningful unused space.
+- Accommodate dynamic content, expansion/collapse and workspace resizing; keep collapsed panels compact and mobile layouts naturally sized.
+- Avoid fixed heights, unnecessary internal scrolling and stretched visualizations.
+
+Optimize each Coach's layout for its analytical function; these are recommendations, not mandatory specifications.
+
 ### 3.4 Reference implementations and reuse
 
 Before significant UI development, examine accepted implementations and identify reusable components, interaction patterns and design lessons. Distinguish accepted Production reference implementations from experimental Alpha features.
 
 - **Scenario Analysis:** the latest owner-accepted Production reference is frozen at source [`475295f9518dbc328a940cfe90623e78f1572742`](https://github.com/xiaominy2025/gpttutor-frontend/commit/475295f9518dbc328a940cfe90623e78f1572742), a **primary reference for spreadsheet-based analytical workspaces**. See [owner acceptance and deployed-hash confirmation](https://github.com/xiaominy2025/gpttutor-frontend/issues/25#issuecomment-7265851879) and [frozen reference/limitations](owner-acceptance-scenario-475295f.md). Reuse its relevant interaction practices; this does not mandate an identical layout. Future releases do not silently replace this accepted baseline.
+- **Scenario panel-alignment enhancement (candidate):** record the exact commit-qualified implementation and acceptance evidence after Alpha acceptance; this candidate does not replace the frozen Scenario Production reference above. Coordinate selective adoption through the Forecasting and Simulation development workstreams and consider applicability to Optimization. Each Coach owns its implementation and focused acceptance.
 - **Forecasting:** reference its data/trend/projection workflows and management-oriented AI guidance.
 - **Decision Tree:** reference its graphical modeling and visualization interactions.
 - **Decision Process:** reference structured coaching and authenticated navigation.
@@ -217,6 +229,7 @@ Earlier v1.0–v1.5 proposals established the basic lifecycle, Type A/B/C header
 | **v2.5** | **Nov 27, 2026** | Clarified abuse-first AI safeguards, local development flexibility, authorization wording, credential/data hygiene, reusable evaluation evidence and Coach-specific rollback scope |
 | **v2.6** | **Nov 27, 2026** | Consolidated flexible UI guidance, shared interactions, Excel-based analytical workflows and the accepted Scenario Production reference; documentation only |
 | **v2.7** | **Nov 29, 2026** | Added concise recommended spreadsheet workspace interactions and explicitly provisional Optimization Issue #28 reference; no unverified source links or acceptance claims |
+| **v2.8** | **Nov 30, 2026** | Recommended dynamic paired analytical panel alignment; Scenario enhancement remains a candidate pending Alpha acceptance; frozen Production reference preserved |
 
 ---
 
