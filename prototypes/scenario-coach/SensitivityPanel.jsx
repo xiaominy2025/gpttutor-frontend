@@ -4,7 +4,7 @@ import { compactValue, exactValue, matchReferenceScenario, performanceColor, per
   scenarioCurveColor, scenarioCurveRegions, zeroCrossings } from './analytical-display.js';
 import { scenarioColor } from './WhatIfWorkspace.jsx';
 
-import { tornadoGutter } from './tornado-layout.js';
+import { tornadoBaselinePlacement, tornadoGutter } from './tornado-layout.js';
 
 const fraction = (value, low, high) => high === low ? .5 : (value - low) / (high - low);
 const pct = (ratio) => ratio * 100 + '%';
@@ -21,19 +21,26 @@ export function Tornado({ curves, current, active, choose, format, exact, direct
   const position = (value) => fraction(value, minimum, maximum);
   const baselinePosition = position(current);
   const rows = useRef(null);
+  const footerLabel = useRef(null);
   const [gutter, setGutter] = useState(8);
+  const [footer, setFooter] = useState(null);
   useLayoutEffect(() => {
     const root = rows.current;
     const labels = [...root.querySelectorAll('.tornado-low, .tornado-high')];
     const measure = () => {
-      if (root.clientWidth) setGutter(tornadoGutter(root.clientWidth, labels.map((label) => label.getBoundingClientRect().width)));
+      if (!root.clientWidth) return;
+      const nextGutter = tornadoGutter(root.clientWidth, labels.map((label) => label.getBoundingClientRect().width));
+      setGutter(nextGutter);
+      setFooter(tornadoBaselinePlacement(root.clientWidth, nextGutter, baselinePosition,
+        footerLabel.current.getBoundingClientRect().width));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(root);
+    observer.observe(footerLabel.current);
     labels.forEach((label) => observer.observe(label));
     measure();
     return () => observer.disconnect();
-  }, [curves, format]);
+  }, [curves, format, baselinePosition]);
   const shade = (value) => performanceColor(value, current, direction, '#E9B5B5', '#9ACBBD', '#AAB8B7');
   return <div className="tornado" role="region" aria-label="Tornado chart" data-baseline={current}
     style={{ '--baseline-x': baselinePosition }}>
@@ -57,8 +64,13 @@ export function Tornado({ curves, current, active, choose, format, exact, direct
         </button>;
       })}
     </div>
-    <p className="tornado-baseline" tabIndex={0}>Baseline {format(current)}
-      <span className="analytical-tooltip" aria-hidden="true">{exact(current)}</span></p>
+    <div className="tornado-footer">
+      {footer && Math.abs(footer.center - footer.marker) >= 1 && <svg aria-hidden="true" className="tornado-baseline-connector">
+        <line x1={footer.marker} y1="0" x2={footer.center} y2="7"/>
+      </svg>}
+      <p ref={footerLabel} className="tornado-baseline" style={{ left: footer?.center }} tabIndex={0}>Baseline {format(current)}
+        <span className="analytical-tooltip" aria-hidden="true">{exact(current)}</span></p>
+    </div>
   </div>;
 }
 

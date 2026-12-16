@@ -1,13 +1,14 @@
-export function suggestedDecision(original, title, format = '') {
+export function suggestedDecision(original, title, format = '', bounds) {
   const count = /\b(?:headcount|staff count|(?:additional|number of|count of) (?:machines?|employees?|units))\b/i.test(title);
   const wholeFormat = /^(?:#,##)?0$/.test(format?.split(';')[0].trim());
   const whole = Number.isInteger(original) && (count || wholeFormat) && !/[%$€£¥]/.test(format);
   const half = Math.abs(original) / 2;
-  return {
+  const fallback = {
     min: original === 0 ? null : original - half,
     max: original === 0 ? null : original + half,
     value: original, step: whole ? 1 : null,
   };
+  return updateDecisionRange(fallback, bounds?.min, bounds?.max, original) ?? fallback;
 }
 
 export function decisionIncrement(decision) {

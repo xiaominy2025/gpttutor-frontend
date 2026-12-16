@@ -133,8 +133,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   const canDerisk = Boolean(analysis?.inputs.length && critical && critical.spread > Math.max(1e-8, Math.abs(critical.max) * 1e-12));
   const decisionResultsOpen = canDerisk && decisionsOpen;
   const originals = configured?.alternatives[0].values;
-  const defaults = useMemo(() => Object.fromEntries((configured?.inputs ?? []).map(({ key, title, input }) =>
-    [key, suggestedDecision(originals[key], title, confirmedValidation.sheets.find(({ name }) => name === input.sheet)?.cells[input.cell]?.format)])),
+  const defaults = useMemo(() => Object.fromEntries((configured?.inputs ?? []).map(({ key, title, input, explorationBounds }) =>
+    [key, suggestedDecision(originals[key], title,
+      confirmedValidation.sheets.find(({ name }) => name === input.sheet)?.cells[input.cell]?.format, explorationBounds)])),
   [configured, originals, confirmedValidation.sheets]);
   const decisions = useMemo(() => ({ ...defaults, ...decisionEdits }), [defaults, decisionEdits]);
   const [advisorResult, setAdvisorResult] = useState(() => restoredSession?.advisorResult ?? null);

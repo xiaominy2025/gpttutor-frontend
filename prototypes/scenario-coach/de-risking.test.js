@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { comparisonAxis, decisionIncrement, decisionTicks, decisionValue, dialFraction, evaluateAlternativeScenarios, resetDecision, suggestedDecision, updateDecisionRange } from './de-risking.js';
 
+test('case decision bounds seed the editable dial and invalid bounds retain the legacy fallback', () => {
+  const bounds = { min: 25000, max: 50000 };
+  const decision = suggestedDecision(39000, 'Packs', '#,##0', bounds);
+  assert.deepEqual(decision, { ...bounds, value: 39000, step: 1 });
+  assert.equal(suggestedDecision(20000, 'Packs', '#,##0', bounds).value, 25000);
+  assert.deepEqual(suggestedDecision(39000, 'Packs', '#,##0', { min: 50000, max: 25000 }),
+    suggestedDecision(39000, 'Packs', '#,##0'));
+  assert.deepEqual(updateDecisionRange(decision, 27000, 49000, 39000),
+    { min: 27000, max: 49000, value: 39000, step: 1 });
+});
+
 test('dial maps the left, top and right to the full range', () => {
   assert.equal(dialFraction(-86, 0), 0);
   assert.equal(dialFraction(0, -86), .5);
