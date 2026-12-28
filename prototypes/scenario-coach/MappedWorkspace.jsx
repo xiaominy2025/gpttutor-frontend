@@ -726,6 +726,10 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           </div>
           {(correcting || hasPending) && <div className="configuration-confirm model-confirm" data-independent-control>
             {error && <p role="alert" className="configuration-error">{error}</p>}
+            {hasPending && <p role="status" className="note">
+              {edit ? 'Cell edit pending. Press Enter to apply it or Escape to cancel.' : 'Corrections applied to the worksheet preview.'}
+              {' Confirm or discard corrections to resume analysis and project file actions.'}
+            </p>}
             {hasPending && <button type="button" onClick={finishCorrection}>Discard corrections</button>}
             <IconAction icon="check" label="Confirm Model Corrections" disabled={!hasPending} onClick={confirmCorrections}/>
           </div>}
