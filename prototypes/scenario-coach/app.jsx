@@ -74,7 +74,18 @@ function App() {
   const markDirty = () => { revision.current++; setDirty(true); setStatus('Unsaved changes'); };
   const projectPicker = useRef(null);
   const workbookPicker = useRef(null);
-  const canReplace = () => !dirty || window.confirm('Discard unsaved project changes?');
+  const [replacement, setReplacement] = useState(null);
+  const replaceDialog = useRef(null);
+  useEffect(() => {
+    const dialog = replaceDialog.current;
+    if (replacement && !dialog.open) dialog.showModal();
+    if (!replacement && dialog.open) dialog.close();
+  }, [replacement]);
+  function requestReplacement(action) {
+    if (pendingCorrection || draft || replacement) return;
+    if (dirty) setReplacement(() => action);
+    else return action();
+  }
   useEffect(() => {
     if (!dirty) return;
     const warn = (event) => { event.preventDefault(); event.returnValue = ''; };
@@ -133,7 +144,7 @@ function App() {
   async function load(event, project) {
     const chosen = event.target.files[0];
     event.target.value = '';
-    if (chosen && !fileOperation.current && canReplace()) await readFile(chosen, project);
+    if (chosen && !fileOperation.current) await requestReplacement(() => readFile(chosen, project));
   }
 
   async function openLocalProject() {
@@ -148,7 +159,11 @@ function App() {
       const [handle] = await window.showOpenFilePicker({
         multiple: false, types: [{ description: 'Scenario Analysis Coach project', accept: { 'application/json': ['.json'] } }],
       });
-      if (handle && canReplace()) await readFile(await handle.getFile(), true, handle);
+      if (handle) {
+        const chosen = await handle.getFile();
+        fileOperation.current = false;
+        await requestReplacement(() => readFile(chosen, true, handle));
+      }
     } catch (failure) {
       if (failure.name !== 'AbortError') setError('Could not open the project. ' + failure.message);
     } finally {
@@ -228,6 +243,8 @@ function App() {
         const clean = revision.current === atSave;
         setDirty(!clean);
         setStatus(clean ? 'Project saved' : 'Unsaved changes');
+        setError('');
+        return clean;
       }
       setError('');
     } catch (failure) {
@@ -286,11 +303,32 @@ function App() {
       <p>Account services are unavailable in the local preview.</p>
     </EngentHeader>}
     <main>
+      <dialog ref={replaceDialog} aria-labelledby="replace-project-heading" onCancel={(event) => {
+        event.preventDefault();
+        if (!saving) setReplacement(null);
+      }}>
+        <h2 id="replace-project-heading">Unsaved project changes</h2>
+        <p>Save this project before continuing, discard its changes, or cancel.</p>
+        <button type="button" disabled={saving} onClick={async () => {
+          if (!await save()) return;
+          const action = replacement;
+          setReplacement(null);
+          await action();
+        }}>Save and continue</button>
+        <button type="button" disabled={saving} onClick={async () => {
+          const action = replacement;
+          setReplacement(null);
+          await action();
+        }}>Discard changes</button>
+        <button type="button" autoFocus disabled={saving} onClick={() => setReplacement(null)}>Cancel</button>
+        <p role="status">{status}</p>
+        {error && <p role="alert">{error}</p>}
+      </dialog>
       <div className="workbench-top">
         <h1>Scenario Analysis Coach</h1>
         <div className="toolbar" role="group" aria-label="Project controls">
           <ProjectAction kind="new" name="New Project" disabled={busy || saving || pendingCorrection} onClick={() =>
-            canReplace() && replace(null, [], structuredClone(initialSettings), false, 'New project')}/>
+            requestReplacement(() => replace(null, [], structuredClone(initialSettings), false, 'New project'))}/>
           <ProjectAction kind="open" name="Open Project (.json)" disabled={busy || saving || pendingCorrection} onClick={openLocalProject}/>
           <ProjectAction kind="save" name="Save Project (.json)" disabled={busy || saving || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={() => save()}/>
           <ProjectAction kind="saveAs" name="Save As" disabled={busy || saving || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={() => save(true)}/>

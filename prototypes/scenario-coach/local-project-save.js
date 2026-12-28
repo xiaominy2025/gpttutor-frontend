@@ -5,12 +5,16 @@ export async function writeLocalProject({text,name,handle,saveAs,picker,download
       download(blob,name);
       return {name,handle:null,downloaded:true};
     }
+    const previous = handle;
     try {
       handle = await picker({suggestedName:name,types:[{description:'Scenario Analysis Coach project',
         accept:{'application/json':['.json']}}]});
     } catch (error) {
       if (error?.name==='AbortError') return null;
       throw error;
+    }
+    if (saveAs && previous && (handle === previous || await handle.isSameEntry?.(previous))) {
+      throw Error('Choose a different file for Save As.');
     }
   }
   const stream = await handle.createWritable();
