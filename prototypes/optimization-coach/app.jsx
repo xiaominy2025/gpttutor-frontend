@@ -159,8 +159,11 @@ function App() {
     setPanels(Object.fromEntries([...stages[next][1], ...(keepModel ? ['model'] : [])].map(key => [key,true])));
   }
   function togglePair(key) {
+    if (key==='model' && panels.model) {
+      if (projectState.current.pending) { showPendingEdits(); return; }
+      cancelEdit(); setSelected([]);
+    }
     setPanels(current => ({...current,[key]:!current[key]}));
-    if (key==='model' && panels.model) { cancelEdit(); setSelected([]); }
   }
   const [config, setConfig] = useState({ objective: [], variables: [], constraints: [] });
   const [history, setHistory] = useState([]);
@@ -177,8 +180,9 @@ function App() {
   const [navigation, setNavigation] = useState(null);
   const [stale, setStale] = useState(false);
   const revision = useRef(0);
+  const worksheetPending = Boolean(worksheetEdit || draft.length);
   projectState.current = {
-    pending: Boolean(draft.length || editor || batch || worksheetEdit),
+    pending: Boolean(worksheetPending || editor || batch),
     values: [book,config,confirmed,actions,advisor,managementObjective],
   };
 
@@ -495,7 +499,7 @@ function App() {
     const requested = ++revision.current;
     setInvalid(null);
     try {
-      if (draft.length || worksheetEdit) throw Error('Confirm or discard worksheet corrections first.');
+      if (projectState.current.pending) throw Error('Finish or cancel edits and resolve pending worksheet corrections before running optimization.');
       const model = compileConfiguration(config);
       setAssessment(null); setAnalysisStatus('');
       setAdvisor(current => ({ previous: current.sections ?? current.previous }));
@@ -592,7 +596,7 @@ function App() {
         setSelected([]);
       }
     }} onKeyDownCapture={event => {
-      if (event.key === 'Escape' && (editor || batch || selected.length) && !event.target.closest('.mapping-entry select')) { event.preventDefault(); event.stopPropagation(); cancelEdit(); setSelected([]); }
+      if (event.key === 'Escape' && (editor || batch || selected.length) && !event.target.closest('.mapping-entry select, .worksheet-inline-edit, [aria-label="Formula / value"]')) { event.preventDefault(); event.stopPropagation(); cancelEdit(); setSelected([]); }
       if (event.key === 'Enter' && batch && event.target.closest('.sheet-scroll')) {
         event.preventDefault(); event.stopPropagation(); finishBatch();
       }
@@ -643,7 +647,7 @@ function App() {
               canBatch={selected.length > 1 && selected.every(item => refsOf(item.ref).length === 1)}
               selected={selected.map(item => item.id)} primary={primary} invalid={invalid} remove={(key, index) =>
                 update({ ...config, [key]: config[key].filter((_, i) => i !== index) })}
-              undo={undo} canUndo={Boolean(history.length)} pending={pending || draft.length>0} run={run} runReady={Boolean(config.objective.length && config.variables.length && config.constraints.every(row=>row.right!=null) && (!result || stale) && !draft.length && !pending && !invalid)}>
+              undo={undo} canUndo={Boolean(history.length)} pending={pending || worksheetPending} run={run} runReady={Boolean(config.objective.length && config.variables.length && config.constraints.every(row=>row.right!=null) && (!result || stale) && !projectState.current.pending && !pending && !invalid)}>
               {editor?.adding && <MappingPrompt editor={editor} sheets={book.sheets} onChange={changePrompt} onConfirm={confirm}
                 onCancel={cancelEdit} error={editError}/>}
             </Configuration>
@@ -680,7 +684,7 @@ function App() {
             onDoubleClick={modelLayout.resetDivider}
             onKeyDown={modelLayout.dividerKeys} {...modelLayout.pointer('divider')}/>}
         </div>
-        <div className="optimization-results-row">{(stale || draft.length>0) && result && <p role="status">{draft.length ? 'Resolve pending corrections to view results.' : 'Previous optimization results are stale. Run optimization again.'}</p>}<AnalysisPanels result={stale || draft.length ? null : result} primary={primary} open={panels} toggle={togglePair} assessment={assessment} analysisStatus={analysisStatus} actions={actions} setActions={value => { dirty.current = true; setActions(value); setActionsReview(false); }} advisor={advisor} managementObjective={managementObjective} setManagementObjective={value => {
+        <div className="optimization-results-row">{(stale || worksheetPending) && result && <p role="status">{worksheetPending ? 'Finish or cancel the worksheet edit and resolve pending corrections to view results.' : 'Previous optimization results are stale. Run optimization again.'}</p>}<AnalysisPanels result={stale || worksheetPending ? null : result} primary={primary} open={panels} toggle={togglePair} assessment={assessment} analysisStatus={analysisStatus} actions={actions} setActions={value => { dirty.current = true; setActions(value); setActionsReview(false); }} advisor={advisor} managementObjective={managementObjective} setManagementObjective={value => {
           dirty.current = true; adviceRevision.current++; setManagementObjective(value); setAdvisor({});
         }} requestAdvice={requestAdvice} actionsReview={actionsReview}/></div>
       </div>}

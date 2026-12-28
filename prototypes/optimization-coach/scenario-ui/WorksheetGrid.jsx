@@ -68,10 +68,11 @@ export default function WorksheetGrid({ sheet, widths, worksheetZoom, setColumnW
                       event.preventDefault();
                       choose(r, c, event);
                       event.currentTarget.closest('table').querySelector('[data-cell="' + columnName(c) + r + '"]')?.focus();
-                    }}>{inline ? <input className="worksheet-inline-edit" aria-label={'Edit ' + cell} autoFocus value={edit.value}
+                    }}>{inline ? <input className="worksheet-inline-edit" aria-label={'Edit ' + cell}
+                      aria-describedby="worksheet-edit-state worksheet-edit-error" autoFocus value={edit.value}
                       onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
                       onDoubleClick={event => event.stopPropagation()}
-                      onChange={event => setEdit({ ...edit, value: event.target.value })}
+                      onChange={event => { setEdit({ ...edit, value: event.target.value }); setError(''); }}
                       onKeyDown={event => {
                         event.stopPropagation();
                         if (event.key === 'Enter') { if (!applyEdit(event)) return; }

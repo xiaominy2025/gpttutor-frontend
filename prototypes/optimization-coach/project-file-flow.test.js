@@ -56,11 +56,31 @@ test('project controls protect pending worksheet edits and save only confirmed c
     const input = window.document.querySelector('[data-cell="P18"] input');
     assert.ok(input);
     const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
-    await act(async()=>{
-      setValue.call(input,'25');
-      input.dispatchEvent(new window.Event('input',{bubbles:true}));
+    const change = async (field, value) => act(async()=>{
+      setValue.call(field,value);
+      field.dispatchEvent(new window.Event('input',{bubbles:true}));
     });
+    const key = async (field, name) => act(async()=>{
+      field.dispatchEvent(new window.KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:name}));
+    });
+    await change(input,'= ');
+    await key(input,'Enter');
+    assert.match(window.document.querySelector('#worksheet-edit-error').textContent,/supported Excel formula/);
+    await key(input,'Escape');
+    assert.match(status(),/Saved/);
+    assert.equal(window.document.querySelector('#worksheet-edit-error'),null);
+    const formula = window.document.querySelector('[aria-label="Formula / value"]');
+    await change(formula,'23');
+    await key(formula,'Enter');
+    assert.match(window.document.querySelector('#worksheet-edit-state').textContent,/1 pending correction/);
+    await click('Undo last worksheet correction');
+    assert.match(status(),/Saved/);
+    await change(formula,'24');
     await click('Apply model edit');
+    await click('Discard all pending corrections');
+    assert.match(status(),/Saved/);
+    await change(formula,'25');
+    await key(formula,'Enter');
     assert.match(status(),/Pending edits/);
     await click('Open Project');
     assert.match(status(),/Pending edits/);
