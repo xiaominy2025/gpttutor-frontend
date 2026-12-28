@@ -40,8 +40,13 @@ test('project controls protect pending worksheet edits and save only confirmed c
   };
   try {
     await act(async()=>{ await server.ssrLoadModule('/app.jsx'); });
+    const toolbar = window.document.querySelector('[aria-label="Project files"]');
+    assert.deepEqual([...toolbar.querySelectorAll('button')].map(item => item.textContent.trim()),
+      ['New','Open','Save','Save As','Export Excel','Export PDF']);
     await click('Open Project');
     assert.match(status(),/A.json . Saved/);
+    assert.ok([...window.document.querySelectorAll('[role="status"]')].some(item=>
+      item.textContent.includes('Run Optimization to regenerate results.')));
     assert.equal(beforeUnload(),false);
     await act(async()=>window.document.querySelector('[data-cell="P18"]').dispatchEvent(
       new window.MouseEvent('click',{bubbles:true,detail:1})));
