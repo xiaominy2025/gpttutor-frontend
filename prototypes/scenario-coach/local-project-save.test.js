@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {writeLocalProject} from './local-project-save.js';
 
+test('Save As rejects a distinct handle to the current file before opening a writer', async () => {
+  const current = { name: 'current.json' };
+  const alias = {
+    async isSameEntry(handle) { return handle === current; },
+    async createWritable() { assert.fail('The current file must not be opened for writing'); },
+  };
+  await assert.rejects(writeLocalProject({
+    text: '{}', name: current.name, handle: current, saveAs: true, picker: async () => alias,
+  }), /different file/);
+});
+
 test('first Save and Save As choose a file, and subsequent Save uses the same handle', async () => {
   let selected = [];
   const picker = async ({suggestedName}) => {
