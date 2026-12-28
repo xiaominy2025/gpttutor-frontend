@@ -407,14 +407,14 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
   }
   useEffect(() => {
     const escape = (event) => {
-      if (event.key !== 'Escape' || (!adding && !targets.length && !selection.length && !preview && !(correcting && edit))) return;
+      if (event.key !== 'Escape' || (!adding && !targets.length && !selection.length && !preview && !edit)) return;
       event.preventDefault();
-      if (correcting && edit !== null) { setEdit(null); setError(''); return; }
+      if (edit !== null) { setEdit(null); setError(''); return; }
       setAdding(null); setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [adding, targets.length, selection.length, correcting, edit, preview]);
+  }, [adding, targets.length, selection.length, edit, preview]);
   function applyEdit(event) {
     event.preventDefault();
     if (!correcting || edit === null) return;
@@ -436,9 +436,9 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     setEdit(null); setError('');
   }
   function confirmCorrections() {
+    if (edit !== null || !pendingEdits) return;
     try {
-      const edits = correctionEdits();
-      if (edits === project.edits) { finishCorrection(); return; }
+      const edits = pendingEdits;
       const checked = checkWorkbook(sheets, edits);
       let mappingError;
       if (project.confirmed) {
@@ -731,7 +731,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
               {' Confirm or discard corrections to resume analysis and project file actions.'}
             </p>}
             {hasPending && <button type="button" onClick={finishCorrection}>Discard corrections</button>}
-            <IconAction icon="check" label="Confirm Model Corrections" disabled={!hasPending} onClick={confirmCorrections}/>
+            <IconAction icon="check" label="Confirm Model Corrections" disabled={!pendingEdits || edit !== null} onClick={confirmCorrections}/>
           </div>}
         </div>
         {!hasPending && confirmedValidation.analysisError && <p role="alert">Analysis unavailable. Review the model for {confirmedValidation.analysisError}</p>}
