@@ -41,8 +41,10 @@ test('project controls protect pending worksheet edits and save only confirmed c
   try {
     await act(async()=>{ await server.ssrLoadModule('/app.jsx'); });
     const toolbar = window.document.querySelector('[aria-label="Project files"]');
-    assert.deepEqual([...toolbar.querySelectorAll('button')].map(item => item.textContent.trim()),
-      ['New','Open','Save','Save As','Export Excel','Export PDF']);
+    assert.deepEqual([...toolbar.querySelectorAll('button')].map(item => item.textContent.trim()), ['New','Open','Save','Save As']);
+    const exports = window.document.querySelector('[aria-label="Project exports"]');
+    assert.deepEqual([...exports.querySelectorAll('button')].map(item => item.textContent.trim()), ['Export Excel','Export PDF']);
+    assert.match(status(),/Untitled project.*No project loaded/);
     await click('Open Project');
     assert.match(status(),/A.json . Saved/);
     assert.ok([...window.document.querySelectorAll('[role="status"]')].some(item=>

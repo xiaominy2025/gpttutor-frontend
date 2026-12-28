@@ -603,14 +603,25 @@ function App() {
       }
     }}>
       <div className="workbench-top project-toolbar">
-        <h1>Optimization Coach</h1>
-        <div className="toolbar" role="group" aria-label="Project files" data-project-operation>
-          <IconAction icon="plus" label="New" tooltip="Start a new project" disabled={saving} onClick={() => replaceProject(resetProject)}>New</IconAction>
-          <IconAction icon="folderOpen" label="Open Project" tooltip="Open a saved project JSON file" disabled={saving} onClick={chooseProject}>Open</IconAction>
-          <IconAction icon="save" label="Save Project" tooltip="Save changes to the current project file" disabled={!book || saving} onClick={() => saveProject(false)}>Save</IconAction>
-          <IconAction icon="saveAs" label="Save As" tooltip="Save project as a new file" disabled={!book || saving} onClick={() => saveProject(true)}>Save As</IconAction>
-          <IconAction icon="spreadsheet" label="Export Excel" tooltip="Export the current optimization results to Excel" disabled={!result?.outcome.optimized || stale || projectState.current.pending || Boolean(analysisStatus)} onClick={() => exportCurrent('excel')}>Export Excel</IconAction>
-          <IconAction icon="document" label="Export PDF decision report" tooltip="Print or save the current decision report as PDF" disabled={!result?.outcome.optimized || stale || projectState.current.pending || Boolean(analysisStatus)} onClick={() => exportCurrent('pdf')}>Export PDF</IconAction>
+        <div className="project-heading">
+          <h1>Optimization Coach</h1>
+          <p className="project-status" role="status" aria-label="Project status">
+            <strong>{projectName || 'Untitled project'}</strong>{' · '}
+            {book ? (dirty.current ? 'Unsaved changes' : 'Saved') : 'No project loaded'}
+            {projectState.current.pending && ' · Pending edits'}
+          </p>
+        </div>
+        <div className="toolbar project-actions" data-project-operation>
+          <div className="project-file-actions" role="group" aria-label="Project files">
+            <IconAction icon="plus" label="New" tooltip="Start a new project" disabled={saving} onClick={() => replaceProject(resetProject)}>New</IconAction>
+            <IconAction icon="folderOpen" label="Open Project" tooltip="Open a saved project JSON file" disabled={saving} onClick={chooseProject}>Open</IconAction>
+            <IconAction icon="save" label="Save Project" tooltip="Save changes to the current project file" disabled={!book} aria-disabled={saving || undefined} onClick={() => saveProject(false)}>Save</IconAction>
+            <IconAction icon="saveAs" label="Save As" tooltip="Save project as a new file" disabled={!book} aria-disabled={saving || undefined} onClick={() => saveProject(true)}>Save As</IconAction>
+          </div>
+          <div className="export-actions" role="group" aria-label="Project exports">
+            <IconAction icon="spreadsheet" label="Export Excel" tooltip="Export the current optimization results to Excel" disabled={!result?.outcome.optimized || stale || projectState.current.pending || Boolean(analysisStatus)} onClick={() => exportCurrent('excel')}>Export Excel</IconAction>
+            <IconAction icon="document" label="Export PDF decision report" tooltip="Print or save the current decision report as PDF" disabled={!result?.outcome.optimized || stale || projectState.current.pending || Boolean(analysisStatus)} onClick={() => exportCurrent('pdf')}>Export PDF</IconAction>
+          </div>
           <input ref={localFile} hidden type="file" aria-label="Local project file" accept=".json" onChange={event => {
             const file = event.target.files[0]; event.target.value = ''; loadProjectFile(file);
           }}/>
@@ -626,10 +637,6 @@ function App() {
             aria-pressed={stage === key} onClick={() => go(key)}>{title}</button>)}
         </div>
       </div>
-      {book && <p role="status" aria-label="Project status">
-        <strong>{projectName || 'Untitled project'}</strong>{' · '}
-        {dirty.current ? 'Unsaved changes' : 'Saved'}{projectState.current.pending && ' · Pending edits'}
-      </p>}
       {replacement && <dialog ref={replacementDialog} aria-label="Unsaved project changes" data-project-operation
         onCancel={event=>{ event.preventDefault(); if (!saving) setReplacement(null); }}>
         <p>Save changes before replacing this project?</p>
