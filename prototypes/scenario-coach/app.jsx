@@ -237,7 +237,7 @@ function App() {
         handle: projectHandle.current, saveAs, picker, download: downloadProject });
       if (!written) return;
       projectHandle.current = written.handle;
-      if (written.downloaded) setStatus('Project download started');
+      if (written.downloaded) setStatus('Project download started. Verify the downloaded file before discarding changes.');
       else {
         setProjectName(written.name);
         const clean = revision.current === atSave;
@@ -336,7 +336,7 @@ function App() {
           <div id="scenario-project-exports">{!mappedWorkspace && <ExportActions/>}</div>
         </div>
       </div>
-      {projectName && <p className="project-filename" role="status">{projectName} · {status}</p>}
+      {file && <p className="project-filename" role="status">{projectName || 'Untitled project'} · {status}{dirty && !status.includes('Unsaved changes') ? ' · Unsaved changes' : ''}</p>}
       {!mappedWorkspace && <div className="workbench mapped-workspace">
         {upload}
         <WorkspaceViews/>
