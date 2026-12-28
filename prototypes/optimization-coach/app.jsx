@@ -50,69 +50,104 @@ function App() {
   const localFile = useRef(null);
   const projectHandle = useRef(null);
   const dirty = useRef(false);
+  const [projectName,setProjectName] = useState('');
+  const [worksheetEdit,setWorksheetEdit] = useState(null);
+  const [replacement,setReplacement] = useState(null);
+  const replacementDialog = useRef(null);
+  useEffect(() => {
+    if (replacement) replacementDialog.current?.showModal();
+  }, [replacement]);
+  const [saving,setSaving] = useState(false);
+  const readRequest = useRef(0);
+  const projectState = useRef(null);
   const saveBusy = useRef(false);
-  const savedValues = useRef(null);
-  savedValues.current = { actions, advisor, managementObjective };
   useEffect(() => {
     function protect(event) {
-      if (!dirty.current) return;
+      if (!dirty.current && !projectState.current?.pending && !saveBusy.current) return;
       event.preventDefault();
       event.returnValue = '';
     }
     window.addEventListener('beforeunload',protect);
     return () => window.removeEventListener('beforeunload',protect);
   }, []);
-  const canReplace = () => !saveBusy.current && (!dirty.current || window.confirm('Discard unsaved project changes?'));
   function resetProject() {
+    readRequest.current++;
     invalidate(); setBook(null); setResult(null); setStale(false); setActions(''); setManagementObjective(''); setActionsReview(false); setHistory([]); setSelected([]);
-    setNavigation(null); setConfirmed([]); setDraft([]); cancelEdit(); go('model');
+    setNavigation(null); setConfirmed([]); setDraft([]); cancelEdit(); setWorksheetEdit(null); go('model');
     setConfig({ objective: [], variables: [], constraints: [] });
-    projectHandle.current = null; dirty.current = false;
+    projectHandle.current = null; setProjectName(''); dirty.current = false;
+  }
+  function showPendingEdits() {
+    go('model');
+    setStatus('Finish or cancel the active edit, and confirm or discard pending worksheet corrections before continuing.');
+  }
+  function replaceProject(apply) {
+    if (saveBusy.current) return;
+    if (projectState.current.pending) { showPendingEdits(); return; }
+    if (dirty.current) setReplacement(() => apply);
+    else apply();
   }
   async function loadProjectFile(file, handle = null) {
     if (!file || saveBusy.current) return;
-    const requested = revision.current;
+    const request = ++readRequest.current;
     try {
       if (file.size > 22_000_000) throw Error('Project exceeds the supported size.');
       const restored = openProject(await file.text());
-      if (revision.current !== requested) return;
-      resetProject();
-      setBook({ ...restored.book, id: revision.current });
-      setConfig(restored.config); setConfirmed(restored.confirmed); setActions(restored.actions); setManagementObjective(restored.managementObjective); setActionsReview(Boolean(restored.actions));
-      if (restored.previousAdvice) setAdvisor({ previous: restored.previousAdvice });
-      projectHandle.current = handle;
-      setStatus('Project opened. Map any marked legacy constants to worksheet cells before running optimization.');
-    } catch (error) { setStatus(error.message); }
+      if (request !== readRequest.current) return;
+      replaceProject(() => {
+        resetProject();
+        setBook({ ...restored.book, id: revision.current });
+        setConfig(restored.config); setConfirmed(restored.confirmed); setActions(restored.actions); setManagementObjective(restored.managementObjective); setActionsReview(Boolean(restored.actions));
+        if (restored.previousAdvice) setAdvisor({ previous: restored.previousAdvice });
+        projectHandle.current = handle;
+        setProjectName(file.name);
+        setStatus('Project opened. Map any marked legacy constants to worksheet cells before running optimization.');
+      });
+    } catch (error) { if (request === readRequest.current) setStatus(error.message); }
   }
   async function chooseProject() {
-    if (!canReplace()) return;
+    if (saveBusy.current) return;
+    if (projectState.current.pending) { showPendingEdits(); return; }
     if (!window.showOpenFilePicker) { localFile.current.click(); return; }
+    const request = ++readRequest.current;
     try {
       const [handle] = await window.showOpenFilePicker({ multiple:false, types:[{ description:'Optimization project', accept:{ 'application/json':['.json'] } }] });
-      await loadProjectFile(await handle.getFile(),handle);
+      const file = await handle.getFile();
+      if (request === readRequest.current) await loadProjectFile(file,handle);
     } catch (error) { if (error.name !== 'AbortError') setStatus(error.message); }
   }
   async function saveProject(saveAs) {
-    if (!book || saveBusy.current) return;
-    if (draft.length || editor || batch) { setStatus('Confirm or cancel pending edits before saving.'); return; }
+    if (!book || saveBusy.current) return false;
+    if (projectState.current.pending) { showPendingEdits(); return false; }
     saveBusy.current = true;
-    const version = revision.current;
-    const snapshot = savedValues.current;
-    const text = serializeProject(book,config,confirmed,actions,advisor,managementObjective);
+    setSaving(true);
+    const snapshot = projectState.current;
     try {
-      const answer = await writeLocalProject({text,name:book.name.replace(/\.xlsx$/i,'')+'.optimization.json',
+      const text = serializeProject(book,config,confirmed,actions,advisor,managementObjective);
+      const answer = await writeLocalProject({text,name:projectName || book.name.replace(/\.xlsx$/i,'')+'.optimization.json',
         handle:projectHandle.current,saveAs,picker:window.showSaveFilePicker?.bind(window),download:downloadProject});
-      if (answer) {
-        projectHandle.current = answer.handle;
-        if (revision.current === version && savedValues.current.actions === snapshot.actions &&
-            savedValues.current.advisor === snapshot.advisor && savedValues.current.managementObjective === snapshot.managementObjective) dirty.current = false;
-        setStatus(answer.downloaded ? 'Project download started.' : 'Project saved.');
+      if (!answer) { setStatus('Save canceled.'); return false; }
+      if (answer.downloaded) {
+        setStatus('Project download started. Check that the file was saved before replacing this project.');
+        return false;
       }
-    } catch (error) { setStatus(error.message); }
-    finally { saveBusy.current = false; }
+      projectHandle.current = answer.handle;
+      setProjectName(answer.name);
+      const current = projectState.current;
+      const saved = !current.pending && snapshot.values.every((value,index) => value===current.values[index]);
+      if (saved) dirty.current = false;
+      setStatus(saved ? 'Project saved.' : 'Project saved. Newer changes still need saving.');
+      return saved;
+    } catch (error) {
+      setStatus(error.name==='AbortError' ? 'Save canceled.' : error.message);
+      return false;
+    } finally {
+      saveBusy.current = false;
+      setSaving(false);
+    }
   }
   async function exportCurrent(kind) {
-    if (!result?.outcome.optimized || stale || analysisStatus) return;
+    if (!result?.outcome.optimized || stale || projectState.current.pending || analysisStatus) return;
     try {
       const snapshot = { book, result, assessment, primary, confirmed, workingSheets, advisor, actions, managementObjective };
       if (kind === 'excel') downloadExcel(snapshot);
@@ -142,6 +177,10 @@ function App() {
   const [navigation, setNavigation] = useState(null);
   const [stale, setStale] = useState(false);
   const revision = useRef(0);
+  projectState.current = {
+    pending: Boolean(draft.length || editor || batch || worksheetEdit),
+    values: [book,config,confirmed,actions,advisor,managementObjective],
+  };
 
   function invalidate() {
     revision.current++;
@@ -156,21 +195,20 @@ function App() {
     const file = event.target.files[0];
     event.target.value = '';
     if (!file) return;
-    invalidate();
-    const requested = revision.current;
+    const request = ++readRequest.current;
     try {
       if (file.size > 15_000_000) throw Error('Workbook exceeds the supported file size.');
       const bytes = new Uint8Array(await file.arrayBuffer());
       const sheets = readWorkbook(bytes);
       if (!sheets.length) throw Error('No worksheets found.');
-      if (requested !== revision.current) return;
-      setResult(null); setStale(false); setActions(''); setManagementObjective(''); setActionsReview(false); go('model'); setSelected([]); setNavigation(null);
-      setBook({ name: file.name, sheets, bytes, id: requested });
-      setConfig({ objective: [], variables: [], constraints: [] });
-      setHistory([]); setEditor(null); setBatch(null); setEditError(''); setConfirmed([]); setDraft([]);
-      projectHandle.current = null; dirty.current = true;
+      if (request !== readRequest.current) return;
+      replaceProject(() => {
+        resetProject();
+        setBook({ name:file.name, sheets, bytes, id:revision.current });
+        dirty.current = true;
+      });
     } catch (error) {
-      if (requested === revision.current) setStatus(error.message);
+      if (request === readRequest.current) setStatus(error.message);
     }
   }
   function update(next) {
@@ -457,9 +495,10 @@ function App() {
     const requested = ++revision.current;
     setInvalid(null);
     try {
-      if (draft.length) throw Error('Confirm or discard worksheet corrections first.');
+      if (draft.length || worksheetEdit) throw Error('Confirm or discard worksheet corrections first.');
       const model = compileConfiguration(config);
-      setAssessment(null); setAnalysisStatus(''); setAdvisor({});
+      setAssessment(null); setAnalysisStatus('');
+      setAdvisor(current => ({ previous: current.sections ?? current.previous }));
       setStatus('Optimizing…');
       setPending(true);
       const outcome = await solveModel(model);
@@ -516,7 +555,8 @@ function App() {
   async function requestAdvice() {
     const version = revision.current;
     const adviceVersion = ++adviceRevision.current;
-    setAdvisor({ pending: true });
+    if (projectState.current.pending || saveBusy.current) return;
+    setAdvisor(current => ({ ...current, pending: true }));
     const context={managementObjective:managementObjective.trim(),objective:(result.interpretation?.objective || result.objectiveLabel || result.objectiveRef.cell).slice(0,150),
       direction:result.model.direction,evidence:advisorEvidence(result,assessment)};
     try {
@@ -538,7 +578,7 @@ function App() {
       if (version === revision.current && adviceVersion === adviceRevision.current) { dirty.current = true; setAdvisor({ sections: body.sections }); }
     } catch (error) {
       if (version === revision.current && adviceVersion === adviceRevision.current) {
-        setAdvisor({ error:error.message || 'Advisor unavailable.',fallback:advisorFallback(context) });
+        setAdvisor(current => ({ ...current, pending:false, error:error.message || 'Advisor unavailable.',fallback:advisorFallback(context) }));
       }
     }
   }
@@ -547,7 +587,7 @@ function App() {
     <EngentHeader logoUrl={logo} pageName="Optimization Coach" status="Guest"
       navigation={<a href="https://www.engentlabs.com/explore">Explore Tools</a>}/>
     <main className="engent-workspace optimization-workspace" onPointerDown={event => {
-      if (!event.target.closest('.mapping-table, .optimization-prompt, .configuration-confirm, [aria-label="Remap selected references"], [data-workspace-panel="model"], [data-layout-control]')) {
+      if (!event.target.closest('.mapping-table, .optimization-prompt, .configuration-confirm, [aria-label="Remap selected references"], [data-workspace-panel="model"], [data-layout-control], [data-project-operation]')) {
         if (editor && !editor.adding || batch) cancelEdit();
         setSelected([]);
       }
@@ -559,20 +599,21 @@ function App() {
     }}>
       <div className="workbench-top project-toolbar">
         <h1>Optimization Coach</h1>
-        <div className="toolbar" role="group" aria-label="Project files">
-          <IconAction icon="plus" label="New" tooltip="Start a new project" onClick={() => { if(canReplace()) resetProject(); }}/>
-          <IconAction icon="folderOpen" label="Open Project" onClick={chooseProject}/>
-          <IconAction icon="save" label="Save Project" disabled={!book} onClick={() => saveProject(false)}/>
-          <IconAction icon="saveAs" label="Save As" tooltip="Save project as a new file" disabled={!book} onClick={() => saveProject(true)}/>
-          <IconAction icon="spreadsheet" label="Excel Export" disabled={!result?.outcome.optimized || stale || Boolean(analysisStatus)} onClick={() => exportCurrent('excel')}/>
-          <IconAction icon="document" label="PDF Decision Report" disabled={!result?.outcome.optimized || stale || Boolean(analysisStatus)} onClick={() => exportCurrent('pdf')}/>
+        <div className="toolbar" role="group" aria-label="Project files" data-project-operation>
+          <IconAction icon="plus" label="New" tooltip="Start a new project" disabled={saving} onClick={() => replaceProject(resetProject)}/>
+          <IconAction icon="folderOpen" label="Open Project" disabled={saving} onClick={chooseProject}/>
+          <IconAction icon="save" label="Save Project" disabled={!book || saving} onClick={() => saveProject(false)}/>
+          <IconAction icon="saveAs" label="Save As" tooltip="Save project as a new file" disabled={!book || saving} onClick={() => saveProject(true)}/>
+          <IconAction icon="spreadsheet" label="Excel Export" disabled={!result?.outcome.optimized || stale || projectState.current.pending || Boolean(analysisStatus)} onClick={() => exportCurrent('excel')}/>
+          <IconAction icon="document" label="PDF Decision Report" disabled={!result?.outcome.optimized || stale || projectState.current.pending || Boolean(analysisStatus)} onClick={() => exportCurrent('pdf')}/>
           <input ref={localFile} hidden type="file" aria-label="Local project file" accept=".json" onChange={event => {
             const file = event.target.files[0]; event.target.value = ''; loadProjectFile(file);
           }}/>
         </div>
       </div>
       <div className="workbench-top">
-        <div className="file-line"><IconAction icon="upload" label="Upload Economic Model" onClick={() => { if(canReplace()) upload.current.click(); }}/>
+        <div className="file-line" data-project-operation><IconAction icon="upload" label="Upload Economic Model" disabled={saving}
+          onClick={() => { if (projectState.current.pending) showPendingEdits(); else upload.current.click(); }}/>
           <input ref={upload} aria-label="Import Excel workbook" hidden type="file" accept=".xlsx" onChange={load}/>
           <span>{book?.name ?? 'Upload Economic Model'}</span>{book && <small>{draft.length ? 'Corrections pending' : stale ? 'Model changed' : 'Model loaded'}</small>}</div>
         <div className="view-switch workspace-views" role="group" aria-label="Workbook views">
@@ -580,6 +621,19 @@ function App() {
             aria-pressed={stage === key} onClick={() => go(key)}>{title}</button>)}
         </div>
       </div>
+      {book && <p role="status" aria-label="Project status">{projectName || 'Untitled project'} · {projectState.current.pending ? 'Pending edits' : dirty.current ? 'Unsaved changes' : 'Saved'}</p>}
+      {replacement && <dialog ref={replacementDialog} aria-label="Unsaved project changes" data-project-operation
+        onCancel={event=>{ event.preventDefault(); if (!saving) setReplacement(null); }}>
+        <p>Save changes before replacing this project?</p>
+        <button type="button" disabled={saving} onClick={async () => {
+          if (await saveProject(false)) { setReplacement(null); replacement(); }
+        }}>Save</button>
+        <button type="button" disabled={saving} onClick={()=>{
+          if (projectState.current.pending) { setReplacement(null); showPendingEdits(); return; }
+          setReplacement(null); replacement();
+        }}>Discard</button>
+        <button type="button" disabled={saving} onClick={()=>setReplacement(null)}>Cancel</button>
+      </dialog>}
       {status && <p role="status">{status}</p>}
       {book && <div className="workbench mapped-workspace" ref={modelLayout.workspace}>
         <div className="workspace-group" data-group="model" style={modelLayout.style}>
@@ -595,7 +649,7 @@ function App() {
             </Configuration>
           </div>
           <div className="workspace-output">
-            <Worksheet key={book.id} shown={Boolean(panels.model)} toggle={() => togglePair('model')} readOnly={optimizedView} viewAvailable={Boolean(result?.outcome.optimized) && !stale}
+            <Worksheet edit={worksheetEdit} setEdit={setWorksheetEdit} key={book.id} shown={Boolean(panels.model)} toggle={() => togglePair('model')} readOnly={optimizedView} viewAvailable={Boolean(result?.outcome.optimized) && !stale}
               onViewChange={setOptimizedView} layoutChanged={modelLayout.changed} resetLayout={modelLayout.reset}
               sheets={currentSheets} mapping={Boolean(batch) || referenceFields.includes(editor?.field)}
               navigation={navigation} roles={roles} highlights={batch ? batch.replacements : editor && referenceFields.includes(editor.field) ? promptRefs : selected.flatMap(item => refsOf(item.ref))}
@@ -611,10 +665,10 @@ function App() {
                   const edited = recalculated.find(sheet => sheet.name === ref.sheet).cells[ref.cell];
                   if (edited.recalculationError) throw Error(edited.recalculationError);
                 }
-                setDraft(next); invalidate();
+                setDraft(next);
               }}
-              onUndo={() => { setDraft(draft.slice(0, -1)); invalidate(); }}
-              onDiscard={() => { setDraft([]); invalidate(); }}
+              onUndo={() => { setDraft(draft.slice(0, -1)); }}
+              onDiscard={() => { setDraft([]); }}
               onConfirm={() => { dirty.current = true; setConfirmed([...confirmed, ...draft]); setDraft([]); invalidate(); }}/>
             {panels.model && <button type="button" className="model-resize-corner" data-layout-control
               aria-label="Resize workspace width and height" data-tooltip="Resize width and height. Use arrow keys or drag."
@@ -626,7 +680,7 @@ function App() {
             onDoubleClick={modelLayout.resetDivider}
             onKeyDown={modelLayout.dividerKeys} {...modelLayout.pointer('divider')}/>}
         </div>
-        <div className="optimization-results-row">{stale && <p role="status">Previous optimization results are stale. Run optimization again.</p>}<AnalysisPanels result={stale ? null : result} primary={primary} open={panels} toggle={togglePair} assessment={assessment} analysisStatus={analysisStatus} actions={actions} setActions={value => { dirty.current = true; setActions(value); setActionsReview(false); }} advisor={advisor} managementObjective={managementObjective} setManagementObjective={value => {
+        <div className="optimization-results-row">{(stale || draft.length>0) && result && <p role="status">{draft.length ? 'Resolve pending corrections to view results.' : 'Previous optimization results are stale. Run optimization again.'}</p>}<AnalysisPanels result={stale || draft.length ? null : result} primary={primary} open={panels} toggle={togglePair} assessment={assessment} analysisStatus={analysisStatus} actions={actions} setActions={value => { dirty.current = true; setActions(value); setActionsReview(false); }} advisor={advisor} managementObjective={managementObjective} setManagementObjective={value => {
           dirty.current = true; adviceRevision.current++; setManagementObjective(value); setAdvisor({});
         }} requestAdvice={requestAdvice} actionsReview={actionsReview}/></div>
       </div>}

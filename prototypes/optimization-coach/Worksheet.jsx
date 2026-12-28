@@ -10,13 +10,12 @@ const pointFrom = node => ({ row: Number(node.dataset.sheetRow), col: Number(nod
 const editable = cell => cell?.formula !== undefined || Number.isFinite(cell?.value);
 const clampWidth = width => Math.min(1200, Math.max(28, Math.round(width)));
 
-export default function Worksheet({ sheets, readOnly, viewAvailable, onViewChange, mapping, navigation, highlights, roles, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm, shown, toggle, resetLayout, layoutChanged }) {
+export default function Worksheet({ edit, setEdit, sheets, readOnly, viewAvailable, onViewChange, mapping, navigation, highlights, roles, onSheetChange, onPick, corrections, onCorrection, onUndo, onDiscard, onConfirm, shown, toggle, resetLayout, layoutChanged }) {
   const [sheetName, setSheetName] = useState(sheets[0].name);
   const [worksheetZoom, setWorksheetZoom] = useState(100);
   const [columnWidths, setColumnWidths] = useState({});
   const [points, setPoints] = useState([]);
   const [scattered, setScattered] = useState([]);
-  const [edit, setEdit] = useState(null);
   const [error, setError] = useState('');
   const workspace = useRef(null);
   useEffect(() => {
