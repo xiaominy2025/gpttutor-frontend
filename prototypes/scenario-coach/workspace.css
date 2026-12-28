@@ -477,3 +477,12 @@ main { max-width: 1440px; }
 
 .mapping-add-prompt select { flex: 1 1 8rem; min-width: 0; max-width: 100%; }
 .mapping-add-prompt input { flex: 2 1 10rem; min-width: 0; }
+
+.workbench-top > .project-heading { flex: 1 1 20rem; min-width: 0; }
+.project-heading .project-filename { margin: .35rem 0 0; }
+.workbench-top > .toolbar { min-width: 0; max-width: 100%; }
+.toolbar #scenario-project-exports { border-inline-start: 1px solid #d5e0e6; padding-inline-start: .75rem; }
+.toolbar .export-actions { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .toolbar #scenario-project-exports { flex-basis: 100%; border-inline-start: 0; padding-inline-start: 0; }
+}

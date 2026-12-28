@@ -35,8 +35,8 @@ const decisionLabel = (slot, settings) => `${slot} · +${settings.alternatives[s
 const inputNumber = (event) => event.target.value === '' ? '' : Number(event.target.value);
 const scenarioInputs = (scenario) => Object.fromEntries(keys.map((key) => [key, scenario[key]]));
 
-function ProjectAction({ kind, name, disabled, onClick }) {
-  return <IconAction icon={{ new: 'plus', open: 'folderOpen', save: 'save', saveAs: 'saveAs' }[kind]} label={name} disabled={disabled} onClick={onClick}/>;
+function ProjectAction({ kind, name, disabled, onClick, children }) {
+  return <IconAction icon={{ new: 'plus', open: 'folderOpen', save: 'save', saveAs: 'saveAs' }[kind]} label={name} data-tooltip={name} disabled={disabled} onClick={onClick}>{children}</IconAction>;
 }
 
 function App() {
@@ -295,7 +295,7 @@ function App() {
     <IconAction icon="upload" label={file ? 'Replace Economic Model' : 'Upload Economic Model'} disabled={busy || saving || pendingCorrection}
       onClick={() => workbookPicker.current.click()}/>
     <div><span>{file?.name ?? 'Upload Economic Model'}</span>
-      <p role="status">{busy ? 'Reading local file…' : file ? status : 'Excel workbook (.xlsx)'}</p></div>
+      {!file && <p>Excel workbook (.xlsx)</p>}</div>
   </div>;
   return <>
     {['scenario-alpha', 'scenario-alpha-live', 'scenario-production'].includes(import.meta.env.MODE) ? <HostedHeader/> : <EngentHeader logoUrl={logo} pageName="Scenario Analysis Coach" status="Session unavailable"
@@ -325,18 +325,20 @@ function App() {
         {error && <p role="alert">{error}</p>}
       </dialog>
       <div className="workbench-top">
-        <h1>Scenario Analysis Coach</h1>
+        <div className="project-heading">
+          <h1>Scenario Analysis Coach</h1>
+          <p className="project-filename" role="status">{projectName || 'Untitled project'} · {busy ? 'Reading local file…' : file ? status : 'No project open'}{dirty && !status.includes('Unsaved changes') ? ' · Unsaved changes' : ''}</p>
+        </div>
         <div className="toolbar" role="group" aria-label="Project controls">
           <ProjectAction kind="new" name="New Project" disabled={busy || saving || pendingCorrection} onClick={() =>
-            requestReplacement(() => replace(null, [], structuredClone(initialSettings), false, 'New project'))}/>
-          <ProjectAction kind="open" name="Open Project (.json)" disabled={busy || saving || pendingCorrection} onClick={openLocalProject}/>
-          <ProjectAction kind="save" name="Save Project (.json)" disabled={busy || saving || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={() => save()}/>
-          <ProjectAction kind="saveAs" name="Save As" disabled={busy || saving || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={() => save(true)}/>
+            requestReplacement(() => replace(null, [], structuredClone(initialSettings), false, 'New project'))}>New</ProjectAction>
+          <ProjectAction kind="open" name="Open Project (.json)" disabled={busy || saving || pendingCorrection} onClick={openLocalProject}>Open</ProjectAction>
+          <ProjectAction kind="save" name="Save Project (.json)" disabled={busy || saving || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={() => save()}>Save</ProjectAction>
+          <ProjectAction kind="saveAs" name="Save As" disabled={busy || saving || pendingCorrection || !file || Boolean(draft) || mapped?.migration} onClick={() => save(true)}>Save As</ProjectAction>
           <input hidden ref={projectPicker} type="file" accept=".json" onChange={(event) => load(event, true)}/>
           <div id="scenario-project-exports">{!mappedWorkspace && <ExportActions/>}</div>
         </div>
       </div>
-      {file && <p className="project-filename" role="status">{projectName || 'Untitled project'} · {status}{dirty && !status.includes('Unsaved changes') ? ' · Unsaved changes' : ''}</p>}
       {!mappedWorkspace && <div className="workbench mapped-workspace">
         {upload}
         <WorkspaceViews/>
