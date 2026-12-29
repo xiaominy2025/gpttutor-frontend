@@ -486,3 +486,17 @@ main { max-width: 1440px; }
 @media (max-width: 600px) {
   .toolbar #scenario-project-exports { flex-basis: 100%; border-inline-start: 0; padding-inline-start: 0; }
 }
+
+.cell-edit-actions { display: flex; gap: .35rem; }
+.cell-edit-actions[data-active="false"] { visibility: hidden; }
+.data-model-toolbar .cell-edit-actions .scenario-icon-action,
+.model-confirm [data-edit-discard] { min-width: 44px; min-height: 44px; }
+.data-model-toolbar input[data-correction-state="draft"],
+.mapped-workspace .sheet-grid td[data-edit-active],
+.mapped-workspace .sheet-grid .worksheet-inline-edit {
+  background: #FFF4D6 !important;
+  box-shadow: inset 0 0 0 1px #B7791F;
+}
+[data-edit-primary]:enabled { background: #176B53; color: white; border-color: #176B53; }
+.scenario-icon-action[data-edit-primary]:enabled:hover { background: #11543f; }
+[data-edit-discard]:enabled { background: white; color: #9B3D38; border-color: #9B3D38; }

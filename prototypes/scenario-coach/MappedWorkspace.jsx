@@ -397,6 +397,18 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     setHistory((prior) => prior.slice(0, -1));
     clearSelection();
   }
+  function cancelCellEdit() {
+    setEdit(null);
+    setError('');
+  }
+  function startCellEdit(ref) {
+    if (!correcting || adding || targets.length || preview || edit || selection.length !== 1 ||
+        !selectionKeys.has(keyOf(ref))) return;
+    const source = inspect(ref);
+    const value = source?.formula === undefined ? String(source?.value ?? '') : '=' + source.formula.replace(/^=/, '');
+    setEdit({ ref, value, initial: value, inline: true });
+    setError('');
+  }
   function finishCorrection() {
     setPendingEdits(null); setCorrections([]); setEdit(null);
     setActivePanel(null); setError('');
@@ -409,7 +421,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
     const escape = (event) => {
       if (event.key !== 'Escape' || (!adding && !targets.length && !selection.length && !preview && !edit)) return;
       event.preventDefault();
-      if (edit !== null) { setEdit(null); setError(''); return; }
+      if (edit !== null) { cancelCellEdit(); return; }
       setAdding(null); setTargets([]); setSelection([]); setAnchor(null); setPreview(null); setError('');
     };
     document.addEventListener('keydown', escape);
@@ -652,7 +664,13 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
               value={edit?.value ?? (selectedCell?.formula !== undefined ? '=' + selectedCell.formula.replace(/^=/, '') : selectedCell?.value ?? '')}
               onChange={(event) => setEdit({ ...edit, ref: edit?.ref ?? selected, value: event.target.value })}/>
             <IconAction data-independent-control icon="reset" label="Undo model correction" disabled={!corrections.length} onClick={undoCorrection}/>
-            {correcting && edit !== null && <IconAction icon="check" label="Apply model edit" type="submit"/>}
+            <div className="cell-edit-actions" data-active={edit !== null}>
+              <IconAction icon="check" label="Apply to pending corrections (Enter)" data-edit-primary type="submit" disabled={!edit}/>
+              <IconAction icon="close" label="Cancel current cell edit (Escape)" data-edit-discard disabled={!edit} onClick={(event) => {
+                event.currentTarget.form.querySelector('[aria-label="Formula / value"]').focus();
+                cancelCellEdit();
+              }}/>
+            </div>
           </form>
           <ul className="worksheet-role-legend" aria-label="Worksheet role legend">
             {Object.entries(worksheetRoles).map(([role, label]) => <li key={role} data-role={role}>{label}</li>)}
@@ -685,6 +703,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                   const range = inRectangle(selectedPoints[0], selectedPoints[1], sheetName, row + 1, col + 1);
                   return <td key={col} aria-label={[cell, value, ...(cellRoles ?? []).map(role => worksheetRoles[role])].filter(Boolean).join(', ')}
                     title={cellRoles?.map(role => worksheetRoles[role]).join(', ')} data-role={cellRoles?.[0]} data-cell={cell}
+                    data-edit-active={edit && keyOf(edit.ref) === keyOf(ref) ? true : undefined}
                     data-text={typeof resolvedValue === 'string' ? '' : undefined}
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
@@ -693,15 +712,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                       choose(row + 1, col + 1, event);
                     }}
                     onDoubleClick={(event) => {
-                      if (event.shiftKey || event.ctrlKey || event.metaKey || inlineCandidate.current !== keyOf(ref) ||
-                          !correcting || adding || targets.length || preview || edit || selection.length !== 1 ||
-                          !selectionKeys.has(keyOf(ref))) return;
-                      const source = inspect(ref);
-                      const value = source?.formula === undefined ? String(source?.value ?? '') : '=' + source.formula.replace(/^=/, '');
-                      setEdit({ ref, value, initial: value, inline: true });
-                      setError('');
+                      if (event.shiftKey || event.ctrlKey || event.metaKey || inlineCandidate.current !== keyOf(ref)) return;
+                      startCellEdit(ref);
                     }}
                     onKeyDown={(event) => {
+                      if (event.key === 'F2') { event.preventDefault(); startCellEdit(ref); return; }
                       if (['Enter', ' '].includes(event.key)) { event.preventDefault(); choose(row + 1, col + 1, event); return; }
                       const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
                       if (!step) return;
@@ -717,7 +732,7 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
                       onKeyDown={event => {
                         event.stopPropagation();
                         if (event.key === 'Enter') { if (!applyEdit(event)) return; }
-                        else if (event.key === 'Escape') { event.preventDefault(); setEdit(null); setError(''); }
+                        else if (event.key === 'Escape') { event.preventDefault(); cancelCellEdit(); }
                         else return;
                         event.currentTarget.closest('td').focus();
                       }}/> : resolvedValue === null ? value : formatExcelValue(resolvedValue, sheet.cells[cell]?.format)}</td>;
@@ -727,11 +742,11 @@ export default function MappedWorkspace({ sheets, project, update, file, bytes, 
           {(correcting || hasPending) && <div className="configuration-confirm model-confirm" data-independent-control>
             {error && <p role="alert" className="configuration-error">{error}</p>}
             {hasPending && <p role="status" className="note">
-              {edit ? 'Cell edit pending. Press Enter to apply it or Escape to cancel.' : 'Corrections applied to the worksheet preview.'}
+              {edit ? 'Cell edit pending. Press Enter to apply it or Escape to cancel.' : pendingEdits.length + (pendingEdits.length === 1 ? ' correction staged.' : ' corrections staged.')}
               {' Confirm or discard corrections to resume analysis and project file actions.'}
             </p>}
-            {hasPending && <button type="button" onClick={finishCorrection}>Discard corrections</button>}
-            <IconAction icon="check" label="Confirm Model Corrections" disabled={!pendingEdits || edit !== null} onClick={confirmCorrections}/>
+            {pendingEdits && <button type="button" data-edit-discard disabled={edit !== null} onClick={finishCorrection}>Discard corrections</button>}
+            <IconAction icon="check" label="Confirm Model Corrections" data-edit-primary={edit === null && pendingEdits ? true : undefined} disabled={!pendingEdits || edit !== null} onClick={confirmCorrections}/>
           </div>}
         </div>
         {!hasPending && confirmedValidation.analysisError && <p role="alert">Analysis unavailable. Review the model for {confirmedValidation.analysisError}</p>}
