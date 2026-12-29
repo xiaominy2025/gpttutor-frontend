@@ -628,14 +628,21 @@ function App() {
         </div>
       </div>
       <div className="workbench-top">
-        <div className="file-line" data-project-operation><IconAction icon="upload" label="Upload Economic Model" disabled={saving}
-          onClick={() => { if (projectState.current.pending) showPendingEdits(); else upload.current.click(); }}/>
+        <div className={book ? 'file-line' : 'file-line optimization-start'} data-project-operation>
+          <IconAction icon="upload" label="Upload Economic Model" disabled={saving}
+            aria-describedby={book ? undefined : 'optimization-workbook-hint'}
+            onClick={() => { if (projectState.current.pending) showPendingEdits(); else upload.current.click(); }}>
+            {!book && 'Upload Economic Model'}
+          </IconAction>
           <input ref={upload} aria-label="Import Excel workbook" hidden type="file" accept=".xlsx" onChange={load}/>
-          <span>{book?.name ?? 'Upload Economic Model'}</span>{book && <small>{draft.length ? 'Corrections pending' : stale ? 'Model changed' : 'Model loaded'}</small>}</div>
-        <div className="view-switch workspace-views" role="group" aria-label="Workbook views">
-          {Object.entries(stages).map(([key,[title]]) => <button key={key} type="button" disabled={!book}
-            aria-pressed={stage === key} onClick={() => go(key)}>{title}</button>)}
+          {book ? <>
+            <span>{book.name}</span><small>{draft.length ? 'Corrections pending' : stale ? 'Model changed' : 'Model loaded'}</small>
+          </> : <p id="optimization-workbook-hint">Use an Excel workbook (.xlsx) with cells for your objective, decision variables, and constraints.</p>}
         </div>
+        {book && <div className="view-switch workspace-views" role="group" aria-label="Workbook views">
+          {Object.entries(stages).map(([key,[title]]) => <button key={key} type="button"
+            aria-pressed={stage === key} onClick={() => go(key)}>{title}</button>)}
+        </div>}
       </div>
       {replacement && <dialog ref={replacementDialog} aria-label="Unsaved project changes" data-project-operation
         onCancel={event=>{ event.preventDefault(); if (!saving) setReplacement(null); }}>

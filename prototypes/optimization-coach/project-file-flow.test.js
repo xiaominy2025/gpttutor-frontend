@@ -45,8 +45,11 @@ test('project controls protect pending worksheet edits and save only confirmed c
     const exports = window.document.querySelector('[aria-label="Project exports"]');
     assert.deepEqual([...exports.querySelectorAll('button')].map(item => item.textContent.trim()), ['Export Excel','Export PDF']);
     assert.match(status(),/Untitled project.*No project loaded/);
+    assert.equal(button('Upload Economic Model').textContent.trim(),'Upload Economic Model');
+    assert.equal(window.document.querySelector('[aria-label="Workbook views"]'),null);
     await click('Open Project');
     assert.match(status(),/A.json . Saved/);
+    assert.equal(window.document.querySelectorAll('[aria-label="Workbook views"] button').length,4);
     assert.ok([...window.document.querySelectorAll('[role="status"]')].some(item=>
       item.textContent.includes('Run Optimization to regenerate results.')));
     assert.equal(beforeUnload(),false);

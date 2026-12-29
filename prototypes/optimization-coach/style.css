@@ -6,6 +6,9 @@
 .project-actions .scenario-icon-action { padding-inline: 12px; font-size: .85rem; }
 .project-actions .scenario-icon-action svg { width: 16px; height: 16px; }
 .project-actions .scenario-icon-action[aria-disabled="true"] { background: #edf0ef; color: #677572; cursor: default; }
+.file-line.optimization-start { flex-direction: column; align-items: flex-start; gap: .45rem; }
+.optimization-start .scenario-icon-action { padding-inline: .85rem; color: white; background: #087167; border-color: #087167; }
+.optimization-start .scenario-icon-action:enabled:hover { background: #07655c; }
 
 @media (max-width: 700px) {
   .project-toolbar .project-actions, .project-file-actions, .project-toolbar .export-actions { width: 100%; }
