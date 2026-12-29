@@ -127,7 +127,7 @@ export default function Worksheet({ edit, setEdit, sheets, readOnly, viewAvailab
           {sheets.map(({ name }) => <option key={name}>{name}</option>)}
         </select>
         <output aria-label="Selected cell">{selected?.cell ?? '—'}</output>
-        <input aria-label="Formula / value" aria-describedby={error ? 'worksheet-edit-error' : edit ? 'worksheet-edit-state' : undefined}
+        <input aria-label="Formula / value" data-worksheet-edit={Boolean(edit) || undefined} aria-describedby={error ? 'worksheet-edit-error' : edit ? 'worksheet-edit-state' : undefined}
           aria-invalid={error && edit ? true : undefined} readOnly={!correcting || !single || !editable(item)}
           value={edit?.value ?? (item?.formula === undefined ? item?.value ?? '' : '=' + item.formula.replace(/^=/, ''))}
           onChange={event => { setEdit({ ref: selected, value: event.target.value }); setError(''); }}
@@ -136,15 +136,11 @@ export default function Worksheet({ edit, setEdit, sheets, readOnly, viewAvailab
             if (event.key === 'Escape' && edit) { event.preventDefault(); cancelEdit(); }
           }}/>
         <IconAction icon="reset" label="Undo last worksheet correction" disabled={!corrections || Boolean(edit)} onClick={onUndo}/>
-        {edit && <>
-          <IconAction icon="check" label="Apply model edit" tooltip="Apply to pending corrections (Enter)" type="submit"/>
-          <IconAction icon="close" label="Cancel model edit" tooltip="Cancel the current cell edit (Escape)" onClick={cancelEdit}/>
-        </>}
+        <div className="worksheet-edit-actions" aria-hidden={!edit}>
+          <IconAction icon="check" className="worksheet-apply" label="Apply model edit" tooltip="Apply to pending corrections (Enter)" type="submit" disabled={!edit}/>
+          <IconAction icon="close" className="worksheet-cancel" label="Cancel model edit" tooltip="Cancel current cell edit (Escape)" onClick={cancelEdit} disabled={!edit}/>
+        </div>
       </form>
-      {(edit || corrections > 0) && <p className="note" id="worksheet-edit-state" role="status">
-        {edit ? 'Apply or press Enter to stage this edit. Press Escape to cancel it.' :
-          corrections + (corrections === 1 ? ' pending correction.' : ' pending corrections.') + ' Confirm to update the model, or discard to keep the confirmed values.'}
-      </p>}
       {Object.values(sheet.cells).some(item => item.recalculationError) && <p className="note">Cells marked with a dash have unsupported or unavailable recalculation. Hover over a cell for details.</p>}
       <div className="model-legend" aria-label="Worksheet role colors">
         <span data-role="decision">Decision variable</span><span data-role="objective">Objective</span>
@@ -154,9 +150,13 @@ export default function Worksheet({ edit, setEdit, sheets, readOnly, viewAvailab
         sheetDrag={sheetDrag} roles={roles} optimized={readOnly} highlighted={highlighted} selectedPoints={selectedPoints} selected={selected} selection={selection} choose={choose}
         edit={edit} setEdit={setEdit} applyEdit={applyEdit} setError={setError} correcting={correcting} mapping={mapping}
         isEditable={cell => editable(sheet.cells[cell])}/>
+      {(edit || corrections > 0) && <p className="note" id="worksheet-edit-state" role="status">
+        {edit ? 'Apply or press Enter to stage this edit. Press Escape to cancel it.' :
+          corrections + (corrections === 1 ? ' pending correction.' : ' pending corrections.') + ' Confirm to update the model, or discard to keep the confirmed values.'}
+      </p>}
       {corrections > 0 && <div className="configuration-confirm model-confirm">
-        <IconAction icon="close" label="Discard all pending corrections" disabled={Boolean(edit)} onClick={() => { setError(''); onDiscard(); }}>Discard</IconAction>
-        <IconAction icon="check" label="Confirm all corrections" disabled={Boolean(edit)} data-next-action onClick={() => { setError(''); onConfirm(); }}>Confirm</IconAction>
+        <IconAction icon="close" className="worksheet-cancel" label="Discard all pending corrections" disabled={Boolean(edit)} onClick={() => { setError(''); onDiscard(); }}>Discard</IconAction>
+        <IconAction icon="check" className="worksheet-apply" label="Confirm all corrections" disabled={Boolean(edit)} data-next-action onClick={() => { setError(''); onConfirm(); }}>Confirm</IconAction>
       </div>}
       {error && <p id="worksheet-edit-error" role="alert" className="configuration-error">{error}</p>}
     </div>

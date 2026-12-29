@@ -40,10 +40,20 @@ export default function WorksheetGrid({ sheet, widths, worksheetZoom, setColumnW
                   const resolvedValue = resolve(ref);
                   const cellRoles = roles.get(JSON.stringify([sheetName,cell])) ?? [];
                   const value = formatExcelValue(resolvedValue, sheet.cells[cell]?.format);
-                  const inline = edit?.inline && keyOf(edit.ref) === keyOf(ref);
+                  const activeEdit = Boolean(edit && keyOf(edit.ref) === keyOf(ref));
+                  const inline = activeEdit && edit.inline;
+                  const beginEdit = () => {
+                    if (!correcting || !isEditable(cell) || mapping || edit || selection.length !== 1 ||
+                        !selectionKeys.has(keyOf(ref))) return;
+                    const source = inspect(ref);
+                    const value = source?.formula === undefined ? String(source?.value ?? '') : '=' + source.formula.replace(/^=/, '');
+                    setEdit({ ref, value, initial: value, inline: true });
+                    setError('');
+                  };
                   const range = inRectangle(...selectedPoints, sheetName, row + 1, col + 1);
                   return <td key={col} aria-label={cell + (value ? ' ' + value : '')} data-cell={cell} data-model-role={cellRoles[0]} data-optimized-decision={optimized && cellRoles.includes('decision') || undefined} title={sheet.cells[cell]?.recalculationError || (cellRoles.length ? cellRoles.join(', ') : undefined)} data-linked={highlighted.has(cell) || undefined}
                     data-text={typeof resolvedValue === 'string' ? '' : undefined}
+                    data-worksheet-edit={activeEdit || undefined}
                     data-sheet-row={row + 1} data-sheet-col={col + 1} data-range={range ?? undefined}
                     tabIndex={selected?.sheet === sheetName ? selected.cell === cell ? 0 : -1 : cell === 'A1' ? 0 : -1}
                     aria-selected={selectionKeys.has(keyOf(ref))} onClick={(event) => {
@@ -52,14 +62,11 @@ export default function WorksheetGrid({ sheet, widths, worksheetZoom, setColumnW
                     }}
                     onDoubleClick={(event) => {
                       if (event.shiftKey || event.ctrlKey || event.metaKey || inlineCandidate.current !== keyOf(ref) ||
-                          !correcting || !isEditable(cell) || mapping || edit || selection.length !== 1 ||
-                          !selectionKeys.has(keyOf(ref))) return;
-                      const source = inspect(ref);
-                      const value = source?.formula === undefined ? String(source?.value ?? '') : '=' + source.formula.replace(/^=/, '');
-                      setEdit({ ref, value, initial: value, inline: true });
-                      setError('');
+                          !correcting) return;
+                      beginEdit();
                     }}
                     onKeyDown={(event) => {
+                      if (event.key === 'F2') { event.preventDefault(); beginEdit(); return; }
                       if (['Enter', ' '].includes(event.key)) { event.preventDefault(); choose(row + 1, col + 1, event); return; }
                       const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
                       if (!step) return;

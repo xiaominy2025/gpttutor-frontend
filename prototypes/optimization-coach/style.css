@@ -1,3 +1,13 @@
+.optimization-workspace [data-workspace-panel="model"] :is([data-worksheet-edit], .worksheet-inline-edit) {
+  background: #fff4d6;
+  box-shadow: inset 0 0 0 2px #b7791f;
+}
+.worksheet-edit-actions { display: flex; gap: .35rem; }
+.worksheet-edit-actions[aria-hidden="true"] { visibility: hidden; }
+.optimization-workspace [data-workspace-panel="model"] :is(.worksheet-apply, .worksheet-cancel) { min-width: 44px; min-height: 44px; }
+.optimization-workspace .worksheet-apply:enabled { color: white; background: #176b53; border-color: #176b53; }
+.optimization-workspace .worksheet-cancel:enabled { color: #9b3d38; background: white; border-color: #9b3d38; }
+
 .optimization-workspace .project-toolbar { align-items: flex-start; gap: 12px; }
 .project-heading { flex: 1 1 20rem; min-width: 0; }
 .project-status { margin: .25rem 0 0; color: #425a68; font-size: .85rem; }
