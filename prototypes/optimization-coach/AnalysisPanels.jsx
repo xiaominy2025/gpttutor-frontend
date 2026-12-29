@@ -264,7 +264,7 @@ export default function AnalysisPanels({result,assessment,analysisStatus,primary
             onChange={event=>setManagementObjective(event.target.value)}/>
         </label>
         <IconAction type="submit" icon={advisor.pending ? 'loading' : 'sparkle'} label="Generate AI Advice"
-          aria-busy={Boolean(advisor.pending)} disabled={!solution || advisor.pending || Boolean(analysisStatus)}/>
+          aria-busy={Boolean(advisor.pending)} disabled={!solution || advisor.pending || Boolean(analysisStatus)}>Generate AI Advice</IconAction>
       </form>
       {advisor.error && <p role="alert">{advisor.error}</p>}
       {advisor.previous && <details><summary>Previous saved advice</summary><p>Regenerate advice for the current analysis.</p>

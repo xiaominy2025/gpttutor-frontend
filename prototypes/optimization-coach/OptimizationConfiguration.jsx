@@ -6,7 +6,7 @@ import { reference, span } from './formula.js';
 
 export const groups = [
   { key: 'objective', title: 'Objective', columns: [['label','Label'],['ref','Cell'],['direction','Direction']] },
-  { key: 'variables', title: 'Decision Variables', columns: [['label','Label'],['ref','Cell / Range'],['type','Type'],['lower','Min*'],['upper','Max*']] },
+  { key: 'variables', title: 'Decision Variables', columns: [['label','Label'],['ref','Cell / Range'],['type','Type'],['lower','Min'],['upper','Max']] },
   { key: 'constraints', title: 'Constraints', columns: [['label','Label'],['left','Left Side (Model)'],['relation','Operator'],['right','Right Side (Limit)']] },
 ];
 function openChoices(select) {
@@ -152,7 +152,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
                   <IconAction icon="close" className="clear-linked-bound" label="Clear optional bound"
                     onClick={event=>{event.stopPropagation();clearBound(target);}}/>}
                 {order >= 0 && <small>Mapping {order + 1}</small>}
-                {(typeof row[field] === 'number' || ['lower','upper'].includes(field) && typeof row[field] === 'string' && row[field].trim()) && sourceFields.includes(field) && !binaryBound && <small>Legacy constant</small>}
+                {(typeof row[field] === 'number' || ['lower','upper'].includes(field) && typeof row[field] === 'string' && row[field].trim()) && sourceFields.includes(field) && !binaryBound && <small>Fixed value (from saved project)</small>}
                 {problem && <small className="configuration-error">{problem}</small>}
               </td>;
             })}
@@ -163,7 +163,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
         {(key !== 'objective' || !config.objective.length) &&
           <IconAction icon="plus" label={{ objective: 'Add objective', variables: 'Add decision variables', constraints: 'Add constraint' }[key]}
             disabled={Boolean(editor)} onClick={() => begin({ key, index: config[key].length, field: key === 'constraints' ? 'left' : 'ref' })}/>}
-        {key === 'variables' && config.variables.length > 0 && <p className="note">* Blank bounds are unbounded. Select a bound and press Delete to clear it.</p>}
+        {key === 'variables' && config.variables.length > 0 && <p className="note">Min and Max are optional. To remove a limit, select it and press Delete.</p>}
       </details>)}
       {!editor && !batch && canBatch && <IconAction icon="map" label="Remap selected references" onClick={startBatch}>Remap selected</IconAction>}
       {batch && <div className="configuration-confirm">
@@ -175,7 +175,7 @@ export default function Configuration({ config, sheets, editor, begin, select, s
       {editor && !editor.adding && sourceFields.includes(editor.field) &&
         <p className="note" role="status">Select a replacement in Data &amp; Model. Esc cancels.</p>}
       <div className="configuration-confirm">
-        <IconAction icon="play" label="Run Optimization" data-next-action={runReady || undefined} disabled={pending || Boolean(editor || batch)} onClick={run}/>
+        <IconAction icon="play" label="Run Optimization" data-next-action={runReady || undefined} disabled={pending || Boolean(editor || batch)} onClick={run}>Run Optimization</IconAction>
       </div>
     </div>
   </section>;
