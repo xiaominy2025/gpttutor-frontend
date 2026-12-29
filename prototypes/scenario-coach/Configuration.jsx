@@ -207,7 +207,7 @@ export default function Configuration({ project, resolve, inspect, editing, focu
     </details>
     <details open><summary>Objectives &amp; Outputs</summary>
       <div className="table-wrap"><table className="mapping-table compact-mapping" aria-label="Objectives and Outputs">
-        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" data-tooltip="Select the economic outcome that matters most to your decision.">Primary</th></tr></thead>
+        <thead><tr><th scope="col">Output label</th><th scope="col">Output Cell</th><th scope="col" className="objective-column" data-tooltip="Select the economic outcome that matters most to your decision.">Primary output</th></tr></thead>
         <tbody>{measure.map((item, i) => {
           const title = resolve(item.label) || '—';
           if (item.removed) return null;
@@ -226,17 +226,17 @@ export default function Configuration({ project, resolve, inspect, editing, focu
         })}</tbody>
       </table></div>
       {addRows('outputs')}
-      <label className="configuration-direction">Objective direction
-        <select aria-label="Objective direction" value={mapping.direction} disabled={Boolean(adding || preview)}
+      <label className="configuration-direction">Preferred outcome
+        <select aria-label="Preferred outcome" value={mapping.direction} disabled={Boolean(adding || preview)}
           onChange={(event) => change({ ...mapping, direction: event.target.value })}>
-          <option value="max">Maximize</option><option value="min">Minimize</option>
+          <option value="max">Higher is better</option><option value="min">Lower is better</option>
         </select>
       </label>
     </details>
     <div className="configuration-confirm">
       <span role="status">{project.confirmed ? 'Configuration confirmed' : incomplete || 'Configuration requires review'}</span>
       <IconAction data-independent-control icon="check" label="Confirm Configuration" data-confirmed={project.confirmed} disabled={!canCalculate || Boolean(preview)}
-        onClick={confirm}/>
+        data-tooltip="Confirm Configuration" onClick={confirm}>Confirm Configuration</IconAction>
     </div>
     </div>
   </section>;

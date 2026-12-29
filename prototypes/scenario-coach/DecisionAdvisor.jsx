@@ -84,7 +84,7 @@ export function ManagementPerspective({ insights, businessContext, onBusinessCon
           onChange={(event) => onBusinessContext(event.target.value)}/>
       </label>
       <IconAction type="submit" icon={pending ? 'loading' : 'sparkle'} label="Generate AI Advice"
-        aria-busy={pending} disabled={!canGenerate || !body || pending}/>
+        data-tooltip="Generate AI Advice" aria-busy={pending} disabled={!canGenerate || !body || pending}>Generate AI Advice</IconAction>
     </form>
     {!canGenerate && <p className="note">AI advice is unavailable in this release candidate.</p>}
     {pending && <span className="sr-only" role="status">Generating AI advice…</span>}

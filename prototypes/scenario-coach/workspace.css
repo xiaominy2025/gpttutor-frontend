@@ -500,3 +500,9 @@ main { max-width: 1440px; }
 [data-edit-primary]:enabled { background: #176B53; color: white; border-color: #176B53; }
 .scenario-icon-action[data-edit-primary]:enabled:hover { background: #11543f; }
 [data-edit-discard]:enabled { background: white; color: #9B3D38; border-color: #9B3D38; }
+
+.configuration-confirm { flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .perspective-form { grid-template-columns: minmax(0, 1fr); }
+  .perspective-form > .scenario-icon-action { justify-self: start; margin-top: 0; }
+}
