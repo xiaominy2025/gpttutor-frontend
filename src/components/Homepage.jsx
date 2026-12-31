@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import CoachArtwork from './CoachArtwork';
 import CoachLaunchControl from './CoachLaunchControl';
+import { CoachDemoButton, CoachDemoDialog } from './CoachDemo';
+import { coachDemos } from './coachDemos';
 import EngentHeader from '../shared/EngentHeader';
 import ReleaseBAccess from './ReleaseBAccess';
 import PlatformAccess from './PlatformAccess';
@@ -114,7 +116,7 @@ export default function Homepage() {
   </MarketingLayout>;
 }
 
-function ExploreCoach({ coach, sharedLaunch }) {
+function ExploreCoach({ coach, sharedLaunch, onWatch }) {
   return <article id={coach.id} className="engent-explore-coach" aria-labelledby={`${coach.id}-title`}>
     <header className="engent-coach-heading">
       <h2 id={`${coach.id}-title`}>{coach.name}</h2>
@@ -129,6 +131,11 @@ function ExploreCoach({ coach, sharedLaunch }) {
           <p>Systematic decision-making in action.</p>
           {Object.hasOwn(podcastCollections, coach.id) ? <Link className="engent-text-link" to={`/explore/${coach.id}/cases`} aria-label={`Explore Cases: ${coach.name}`}>Explore Cases</Link> : <span className="engent-status">Cases coming soon</span>}
         </section>
+        {coachDemos[coach.id] && <section>
+          <h3>Coach Demo</h3>
+          <p>{coachDemos[coach.id].benefit}</p>
+          <CoachDemoButton coach={coach} demo={coachDemos[coach.id]} onWatch={onWatch} />
+        </section>}
         <section>
           <h3>Meet Your Coach</h3>
           <Availability coach={coach} sharedLaunch={sharedLaunch} />
@@ -140,6 +147,7 @@ function ExploreCoach({ coach, sharedLaunch }) {
 
 export function ExplorePage() {
   const [sharedLaunch, setSharedLaunch] = useState(null);
+  const [activeDemo, setActiveDemo] = useState(null);
   return <MarketingLayout explore onSharedLaunch={setSharedLaunch}>
     <section className="engent-explore-hero"><div className="engent-wrap engent-section">
       <h1>Explore Decision Coaches</h1>
@@ -149,8 +157,9 @@ export function ExplorePage() {
     </div></section>
     {DecisionNavigator && <Suspense fallback={null}><DecisionNavigator /></Suspense>}
     <section className="engent-wrap engent-explore-list" aria-label="Decision coaches">
-      {coaches.map(coach => <ExploreCoach key={coach.id} coach={coach} sharedLaunch={sharedLaunch} />)}
+      {coaches.map(coach => <ExploreCoach key={coach.id} coach={coach} sharedLaunch={sharedLaunch} onWatch={(demo,trigger)=>setActiveDemo({demo,trigger})} />)}
     </section>
+    {activeDemo && <CoachDemoDialog demo={activeDemo.demo} trigger={activeDemo.trigger} onDismiss={()=>setActiveDemo(null)} />}
   </MarketingLayout>;
 }
 

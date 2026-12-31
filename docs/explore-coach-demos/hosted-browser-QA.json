@@ -1,0 +1,227 @@
+[
+  {
+    "width": 1440,
+    "initialDemoMediaRequests": 0,
+    "coaches": [
+      {
+        "id": "process",
+        "duration": 112.366667,
+        "playPauseSeek": true,
+        "fullscreen": true,
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/process/",
+        "podcast": "/explore/process/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "forecast",
+        "duration": 124.24,
+        "playPauseSeek": true,
+        "fullscreen": true,
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/forecasting/",
+        "podcast": "/explore/forecast/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "scenario",
+        "duration": 145.133333,
+        "playPauseSeek": true,
+        "fullscreen": true,
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/scenario-analysis/",
+        "podcast": "/explore/scenario/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "tree",
+        "duration": 136.533333,
+        "playPauseSeek": true,
+        "fullscreen": true,
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "https://decisiontree.engentlabs.com/",
+        "podcast": "/explore/tree/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "simulation",
+        "duration": 151.166667,
+        "playPauseSeek": true,
+        "fullscreen": true,
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/simulation/",
+        "podcast": "/explore/simulation/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "optimization",
+        "duration": 136.866009,
+        "playPauseSeek": true,
+        "fullscreen": true,
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/optimization/",
+        "podcast": "/explore/optimization/cases",
+        "animationButton": "Pause"
+      }
+    ],
+    "podcastNavigation": true,
+    "navigatorDialog": true,
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "initialDemoMediaRequests": 0,
+    "coaches": [
+      {
+        "id": "process",
+        "duration": 112.366667,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/process/",
+        "podcast": "/explore/process/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "forecast",
+        "duration": 124.24,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/forecasting/",
+        "podcast": "/explore/forecast/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "scenario",
+        "duration": 145.133333,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/scenario-analysis/",
+        "podcast": "/explore/scenario/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "tree",
+        "duration": 136.533333,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "https://decisiontree.engentlabs.com/",
+        "podcast": "/explore/tree/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "simulation",
+        "duration": 151.166667,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/simulation/",
+        "podcast": "/explore/simulation/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "optimization",
+        "duration": 136.866009,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/optimization/",
+        "podcast": "/explore/optimization/cases",
+        "animationButton": "Pause"
+      }
+    ],
+    "podcastNavigation": true,
+    "navigatorDialog": true,
+    "pageErrors": []
+  },
+  {
+    "width": 320,
+    "initialDemoMediaRequests": 0,
+    "coaches": [
+      {
+        "id": "process",
+        "duration": 112.366667,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/process/",
+        "podcast": "/explore/process/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "forecast",
+        "duration": 124.24,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/forecasting/",
+        "podcast": "/explore/forecast/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "scenario",
+        "duration": 145.133333,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/scenario-analysis/",
+        "podcast": "/explore/scenario/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "tree",
+        "duration": 136.533333,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "https://decisiontree.engentlabs.com/",
+        "podcast": "/explore/tree/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "simulation",
+        "duration": 151.166667,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/simulation/",
+        "podcast": "/explore/simulation/cases",
+        "animationButton": "Pause"
+      },
+      {
+        "id": "optimization",
+        "duration": 136.866009,
+        "playPauseSeek": true,
+        "fullscreen": "native control present; desktop verified separately",
+        "keyboardFocusEscapeReturn": true,
+        "noDuplicateCaptions": true,
+        "launch": "/optimization/",
+        "podcast": "/explore/optimization/cases",
+        "animationButton": "Pause"
+      }
+    ],
+    "podcastNavigation": true,
+    "navigatorDialog": true,
+    "pageErrors": []
+  }
+]
