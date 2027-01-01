@@ -5,6 +5,7 @@ import PlaybackIcon from './PlaybackIcon';
 import AnimationPlaybackIcon from './AnimationPlaybackIcon';
 import { coaches } from './coaches';
 import poster from '../assets/coach-intro-poster.svg';
+import { useCardPlayback } from './cardPlayback';
 
 const sceneSeconds = 9.6;
 const duration = Number((coaches.length * sceneSeconds).toFixed(1));
@@ -30,7 +31,7 @@ function Workspace({ coach, progress, opacity = 1 }) {
   );
 }
 
-export default function CoachIntro({ coach, thumbnail, autoplay = false }) {
+function IntroductionPlayer({ coach, thumbnail, autoplay = false }) {
   const stage = useRef(null);
   const started = useRef(false);
   const scenes = coach ? [coach] : coaches;
@@ -122,4 +123,27 @@ export default function CoachIntro({ coach, thumbnail, autoplay = false }) {
       </section>}
     </div>
   );
+}
+
+function CoachIllustration({coach,thumbnail}) {
+  const stage=useRef(null),motion=useCardPlayback(stage,sceneSeconds);
+  const atStart=!motion.started;
+  const ended=motion.elapsed>=sceneSeconds;
+  const action=motion.playing?'Pause illustration':ended?'Replay illustration':motion.started?'Resume illustration':'Play illustration';
+  return <div className="coach-player">
+    <div className="coach-stage" ref={stage} data-animation={coach.id} data-playing={motion.playing} data-ended={ended}>
+      <div className="coach-media-visual" aria-hidden="true">
+        {atStart?<div className="coach-thumbnail">{thumbnail}</div>:<Workspace coach={coach} progress={clamp(motion.elapsed/sceneSeconds/.87)} />}
+      </div>
+      <button type="button" className="coach-overlay engent-animation-control" aria-describedby={`${coach.id}-media-description`} aria-label={action} onClick={motion.toggle}>
+        <AnimationPlaybackIcon playing={motion.playing} ended={ended}/>
+      </button>
+    </div>
+    {!atStart&&<div className="coach-controls"><MediaProgress label="Demo position" aria-valuetext={`${Math.floor(motion.elapsed)} seconds, ${coach.name}`} total={sceneSeconds} elapsed={motion.elapsed} onChange={event=>motion.seek(Number(event.target.value))}/><span className="coach-time">{Math.floor(motion.elapsed)}s / {Math.round(sceneSeconds)}s</span></div>}
+    <p className="sr-only" id={`${coach.id}-media-description`}>{coach.demo} {coach.judgment}</p>
+  </div>;
+}
+
+export default function CoachIntro(props) {
+  return props.coach?<CoachIllustration {...props}/>:<IntroductionPlayer {...props}/>;
 }

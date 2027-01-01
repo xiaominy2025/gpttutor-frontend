@@ -1,0 +1,172 @@
+[
+  {
+    "width": 1440,
+    "cartoons": [
+      {
+        "id": "navigator",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "process",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "forecast",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "scenario",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "tree",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "simulation",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "optimization",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      }
+    ],
+    "demos": [
+      {
+        "id": "process",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "forecast",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "scenario",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "tree",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "simulation",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "optimization",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      }
+    ],
+    "pauseOffscreenResume": true,
+    "visibilityFixture": true,
+    "maxConcurrent": 1,
+    "pageErrors": [],
+    "reducedMotionAllSeven": true,
+    "blockedAutoplayNativeFallback": true,
+    "rapidNavigation": true
+  },
+  {
+    "width": 390,
+    "cartoons": [
+      {
+        "id": "navigator",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "process",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "forecast",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "scenario",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "tree",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "simulation",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      },
+      {
+        "id": "optimization",
+        "autoCompleted": true,
+        "scrollDoesNotReplay": true
+      }
+    ],
+    "demos": [
+      {
+        "id": "process",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "forecast",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "scenario",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "tree",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "simulation",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      },
+      {
+        "id": "optimization",
+        "defaultPlayWithSound": true,
+        "seekPauseCloseFocus": true,
+        "mediaUnchanged": true
+      }
+    ],
+    "pauseOffscreenResume": true,
+    "visibilityFixture": true,
+    "maxConcurrent": 1,
+    "pageErrors": [],
+    "reducedMotionAllSeven": true,
+    "blockedAutoplayNativeFallback": true,
+    "rapidNavigation": true
+  }
+]
