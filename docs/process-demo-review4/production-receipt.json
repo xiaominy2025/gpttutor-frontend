@@ -1,0 +1,295 @@
+{
+  "completedAt": "2027-01-01T17:10:07.092487+00:00",
+  "productionExploreURL": "https://www.engentlabs.com/explore#process",
+  "videoURL": "https://www.engentlabs.com/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.mp4",
+  "posterURL": "https://www.engentlabs.com/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.jpg",
+  "transcriptURL": "https://www.engentlabs.com/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.html",
+  "source": "ca6456fe9e9ed006b89ac2c00c044fbccb4106ef",
+  "release": "process-demo-review4-ca6456f-20270101",
+  "pr": 37,
+  "publication": {
+    "VersionId": "MeUQrvcfvwTY35T2izEB7fNiePqR9u6k",
+    "ETag": "\"b839399feb7d8dd3e35c7a8102fcd00f\"",
+    "Metadata": {
+      "sha256": "611b96882f5ffa298170ef5f0b852223f80f2e2437f8976e38c5881b5487632d",
+      "engent-release-id": "process-demo-review4-ca6456f-20270101",
+      "source": "ca6456fe9e9ed006b89ac2c00c044fbccb4106ef",
+      "engent-write-id": "b2e778a7-9e1a-42b2-8592-568c5fe9c524"
+    }
+  },
+  "invalidation": {
+    "id": "I9FLZL88Q55QTEPAPSZAGFM1E5",
+    "paths": [
+      "/",
+      "/index.html",
+      "/explore",
+      "/explore/*",
+      "/engent-release-a/",
+      "/engent-release-a/index.html"
+    ],
+    "status": "Completed"
+  },
+  "assets": [
+    {
+      "path": "assets/DecisionNavigator-Bu785fs4.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/DecisionNavigator-Bu785fs4.js",
+      "sha256": "dfe036f491fb54e38cfbd39815bd269b152c0feb872fc455380d36e6e22f7642",
+      "version": "ZmJrsyL3yPG7S3lXBmA4ETegZ4x_hVQe",
+      "reused": false
+    },
+    {
+      "path": "assets/index-BF9JHUaw.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/index-BF9JHUaw.js",
+      "sha256": "22529a3135b6e44f378b274189cdc8303e2570fe1f5ed6b95b315ca05de2093b",
+      "version": "ZxbFpgkj2M4OpgG8SOlUqEvVWkVFDKXm",
+      "reused": false
+    },
+    {
+      "path": "assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.mp4",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.mp4",
+      "sha256": "3b44e2e46a3d698c4b4de4b8838b571ffd1c5aa54c23926d0e1d0f062fa8831f",
+      "version": "9YbnUipLviEZxDRdsChErdGHUdMd66Yg",
+      "reused": false
+    },
+    {
+      "path": "assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.jpg",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.jpg",
+      "sha256": "de3d34c89936e845a3ac2bbbd43796db2ac991904f22bc980ecdb840427bdd2a",
+      "version": "R_EkBMlmR4zTI2xJh4aCA14xW2DGwm_d",
+      "reused": false
+    },
+    {
+      "path": "assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.html",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.html",
+      "sha256": "81089d3c3f8567816ef2fa64871bf959b7041026256ababb2825991545775981",
+      "version": "14WV1NhKTEHRZ7lcxFd1CmFKXOj4w1Jp",
+      "reused": false
+    }
+  ],
+  "publicVerification": {
+    "verifiedAt": "2027-01-01T17:08:35.853963+00:00",
+    "passed": true,
+    "files": [
+      {
+        "path": "assets/DecisionNavigator-Bu785fs4.js",
+        "sha256": "dfe036f491fb54e38cfbd39815bd269b152c0feb872fc455380d36e6e22f7642",
+        "bytes": 11252,
+        "contentType": "application/javascript",
+        "cacheControl": "public,max-age=31536000,immutable"
+      },
+      {
+        "path": "assets/index-BF9JHUaw.js",
+        "sha256": "22529a3135b6e44f378b274189cdc8303e2570fe1f5ed6b95b315ca05de2093b",
+        "bytes": 458317,
+        "contentType": "application/javascript",
+        "cacheControl": "public,max-age=31536000,immutable"
+      },
+      {
+        "path": "assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.mp4",
+        "sha256": "3b44e2e46a3d698c4b4de4b8838b571ffd1c5aa54c23926d0e1d0f062fa8831f",
+        "bytes": 7768054,
+        "contentType": "video/mp4",
+        "cacheControl": "public,max-age=31536000,immutable",
+        "range206": true,
+        "rangeContent": "bytes 0-1023/7768054"
+      },
+      {
+        "path": "assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.jpg",
+        "sha256": "de3d34c89936e845a3ac2bbbd43796db2ac991904f22bc980ecdb840427bdd2a",
+        "bytes": 72025,
+        "contentType": "image/jpeg",
+        "cacheControl": "public,max-age=31536000,immutable"
+      },
+      {
+        "path": "assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.html",
+        "sha256": "81089d3c3f8567816ef2fa64871bf959b7041026256ababb2825991545775981",
+        "bytes": 3551,
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": "public,max-age=31536000,immutable"
+      },
+      {
+        "path": "/",
+        "sha256": "611b96882f5ffa298170ef5f0b852223f80f2e2437f8976e38c5881b5487632d",
+        "contentType": "text/html; charset=utf-8",
+        "csp": null,
+        "referrerPolicy": null
+      },
+      {
+        "path": "/explore",
+        "sha256": "611b96882f5ffa298170ef5f0b852223f80f2e2437f8976e38c5881b5487632d",
+        "contentType": "text/html; charset=utf-8",
+        "csp": null,
+        "referrerPolicy": null
+      },
+      {
+        "path": "/engent-release-a/index.html",
+        "sha256": "611b96882f5ffa298170ef5f0b852223f80f2e2437f8976e38c5881b5487632d",
+        "contentType": "text/html; charset=utf-8",
+        "csp": null,
+        "referrerPolicy": null
+      }
+    ]
+  },
+  "otherFiveVerification": {
+    "passed": true,
+    "files": [
+      {
+        "path": "assets/coach-demos/review2-20261231/scenario-e277ebb4c598.mp4",
+        "sha256": "e277ebb4c5987ff3584b94f40fcf07cbc3376b5773c5be652a77d879cfc49136",
+        "VersionId": "FzoH_b.QSeKoTa0F2LekhLhRwBRWHz72",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/scenario-e277ebb4c598.jpg",
+        "sha256": "ad419c82a1544f17b337bc8cf8efce830b326316509b47b42332950e77a4ba15",
+        "VersionId": "QFSihKKAmEdZ0i1ZU16f_aPKEROT2Y5o",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/scenario-e277ebb4c598.html",
+        "sha256": "912fec390526b01f560ae0040f2b257379b6730724bd67ecf93513f0a01a4bd5",
+        "VersionId": "QYenLSa3JRbuTZtpXLDVCN2q5LWNu0os",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/decision-tree-153c1fc4ee3c.mp4",
+        "sha256": "153c1fc4ee3c4ff5a89c5a59fbfebacfad35a5c8a0cda0f9d13a7db6e0a2f6e4",
+        "VersionId": "WdkcPDaspI6HhCsy46zhNiqqiYF3Lndj",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/decision-tree-153c1fc4ee3c.jpg",
+        "sha256": "12b8764fc99188e6ac98a01058af9befe982a2b74f895527b45923a6e8b475d0",
+        "VersionId": "J6ow_QFjiwzvzoBTW8Opmr0K6Gf9m5eS",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/decision-tree-153c1fc4ee3c.html",
+        "sha256": "00c8f578c4a7a14806c359aa0dcd35c0f6ba6cf7a8ce360a52eab00d2c6f74ac",
+        "VersionId": "iqJxvFrPpeYU1wcL22vlgobTMnxvlG5i",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/simulation-7e8ab146878c.mp4",
+        "sha256": "7e8ab146878c6c7bb400da3059d58a6d96e490be3bc86383698b438ca58db520",
+        "VersionId": "ssP7qOs.xotqRS0C_bcKooOTEgRGOGSg",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/simulation-7e8ab146878c.jpg",
+        "sha256": "31b8c97f6c008a197ee25f4f321b70ce19e941ca632537936c45c9c788385e4c",
+        "VersionId": "TIozrhnOGtbX59eSaJmSj8Cm3PcMTUyR",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/simulation-7e8ab146878c.html",
+        "sha256": "a13776c3317acb4721a71f6bc8cab951e0a43b0536fa068b1a25ab335d5fb29b",
+        "VersionId": "wzxdw_06AqJ_1lxxhU2xVqjTlUukSC95",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/forecasting-f8ac616a5503.mp4",
+        "sha256": "f8ac616a5503c6a2c7c755686a446853ba7fd8de9930640c4094c041c7a87082",
+        "VersionId": "IWxTec9orbKtjuFvztmqvD9GQIwcD5jK",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/forecasting-f8ac616a5503.jpg",
+        "sha256": "6296edb6d35dd782874b8656232e9c8bdb1296745b77874206903514f2a59f4d",
+        "VersionId": "DmVCVeu_wVlAJFm2RJS93h4ADIhvxC5d",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/forecasting-f8ac616a5503.html",
+        "sha256": "4b84082e485b74d23f7c517291c305ea68a65a4416be01fb371ab1e6799da918",
+        "VersionId": "nFqc1e64FHqwkwwnNZlbJgL.5iaqCVOw",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/optimization-f39f84d7646f.mp4",
+        "sha256": "f39f84d7646f4559b3abce49b8765286728ae0f16c014d2cd86217c3f8783ce1",
+        "VersionId": "jU088q4q9wbW0RnamrZa1ED8op_h2NeA",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/optimization-f39f84d7646f.jpg",
+        "sha256": "323d1e6e648b4f8831f6b82213c7893cd5f6906dd504c4ef420811430a2dd6ae",
+        "VersionId": "X6C38GRnzbWR7craEdrzGk7iuX2gCVbT",
+        "unchanged": true
+      },
+      {
+        "path": "assets/coach-demos/review2-20261231/optimization-f39f84d7646f.html",
+        "sha256": "9854a6738f8196e5dded990347c7f4366e9e75284a55f5a16ee9ca486255a007",
+        "VersionId": "yKuYeEE_5XVkzWb9uu9fm5tTQnsVqEYM",
+        "unchanged": true
+      }
+    ]
+  },
+  "rollback": {
+    "VersionId": "vq52g6dK2Mct55i0xb5axvSgXhlRYFIS",
+    "ETag": "\"aeeac004491f6252e5205ab2d713bf37\"",
+    "Metadata": {
+      "sha256": "46892890a2ec27396c1f1f00c9fd9b44a326bf08df9641a3d4404d142f03d1ce",
+      "engent-release-id": "explore-coach-demos-dd00895-20261231",
+      "source": "dd008951e0a06a1c3e5780641b6d759e158ef65e",
+      "engent-write-id": "117f9619-89e0-463c-a351-098dc1a9e6c6"
+    },
+    "ContentType": "text/html; charset=utf-8",
+    "CacheControl": "no-cache,max-age=0,must-revalidate",
+    "ServerSideEncryption": "AES256"
+  },
+  "rollbackSHA256": "46892890a2ec27396c1f1f00c9fd9b44a326bf08df9641a3d4404d142f03d1ce",
+  "protectedRuntimeVersions": {
+    "decisionnavigator-prod-api": {
+      "version": "8",
+      "revision": "40eaa894-457e-4658-b558-33a143b5001d"
+    },
+    "forecasting-prod-api": {
+      "version": "6",
+      "revision": "e6afd94e-4939-4e6f-8e29-c6dd988784a5"
+    },
+    "scenario-prod-api": {
+      "version": "6",
+      "revision": "919f1d53-fdbd-48e2-803f-9c09821602a9"
+    },
+    "simulation-prod-api": {
+      "version": "11",
+      "revision": "01199239-b6d4-41db-9bd2-e6b781f45ca5"
+    },
+    "optimization-prod-api": {
+      "version": "5",
+      "revision": "606bf0f0-eb8f-49f4-834b-7b22d64599bc"
+    },
+    "decisionprocess-prod-api": {
+      "version": "3",
+      "revision": "0522322a-acb7-4ea7-b652-38482ea26e78"
+    },
+    "decisiontree-prod-api": {
+      "version": "7",
+      "revision": "888f02e0-0453-46f4-81da-f702f500873f"
+    },
+    "engent-platform-prod-api": {
+      "version": "6",
+      "revision": "d3303507-b0c2-48bd-93d8-bdd08a33bd4e"
+    }
+  },
+  "master": {
+    "suspended": {
+      "BOOL": false
+    },
+    "revision": {
+      "N": "1"
+    }
+  },
+  "distributionETag": "E938OIMKVM3WD",
+  "sourceChangeOnlyProcessMetadata": true,
+  "CSSAndSharedPlayerUnchanged": true,
+  "newVoiceCalls": 0,
+  "videoReencoding": false,
+  "newInfrastructure": 0,
+  "rollbackNeeded": false,
+  "limitations": [
+    "Headless Chrome desktop/mobile viewports, not physical mobile/Safari or screen-reader acceptance.",
+    "Guest Home/Explore entry used; no new sign-in, paid AI or unchanged analytical regression."
+  ]
+}

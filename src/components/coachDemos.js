@@ -48,10 +48,10 @@ export const coachDemos = {
   "process": {
     "name": "Decision Process Coach",
     "benefit": "Structure complex decisions",
-    "durationLabel": "1:52",
-    "durationSeconds": 112.366667,
-    "src": "/engent-release-a/assets/coach-demos/review2-20261231/process-374c866a547f.mp4",
-    "poster": "/engent-release-a/assets/coach-demos/review2-20261231/process-374c866a547f.jpg",
-    "transcript": "/engent-release-a/assets/coach-demos/review2-20261231/process-374c866a547f.html"
+    "durationLabel": "3:07",
+    "durationSeconds": 187.333333,
+    "src": "/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.mp4",
+    "poster": "/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.jpg",
+    "transcript": "/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.html"
   }
 };
