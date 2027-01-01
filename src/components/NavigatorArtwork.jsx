@@ -1,5 +1,6 @@
-import React, {useId, useState} from 'react';
+import React, {useId, useRef} from 'react';
 import AnimationPlaybackIcon from './AnimationPlaybackIcon';
+import { useCardPlayback } from './cardPlayback';
 
 const outlines = [
  'M-10 1C-11-4-7-10-1-10C4-11 9-7 10-2C12 4 7 10 2 10C-5 12-10 7-10 1Z',
@@ -33,9 +34,9 @@ const clusters = [
 
 export default function NavigatorArtwork() {
  const titleId=useId();
- const [paused,setPaused]=useState(false);
- return <div className="navigator-art" data-paused={paused}>
-  <svg viewBox="0 0 420 170" role="img" aria-labelledby={titleId}>
+ const stage=useRef(null),motion=useCardPlayback(stage,6.8),ended=motion.elapsed>=6.8;
+ return <div ref={stage} className="navigator-art" data-animation="navigator" data-playing={motion.playing} data-ended={ended} data-started={motion.started} data-reduced={motion.reduced}>
+  <svg key={motion.runId} viewBox="0 0 420 170" role="img" aria-labelledby={titleId}>
    <title id={titleId}>Scattered watercolor marks gather into Objectives, Analysis, and Human Judgment.</title>
    {clusters.map(({label,ink,paint,labelX,labelY,marks})=><g key={label}>
     {marks.map(([x,y,groupX,groupY,scale,tilt],index)=>{
@@ -53,9 +54,9 @@ export default function NavigatorArtwork() {
     <text className="navigator-art-label" x={labelX} y={labelY} fill={ink} textAnchor="middle">{label}</text>
    </g>)}
   </svg>
-  <button type="button" className="navigator-art-playback engent-animation-control" onClick={()=>setPaused(value=>!value)}
-   aria-label={paused?'Play illustration':'Pause illustration'}>
-   <AnimationPlaybackIcon playing={!paused} />
+  <button type="button" className="navigator-art-playback engent-animation-control" onClick={motion.toggle}
+   aria-label={motion.playing?'Pause illustration':ended?'Replay illustration':motion.started?'Resume illustration':'Play illustration'}>
+   <AnimationPlaybackIcon playing={motion.playing} ended={ended} />
   </button>
  </div>;
 }
