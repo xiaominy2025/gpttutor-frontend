@@ -34,7 +34,7 @@ export function CoachDemoDialog({ demo, trigger, onDismiss }) {
   function close(){video.current?.pause();dialog.current.close();}
   function playManually(){
     const media=video.current;if(!media)return;
-    if(media.error)media.load();
+    if(media.error||mediaError)media.load();
     setMediaError(false);setLoading(true);
     // A fresh, explicit gesture for browsers/in-app players that refuse the initial attempt.
     try{media.play()?.catch(()=>{setLoading(false);setAutoplayBlocked(true);});}
@@ -54,7 +54,7 @@ export function CoachDemoDialog({ demo, trigger, onDismiss }) {
     <p id="engent-demo-summary">{demo.benefit}<span>{demo.durationLabel} · English captions included</span></p>
     {autoplayBlocked&&<p className="engent-demo-play-notice" role="status">Playback did not start automatically. Press Play in the video controls.</p>}
     <div className="engent-demo-video"><video ref={video} controls playsInline preload="none" poster={demo.poster} tabIndex={0} onPlay={()=>setAutoplayBlocked(false)} onPlaying={()=>{setPlaying(true);setLoading(false);setMediaError(false);}} onPause={()=>setPlaying(false)} onLoadedData={()=>setLoading(false)} onWaiting={()=>setLoading(true)} onError={()=>{setMediaError(true);setLoading(false);setPlaying(false);}} aria-label={`${demo.name} demonstration`}>
-      <source src={demo.src} type="video/mp4" />Your browser does not support this video. Please use the transcript below.
+      <source src={demo.src} type="video/mp4" onError={()=>{setMediaError(true);setLoading(false);setPlaying(false);}} />Your browser does not support this video. Please use the transcript below.
     </video></div>
     {demo.recoveryControls&&<section className="engent-demo-recovery" aria-label="Video playback options">
       {mediaError?<p role="status">The video could not load in this player. Try Play video or open the video directly.</p>:loading&&!autoplayBlocked?<p role="status">Loading video…</p>:null}
