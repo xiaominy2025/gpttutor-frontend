@@ -46,6 +46,7 @@ export const coachDemos = {
     "transcript": "/engent-release-a/assets/coach-demos/review2-20261231/optimization-f39f84d7646f.html"
   },
   "process": {
+    "recoveryControls": true,
     "name": "Decision Process Coach",
     "benefit": "Structure complex decisions",
     "durationLabel": "3:07",

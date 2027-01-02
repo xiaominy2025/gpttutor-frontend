@@ -15,6 +15,7 @@ export function CoachDemoButton({ coach, demo, onWatch }) {
 export function CoachDemoDialog({ demo, trigger, onDismiss }) {
   const dialog=useRef(null),video=useRef(null),closeButton=useRef(null),transcript=useRef(null);
   const [autoplayBlocked,setAutoplayBlocked]=useState(false);
+  const [playing,setPlaying]=useState(false),[loading,setLoading]=useState(true),[mediaError,setMediaError]=useState(false);
   useEffect(()=>{
     const previousOverflow=document.body.style.overflow;
     document.body.style.overflow='hidden';
@@ -31,6 +32,14 @@ export function CoachDemoDialog({ demo, trigger, onDismiss }) {
     };
   },[trigger]);
   function close(){video.current?.pause();dialog.current.close();}
+  function playManually(){
+    const media=video.current;if(!media)return;
+    if(media.error||mediaError)media.load();
+    setMediaError(false);setLoading(true);
+    // A fresh, explicit gesture for browsers/in-app players that refuse the initial attempt.
+    try{media.play()?.catch(()=>{setLoading(false);setAutoplayBlocked(true);});}
+    catch{setLoading(false);setAutoplayBlocked(true);}
+  }
   function containFocus(event){
     if(event.key!=='Tab')return;
     if(event.shiftKey&&document.activeElement===closeButton.current){event.preventDefault();transcript.current.focus();}
@@ -44,9 +53,13 @@ export function CoachDemoDialog({ demo, trigger, onDismiss }) {
     </header>
     <p id="engent-demo-summary">{demo.benefit}<span>{demo.durationLabel} · English captions included</span></p>
     {autoplayBlocked&&<p className="engent-demo-play-notice" role="status">Playback did not start automatically. Press Play in the video controls.</p>}
-    <div className="engent-demo-video"><video ref={video} controls playsInline preload="none" poster={demo.poster} tabIndex={0} onPlay={()=>setAutoplayBlocked(false)} aria-label={`${demo.name} demonstration`}>
-      <source src={demo.src} type="video/mp4" />Your browser does not support this video. Please use the transcript below.
+    <div className="engent-demo-video"><video ref={video} controls playsInline preload="none" poster={demo.poster} tabIndex={0} onPlay={()=>setAutoplayBlocked(false)} onPlaying={()=>{setPlaying(true);setLoading(false);setMediaError(false);}} onPause={()=>setPlaying(false)} onLoadedData={()=>setLoading(false)} onWaiting={()=>setLoading(true)} onError={()=>{setMediaError(true);setLoading(false);setPlaying(false);}} aria-label={`${demo.name} demonstration`}>
+      <source src={demo.src} type="video/mp4" onError={()=>{setMediaError(true);setLoading(false);setPlaying(false);}} />Your browser does not support this video. Please use the transcript below.
     </video></div>
+    {demo.recoveryControls&&<section className="engent-demo-recovery" aria-label="Video playback options">
+      {mediaError?<p role="status">The video could not load in this player. Try Play video or open the video directly.</p>:loading&&!autoplayBlocked?<p role="status">Loading video…</p>:null}
+      <div>{!playing&&<button type="button" onClick={playManually}>Play video</button>}<a href={demo.src} target="_blank" rel="noopener">Open video directly<span className="sr-only"> (opens a new tab)</span></a></div>
+    </section>}
     <footer><span>Watch at your own pace. Your place on Explore is preserved.</span><a ref={transcript} href={demo.transcript} target="_blank" rel="noopener">Read transcript<span className="sr-only"> (opens a new tab)</span></a></footer>
   </dialog>;
 }
