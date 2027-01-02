@@ -1,0 +1,182 @@
+{
+  "completedAt": "2027-01-01T17:52:05.684103+00:00",
+  "url": "https://www.engentlabs.com/explore",
+  "source": "4f51d8a2b2c1da1eb1cc8f37bde07b7ca12e90c7",
+  "pr": 38,
+  "release": "explore-playback-4f51d8a-20270101",
+  "html": {
+    "VersionId": "p1b_FaWb8noT7OuJ_2Wbdey2y4yLilQI",
+    "ETag": "\"9d6915bdc0c4677781acc25c0eb8acec\"",
+    "Metadata": {
+      "sha256": "2f29565a4319725eff75b83be1b2551a9c2bf0d7ff7ed7bbe79f3bac5a56b9f6",
+      "engent-release-id": "explore-playback-4f51d8a-20270101",
+      "source": "4f51d8a2b2c1da1eb1cc8f37bde07b7ca12e90c7",
+      "engent-write-id": "8afb8b84-d346-4f10-984d-5f7b3beb41fd"
+    }
+  },
+  "assets": [
+    {
+      "path": "assets/DecisionNavigator-CXfwi3nJ.css",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/DecisionNavigator-CXfwi3nJ.css",
+      "sha256": "064d1ba80e8cd6027f53ec297718cb05b5da6b5cfacb14664f4c321484cb3462",
+      "version": "TlZSCtxLU4ZtGn5cTkL8pU6EY.tFmMui",
+      "reused": false
+    },
+    {
+      "path": "assets/DecisionNavigator-DEWda9lU.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/DecisionNavigator-DEWda9lU.js",
+      "sha256": "520f74d45dccd2ee4fcedf69a79c38cf4c6a164288d1a854d366d170cb72819d",
+      "version": "XhFz_4ovAn1Ra3kNB5j99ShlpW93oxhR",
+      "reused": false
+    },
+    {
+      "path": "assets/index-C5JSv9AI.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/index-C5JSv9AI.js",
+      "sha256": "aa539496b821a2bb40c70d4ba6d030e546af608f2616379f234922ae02236c17",
+      "version": "XfsiF1ScUMmPtbzWPIOM5ehfZXzgGBSf",
+      "reused": false
+    },
+    {
+      "path": "assets/index-CcxM7NT1.css",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/index-CcxM7NT1.css",
+      "sha256": "7e0df55d055e1f1c1bb1754e22691e03530cc8aad57fc3053e418191b1d79833",
+      "version": "tOEWdbkvdgtQ.w8UghPmotkdUB0djpIe",
+      "reused": false
+    }
+  ],
+  "invalidation": {
+    "id": "I9NASY73ZIADYPWOH4E0XG8VK1",
+    "paths": [
+      "/",
+      "/index.html",
+      "/explore",
+      "/explore/*",
+      "/engent-release-a/",
+      "/engent-release-a/index.html"
+    ],
+    "status": "Completed"
+  },
+  "rollback": {
+    "bucket": "engentlabs-frontend",
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/index.html",
+    "baseline": {
+      "VersionId": "MeUQrvcfvwTY35T2izEB7fNiePqR9u6k",
+      "ETag": "\"b839399feb7d8dd3e35c7a8102fcd00f\"",
+      "Metadata": {
+        "sha256": "611b96882f5ffa298170ef5f0b852223f80f2e2437f8976e38c5881b5487632d",
+        "engent-release-id": "process-demo-review4-ca6456f-20270101",
+        "source": "ca6456fe9e9ed006b89ac2c00c044fbccb4106ef",
+        "engent-write-id": "b2e778a7-9e1a-42b2-8592-568c5fe9c524"
+      },
+      "ContentType": "text/html; charset=utf-8",
+      "CacheControl": "no-cache,max-age=0,must-revalidate",
+      "ServerSideEncryption": "AES256"
+    },
+    "sha256": "611b96882f5ffa298170ef5f0b852223f80f2e2437f8976e38c5881b5487632d",
+    "source": "ca6456fe9e9ed006b89ac2c00c044fbccb4106ef",
+    "oldAssetsRetained": true
+  },
+  "protectedAliases": {
+    "decisionnavigator-prod-api": {
+      "version": "8",
+      "revisionId": "40eaa894-457e-4658-b558-33a143b5001d"
+    },
+    "forecasting-prod-api": {
+      "version": "6",
+      "revisionId": "e6afd94e-4939-4e6f-8e29-c6dd988784a5"
+    },
+    "scenario-prod-api": {
+      "version": "6",
+      "revisionId": "919f1d53-fdbd-48e2-803f-9c09821602a9"
+    },
+    "simulation-prod-api": {
+      "version": "11",
+      "revisionId": "01199239-b6d4-41db-9bd2-e6b781f45ca5"
+    },
+    "optimization-prod-api": {
+      "version": "5",
+      "revisionId": "606bf0f0-eb8f-49f4-834b-7b22d64599bc"
+    },
+    "decisionprocess-prod-api": {
+      "version": "3",
+      "revisionId": "0522322a-acb7-4ea7-b652-38482ea26e78"
+    },
+    "decisiontree-prod-api": {
+      "version": "7",
+      "revisionId": "888f02e0-0453-46f4-81da-f702f500873f"
+    },
+    "engent-platform-prod-api": {
+      "version": "6",
+      "revisionId": "d3303507-b0c2-48bd-93d8-bdd08a33bd4e"
+    }
+  },
+  "protectedCoachHtml": {
+    "forecasting": {
+      "VersionId": "eMrFTB8HPhDoJBwE52Mhg_z1KF3n.Lsl",
+      "ETag": "\"2f9b795c4dd0a56ca7afc7fbd7ea0df8\"",
+      "Metadata": {
+        "release-owner": "homepage-platform",
+        "sha256": "f28d22482f1e23a4c5168385d3561772e831dee910cbcd5670c8031ee85ba3bc",
+        "engent-release-id": "ui-final-forecasting-72c71e8",
+        "source": "72c71e872408e143228f122c7568291abd902250",
+        "engent-write-id": "ea4d791e-a33c-44a6-8986-5a6858c270dd"
+      }
+    },
+    "scenario-analysis": {
+      "VersionId": "rRM59cAdyyNcM4uM4TEiaw.IOqu5trRs",
+      "ETag": "\"b99f003478b42c8f93d17f5cdbe98128\"",
+      "Metadata": {
+        "release-owner": "homepage-platform",
+        "sha256": "56de901301392b57b7f53109318dd1a4569fbe18de0c403942722efcc2f924fe",
+        "engent-release-id": "ui-final-scenario-analysis-2f02d51",
+        "source": "2f02d51cc5a3065721326238538744a11bdafd08",
+        "engent-write-id": "25df9e94-5d60-493c-8fa2-26bc6e77ccc1"
+      }
+    },
+    "simulation": {
+      "VersionId": "RvqZJuivr8woZCV2ij1GND6cW7O7875y",
+      "ETag": "\"2bad598b38870a9e4dee32148a2ff6ec\"",
+      "Metadata": {
+        "release-owner": "homepage-platform",
+        "sha256": "f3d7a6d6ebf682e13fd24d247f07ba7a7edea08e99fa9d2aa2d89f5be31ad33f",
+        "engent-release-id": "ui-final-simulation-72ab9e8",
+        "source": "72ab9e84ea2121a3d426bda8f814eebac22a3cbe",
+        "engent-write-id": "ffd25318-e7a5-4fef-a894-6dc8f9c183e5"
+      }
+    },
+    "optimization": {
+      "VersionId": "QHUKO0td5vI16HNVEFfFtopp5ZMl24RN",
+      "ETag": "\"cdff6ea3a526f43b04bccf160d333aa4\"",
+      "Metadata": {
+        "release-owner": "homepage-platform",
+        "sha256": "c7a129210015d5c34dcd023977cd8642a91194a95a5828bd95a12b4d2369ddb1",
+        "engent-release-id": "ui-final-optimization-1ba9272",
+        "source": "1ba927263d4fb5096224c79f476294050de763a8",
+        "engent-write-id": "ae8b1cdb-dcd1-4c57-acc1-331240995a98"
+      }
+    },
+    "process": {
+      "VersionId": "LKshEtZuokG2DjaMqd36tRKsk.TZu4Jm",
+      "ETag": "\"92de85c51d10b63f97023eedf26be013\"",
+      "Metadata": {
+        "release-owner": "homepage-platform",
+        "sha256": "ee50360216d643fa9ff9cf65290aee46c2d34b034a63153356203de1e2818821",
+        "engent-release-id": "ui-final-process-c2868d9",
+        "source": "c2868d952f0912df522aa33ca7ae47a438165f48",
+        "engent-write-id": "e98f94a8-88d4-4c81-b414-f2b4b3ae7175"
+      }
+    }
+  },
+  "masterOn": true,
+  "distributionETagUnchanged": "E938OIMKVM3WD",
+  "mediaFilesUnchanged": 18,
+  "providerCalls": 0,
+  "infrastructureConfigurationChanges": 0,
+  "newImmutableBytes": 540571,
+  "limitations": [
+    "Headless Chrome viewports, not physical mobile/Safari or screen-reader certification.",
+    "Hidden-tab event and autoplay-policy rejection are controlled browser fixtures.",
+    "Full natural completion of all seven cartoons checked isolated; hosted checks repeat Navigator completion and every Coach startup, all six actual media players.",
+    "No repeated Coach analytical/authentication/AI evaluation; unchanged accepted evidence reused."
+  ]
+}

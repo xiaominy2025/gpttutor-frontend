@@ -1,0 +1,26 @@
+# Explore playback publication — January 1, 2027
+
+Owner-approved interaction refinement, PR #38, source `4f51d8a2b2c1da1eb1cc8f37bde07b7ca12e90c7`. Starts from verified live PR37 merge `7ea216dfed97d4a40f0b3e811fa436ce6650e403`. Latest canonical Playbook v2.9 (default-branch blob `d129fdaecffb5b34318fc4a94ed84b6e48acee8a`) reviewed.
+
+Seven Explore illustrations automatically play once when sufficiently visible, one at a time, and hold the final frame. Scroll does not restart a completed illustration. Offscreen, hidden-tab and open native-dialog states pause the active illustration; explicit pause remains paused. Replay/resume/seek controls remain available. Reduced-motion users get no automatic motion but can deliberately play. Completion is scoped to the mounted Explore visit; this adds no persistent visitor tracking or storage. The Homepage's existing full introduction player is preserved.
+
+Watch Coach Demo remains an explicit action and the selected video mounts only then. It attempts playback with sound, retains native controls/inline playback/transcript and catches autoplay rejection with a visible native-Play instruction. No muted workaround, loop or automatic retry. Hidden tabs pause video; dismissal pauses/unmounts it and returns focus. Exact six approved MP4/poster/transcript assets and Process Review4 3:07 are unchanged.
+
+## Acceptance
+
+- Four queue lifecycle tests passed (`node --test tests/card-playback.test.mjs`).
+- The untouched baseline reproduced all 63 current Production build hashes. The committed candidate reproduced all 63 tested candidate hashes. Four new immutable CSS/JS assets and one HTML replacement; 58 build files reused, including all 39 podcasts.
+- Isolated exact Production build at 1440 and 390 CSS px: all seven cartoons naturally complete once and remain ended after scroll; at most one playing; manual replay/pause, offscreen resume, reduced-motion explicit controls, controlled hidden-state pause, six actual demo playback/pause/seek/close/focus tests, transcript URLs and media durations, zero initial MP4 downloads, controlled blocked-autoplay/native-Play fallback, rapid navigation and no overflow/page errors.
+- Actual public Home → Explore at both widths: same focused checks; full natural Navigator completion and startup of each Coach, reusing the isolated full-completion evidence. All six public demo files play unmuted, seek, pause and close. Public new asset hashes/MIME and HTML hashes at `/`, `/explore` and `/engent-release-a/index.html` verified.
+- All 18 existing media object hashes/versions, eight live runtime aliases, five independent Coach HTML entries, master AI ON and CloudFront configuration unchanged before/after publication. No provider requests, account/project operations, new media generation, infrastructure configuration changes or Coach code changes.
+- Headless Chrome viewport checks do not certify physical mobile/Safari or screen readers. Hidden-tab and policy-denial behavior used controlled browser fixtures. Existing analytical/authentication/AI acceptance was reused.
+
+Evidence: `isolated-browser-QA.json`, `hosted-browser-QA.json`, screenshots, `media-unchanged.json`, `publication-manifest.json` and `production-receipt.json`. One test-only interruption occurred because a rebuild removed its served folder; the stable committed build then passed the mobile rerun. No application defect was inferred from that fixture interruption.
+
+## Publication and rollback
+
+Live: https://www.engentlabs.com/explore . Release `explore-playback-4f51d8a-20270101`; new HTML SHA256 `2f29565a4319725eff75b83be1b2551a9c2bf0d7ff7ed7bbe79f3bac5a56b9f6`, VersionId `p1b_FaWb8noT7OuJ_2Wbdey2y4yLilQI`, ETag `9d6915bdc0c4677781acc25c0eb8acec`. Four create-only immutable uploads, one If-Match HTML replacement and one scoped invalidation `I9NASY73ZIADYPWOH4E0XG8VK1` (Completed). No new infrastructure or media storage; approximately 541 KB of retained immutable frontend assets.
+
+Independent rollback restores only the previous shared Homepage/Explore HTML. Bucket `engentlabs-frontend`, key `releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/index.html`. Prior VersionId `MeUQrvcfvwTY35T2izEB7fNiePqR9u6k`, ETag `b839399feb7d8dd3e35c7a8102fcd00f`, SHA256 `611b96882f5ffa298170ef5f0b852223f80f2e2437f8976e38c5881b5487632d`, source `ca6456fe9e9ed006b89ac2c00c044fbccb4106ef`. Exact bytes also retained in `rollback-index.html`; all its immutable dependencies and media remain.
+
+Before rollback verify principal, current VersionId/ETag/metadata still match this release's receipt, protected aliases/Coach HTML/master/configuration are unchanged, and the retained HTML hash matches. Stop on unexplained drift. Use If-Match against this release's current ETag to replace only that HTML with retained bytes and prior content type/cache/metadata (new rollback write ID), preserving AES256. Issue a fresh scoped invalidation for `/`, `/index.html`, `/explore`, `/explore/*`, `/engent-release-a/`, `/engent-release-a/index.html`; verify prior public hash and protected state. Keep immutable assets. The private release directory retains the executable guarded `publish.py rollback` and `rollback-invalidate` phases plus preflight/journal/manifest; no backend rollback is required. This is readiness evidence, not a disruptive live rollback rehearsal.

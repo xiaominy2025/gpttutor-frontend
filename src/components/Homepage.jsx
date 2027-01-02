@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import CoachArtwork from './CoachArtwork';
 import CoachLaunchControl from './CoachLaunchControl';
+import { CoachDemoButton, CoachDemoDialog } from './CoachDemo';
+import { coachDemos } from './coachDemos';
 import EngentHeader from '../shared/EngentHeader';
 import ReleaseBAccess from './ReleaseBAccess';
 import PlatformAccess from './PlatformAccess';
@@ -48,6 +50,7 @@ function MarketingLayout({ explore, coachNav, children, onSharedLaunch }) {
 }
 
 function canLaunch(coach) {
+  if (coach.id === 'optimization') return import.meta.env.VITE_OPTIMIZATION_COACH_ENABLED === 'true';
   if (coach.id === 'simulation') return import.meta.env.VITE_SIMULATION_COACH_ENABLED === 'true';
   if (coach.id === 'scenario') return import.meta.env.VITE_SCENARIO_COACH_ENABLED === 'true';
   if (coach.id === 'forecast') return import.meta.env.VITE_FORECAST_COACH_ENABLED === 'true';
@@ -56,6 +59,7 @@ function canLaunch(coach) {
 }
 
 function Availability({ coach, sharedLaunch }) {
+  if (coach.id === 'optimization' && canLaunch(coach)) return <CoachLaunchControl href="/optimization/" label="Launch Optimization Coach" />;
   if (coach.id === 'simulation' && canLaunch(coach)) return <CoachLaunchControl href="/simulation/" label="Launch Simulation Coach" />;
   if (coach.id === 'scenario' && canLaunch(coach)) return <CoachLaunchControl href="/scenario-analysis/" label="Launch Scenario Analysis Coach" />;
   if (coach.id === 'forecast' && canLaunch(coach)) return <CoachLaunchControl href={forecastUrl} label="Launch Forecasting Coach" />;
@@ -112,7 +116,7 @@ export default function Homepage() {
   </MarketingLayout>;
 }
 
-function ExploreCoach({ coach, sharedLaunch }) {
+function ExploreCoach({ coach, sharedLaunch, onWatch }) {
   return <article id={coach.id} className="engent-explore-coach" aria-labelledby={`${coach.id}-title`}>
     <header className="engent-coach-heading">
       <h2 id={`${coach.id}-title`}>{coach.name}</h2>
@@ -127,6 +131,11 @@ function ExploreCoach({ coach, sharedLaunch }) {
           <p>Systematic decision-making in action.</p>
           {Object.hasOwn(podcastCollections, coach.id) ? <Link className="engent-text-link" to={`/explore/${coach.id}/cases`} aria-label={`Explore Cases: ${coach.name}`}>Explore Cases</Link> : <span className="engent-status">Cases coming soon</span>}
         </section>
+        {coachDemos[coach.id] && <section>
+          <h3>Coach Demo</h3>
+          <p>{coachDemos[coach.id].benefit}</p>
+          <CoachDemoButton coach={coach} demo={coachDemos[coach.id]} onWatch={onWatch} />
+        </section>}
         <section>
           <h3>Meet Your Coach</h3>
           <Availability coach={coach} sharedLaunch={sharedLaunch} />
@@ -138,6 +147,7 @@ function ExploreCoach({ coach, sharedLaunch }) {
 
 export function ExplorePage() {
   const [sharedLaunch, setSharedLaunch] = useState(null);
+  const [activeDemo, setActiveDemo] = useState(null);
   return <MarketingLayout explore onSharedLaunch={setSharedLaunch}>
     <section className="engent-explore-hero"><div className="engent-wrap engent-section">
       <h1>Explore Decision Coaches</h1>
@@ -147,8 +157,9 @@ export function ExplorePage() {
     </div></section>
     {DecisionNavigator && <Suspense fallback={null}><DecisionNavigator /></Suspense>}
     <section className="engent-wrap engent-explore-list" aria-label="Decision coaches">
-      {coaches.map(coach => <ExploreCoach key={coach.id} coach={coach} sharedLaunch={sharedLaunch} />)}
+      {coaches.map(coach => <ExploreCoach key={coach.id} coach={coach} sharedLaunch={sharedLaunch} onWatch={(demo,trigger)=>setActiveDemo({demo,trigger})} />)}
     </section>
+    {activeDemo && <CoachDemoDialog demo={activeDemo.demo} trigger={activeDemo.trigger} onDismiss={()=>setActiveDemo(null)} />}
   </MarketingLayout>;
 }
 

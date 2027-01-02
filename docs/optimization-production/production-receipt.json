@@ -1,0 +1,221 @@
+{
+  "release": "optimization-prod-de69247-20261129",
+  "coachSource": "de69247b7bd476de261a837be6a12efffff4b8b5",
+  "platformSource": "c24b24d168cfe0d5da7d05a726ab05547305c26b",
+  "url": "https://www.engentlabs.com/optimization/",
+  "explore": "https://www.engentlabs.com/explore#optimization",
+  "runtime": {
+    "function": "optimization-prod-api",
+    "version": "3",
+    "sha256": "64a580c442985e6150376f6d5e5b5699928eb7e4899f6690dc70c812b3fef77c",
+    "aliasRevision": "f62f3e40-3c3f-4955-813d-eb4220a440c7",
+    "mode": "live",
+    "offRollback": "1"
+  },
+  "admission": {
+    "function": "optimization-prod-admission",
+    "version": "1",
+    "sha256": "06c14359b07da9b139c9b2bb6b14235094dd19fdcb1dc07fd60d68e043e3d402"
+  },
+  "stack": "engent-optimization-prod",
+  "resources": 15,
+  "credential": "/decisionnavigator-prod/openai-api-key",
+  "master": {
+    "on": true,
+    "revision": 1
+  },
+  "alpha": {
+    "unchanged": true,
+    "mode": "live",
+    "codeSha256": "7s86mXg7/h9BsFSJsnaaoYqfRU61GyarBECsEYb5mqo="
+  },
+  "frontend": [
+    {
+      "path": "assets/engent-logo-13TNTF-a.png",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/engent-logo-13TNTF-a.png",
+      "sha256": "4fbccf6dc342440c367c9e4089551bc6ee2ae8e2c18f0844a612951e77d54295",
+      "version": "gBNe8QzpnK1SBzr.Z.FBrVL8oclO_NXt",
+      "etag": "\"ef9ad7ba18abb601237bace0298dc16a\""
+    },
+    {
+      "path": "assets/highs-DJjroKmQ.wasm",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/highs-DJjroKmQ.wasm",
+      "sha256": "69a85477acde13876c8fe83357959724e795abdfd144af0531f920d41b5f813e",
+      "version": "7RMyefUE14q3w4FNvkg08yFbv8AP9zVA",
+      "etag": "\"23e574344d4ea19d883a64d58b7f1c2b\""
+    },
+    {
+      "path": "assets/index-Bv0zVu30.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/index-Bv0zVu30.js",
+      "sha256": "dccd4c5a42823296621edfe4a8e3867a3e7cc644fae166f4ebcff629c2fecab6",
+      "version": "Sf0J2pjtHd51lYT99qipeBPClxbIc4P8",
+      "etag": "\"a946f1404186fcd5607e484ce805596c\""
+    },
+    {
+      "path": "assets/index-BxDBo4a3.css",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/index-BxDBo4a3.css",
+      "sha256": "50a1e9867a1b5dad16c66f53e7f9815941eeabd9716892226002aee67970464b",
+      "version": "u0FOIr22teOMiAVZlhzB7d7jJYNeJ1nD",
+      "etag": "\"69ae9ed9a1d6e9c992bf1fb7f4f0ba43\""
+    },
+    {
+      "path": "assets/solver-worker-CyWGS1ZF.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/assets/solver-worker-CyWGS1ZF.js",
+      "sha256": "66dda82dd6e3790363739b0978177260f43d942080a9d625077304ce9783dec7",
+      "version": "6lSY4A911pTjB7wiLUHEwMtwCjdlrFoJ",
+      "etag": "\"c6058be29dbf9eb2d19cbdeac04ef5a2\""
+    },
+    {
+      "path": "index.html",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/optimization/index.html",
+      "sha256": "81ff87d72ce699ad1a5425efa7e437e37165d78ea60054fe4f1f2eb023c8493d",
+      "version": "Qf4JvkKsBAWwpRpwmMvulJwaFSjQTT7J",
+      "etag": "\"af43f87a5df863ff19493346ebf88b71\""
+    }
+  ],
+  "directory": {
+    "ETag": "\"c610a10b6e42ed4db18f3871e2e2fbd2\"",
+    "ChecksumCRC64NVME": "xymCvFs007g=",
+    "ChecksumType": "FULL_OBJECT",
+    "ServerSideEncryption": "AES256",
+    "VersionId": "80Tx4oRolpLb_faJ2yMcXBwilWCg1hAH",
+    "sha256": "ad61b547ec9ccf9c56cc5ceeb98ace002ef89fece4ba4b396f3f709b478c382a",
+    "writeId": "b97f0569-267f-4134-bf88-fcd7846622a2",
+    "source": "c24b24d168cfe0d5da7d05a726ab05547305c26b",
+    "assets": [
+      {
+        "path": "assets/DecisionNavigator-D-FBPULi.js",
+        "sha256": "1e03b921226e47171a60ce541a45014abf2cb1d2cf6ed1e4bb2e754cabb90b2d",
+        "version": "Oa.3_Qc.T0gqJYhUJCbMAZUPldzXYdJu"
+      },
+      {
+        "path": "assets/index-ByShq8Hj.js",
+        "sha256": "8cda75999669f37850fca3a1bdc87ce4af275065cd958f007e327e0f1aa3c131",
+        "version": "144ge9rzp9dzjQbEMIsfDLoSODAsSJxh"
+      }
+    ]
+  },
+  "rollback": {
+    "directory": {
+      "version": "s6lAdmfQ1HB35jcJdPjMG9TK8GbbH_Um",
+      "etag": "\"32120fdc4a24827f3275215b51182f47\"",
+      "sha256": "2a76ff623a22db30569cca4a6e995088bcf4dc1215c28fade7e267262c5cd6c6"
+    },
+    "viewer": {
+      "etag": "E13V1IB3VIYZZH",
+      "config": {
+        "Comment": "Production auth-only Explore asset mapping",
+        "Runtime": "cloudfront-js-2.0"
+      },
+      "sha256": "f2bb1cce53d1caefc6fb4aa398dff90479868ef7068cf46f5802965b7ccb49b2",
+      "candidateSha256": "cd2b0bc2d34f554a2b631dbf87a4273cb50c34a7c1f0f063cb8a217d954bf14c"
+    }
+  },
+  "invalidation": {
+    "id": "I1S291KH6KMSY80R44QFDTM2CB",
+    "status": "Completed"
+  },
+  "distribution": {
+    "configurationIdentical": true,
+    "priorETag": "E1J10Q003SST6Q",
+    "finalETag": "ENH1HSPANPHIK"
+  },
+  "otherAliases": {
+    "decisionnavigator-prod-api": "8",
+    "scenario-prod-api": "6",
+    "forecasting-prod-api": "6",
+    "decisiontree-prod-api": "6",
+    "decisionprocess-prod-api": "3",
+    "engent-platform-prod-api": "5",
+    "simulation-prod-api": "3",
+    "simulation-alpha-api": "3",
+    "decisionnavigator-alpha-api": "8",
+    "scenario-alpha-api": "6",
+    "forecasting-alpha-api": "13"
+  },
+  "acceptance": {
+    "providerFree": {
+      "missing": 401,
+      "bootstrap": 200,
+      "status": 200,
+      "cache": "no-store",
+      "result": {
+        "providerFree": true,
+        "checks": {
+          "master": true,
+          "invalidProof": true,
+          "wrongOrigin": true,
+          "validProof": true,
+          "acquire": true,
+          "acquireReplay": true,
+          "dispatch": true,
+          "dispatchReplay": true,
+          "finished": true,
+          "finishReplay": true,
+          "credentialFormat": true
+        }
+      },
+      "wrongOriginGateway": 403,
+      "publicOriginDenialHtmlFallback": true,
+      "unsignedPrivate": 403,
+      "allStaticHashes": true,
+      "actualBrowserCookie": true,
+      "syntheticIngress": false,
+      "providerCalls": 0
+    },
+    "live": {
+      "passed": true,
+      "requests": 1,
+      "retries": 0,
+      "status": 200,
+      "requestId": "44109d48-02d9-4f54-8d85-35efdba40e14",
+      "maxOutputTokens": 2600
+    },
+    "navigation": {
+      "passed": true,
+      "widths": [
+        1440,
+        1024,
+        768,
+        390
+      ],
+      "coachLinksUnchanged": true,
+      "optimizationLaunch": true,
+      "homeExplore": true,
+      "podcastNavigation": true,
+      "apiPosts": 0,
+      "slashRedirect": 301
+    },
+    "workbook": {
+      "workbookUpload": true,
+      "objectiveMapping": true,
+      "variableRangeMapping": true,
+      "widths": [
+        1440,
+        1024,
+        768,
+        390
+      ],
+      "horizontalPageOverflow": false,
+      "providerCalls": 0
+    },
+    "saveExport": {
+      "fileHandleAdapter": {
+        "saveAs": true,
+        "overwrite": true,
+        "open": true,
+        "realNativeOSDialog": false
+      },
+      "excelDownload": true,
+      "pdfReportRendered": true,
+      "providerRequests": 0
+    },
+    "staticHashes": true
+  },
+  "limitations": [
+    "Optional shared signed-in header is unsupported in the accepted workspace; Guest remains independent and functional.",
+    "Native OS dialogs not automated; browser file-handle adapter and real download roundtrip passed.",
+    "Existing CloudFront 403-to-HTML/200 fallback retained; backend Origin denial and browser JSON failure are verified."
+  ],
+  "financialAccounting": false
+}

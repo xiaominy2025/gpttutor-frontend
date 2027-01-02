@@ -1,0 +1,78 @@
+[
+  {
+    "kind": "webkit",
+    "width": 1440,
+    "processPlaybackSeekManualGesture": true,
+    "posterAndVideoVisible": true,
+    "focusAndTranscript": true,
+    "otherFiveUnchanged": true,
+    "noInitialMediaFetch": true,
+    "noOverflowOrErrors": true
+  },
+  {
+    "kind": "webkit",
+    "width": 390,
+    "processPlaybackSeekManualGesture": true,
+    "posterAndVideoVisible": true,
+    "focusAndTranscript": true,
+    "otherFiveUnchanged": true,
+    "noInitialMediaFetch": true,
+    "noOverflowOrErrors": true
+  },
+  {
+    "kind": "webkit",
+    "mode": "deny",
+    "recoveryPassed": true,
+    "fixture": "play rejection"
+  },
+  {
+    "kind": "webkit",
+    "mode": "slow",
+    "recoveryPassed": true,
+    "fixture": "pending play promise"
+  },
+  {
+    "kind": "webkit",
+    "mode": "error",
+    "recoveryPassed": true,
+    "fixture": "source-error DOM event"
+  },
+  {
+    "kind": "chromium",
+    "width": 1440,
+    "processPlaybackSeekManualGesture": true,
+    "posterAndVideoVisible": true,
+    "focusAndTranscript": true,
+    "otherFiveUnchanged": true,
+    "noInitialMediaFetch": true,
+    "noOverflowOrErrors": true
+  },
+  {
+    "kind": "chromium",
+    "width": 390,
+    "processPlaybackSeekManualGesture": true,
+    "posterAndVideoVisible": true,
+    "focusAndTranscript": true,
+    "otherFiveUnchanged": true,
+    "noInitialMediaFetch": true,
+    "noOverflowOrErrors": true
+  },
+  {
+    "kind": "chromium",
+    "mode": "deny",
+    "recoveryPassed": true,
+    "fixture": "play rejection"
+  },
+  {
+    "kind": "chromium",
+    "mode": "slow",
+    "recoveryPassed": true,
+    "fixture": "delayed media request"
+  },
+  {
+    "kind": "chromium",
+    "mode": "error",
+    "recoveryPassed": true,
+    "fixture": "source-error DOM event"
+  }
+]

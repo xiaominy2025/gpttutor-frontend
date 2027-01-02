@@ -1,0 +1,46 @@
+[
+  {
+    "kind": "webkit",
+    "frames": [
+      {
+        "fractionAboveBlack": 1,
+        "range": 194.33333333333334,
+        "time": 5.02,
+        "seeking": false,
+        "file": "webkit-frame-5.png",
+        "sha256": "1bac50222ee26cbd544f6917ec66b4557e9c59455c3e36eb12069fe98c175585"
+      },
+      {
+        "fractionAboveBlack": 1,
+        "range": 197,
+        "time": 155.02,
+        "seeking": false,
+        "file": "webkit-frame-155.png",
+        "sha256": "5ac30b4c377f37acedefc31cd52888a971ccd7d4556d5849a7fd8c45e5f13e7d"
+      }
+    ],
+    "distinctFrames": true
+  },
+  {
+    "kind": "chromium",
+    "frames": [
+      {
+        "fractionAboveBlack": 1,
+        "range": 211.33333333333334,
+        "time": 5,
+        "seeking": false,
+        "file": "chromium-frame-5.png",
+        "sha256": "1e6fd35d51b8272f2fedc138205788e8d66175cb2456be55c1d5c0eb2d5fa597"
+      },
+      {
+        "fractionAboveBlack": 1,
+        "range": 209.66666666666666,
+        "time": 155,
+        "seeking": false,
+        "file": "chromium-frame-155.png",
+        "sha256": "b2e4593ce439f078a77906845af223dcad6f58e44edf37471c361b913667d604"
+      }
+    ],
+    "distinctFrames": true
+  }
+]

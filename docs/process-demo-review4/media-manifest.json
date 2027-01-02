@@ -1,0 +1,35 @@
+{
+  "files": [
+    {
+      "path": "assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.mp4",
+      "sha256": "3b44e2e46a3d698c4b4de4b8838b571ffd1c5aa54c23926d0e1d0f062fa8831f",
+      "bytes": 7768054,
+      "contentType": "video/mp4",
+      "coach": "process"
+    },
+    {
+      "path": "assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.jpg",
+      "sha256": "de3d34c89936e845a3ac2bbbd43796db2ac991904f22bc980ecdb840427bdd2a",
+      "bytes": 72025,
+      "contentType": "image/jpeg",
+      "coach": "process"
+    },
+    {
+      "path": "assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.html",
+      "sha256": "81089d3c3f8567816ef2fa64871bf959b7041026256ababb2825991545775981",
+      "bytes": 3551,
+      "contentType": "text/html; charset=utf-8",
+      "coach": "process"
+    }
+  ],
+  "process": {
+    "name": "Decision Process Coach",
+    "benefit": "Structure complex decisions",
+    "durationLabel": "3:07",
+    "durationSeconds": 187.333333,
+    "src": "/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.mp4",
+    "poster": "/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.jpg",
+    "transcript": "/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.html"
+  },
+  "otherFiveUnchanged": true
+}
