@@ -1,0 +1,118 @@
+{
+  "completedAt": "2027-01-02T02:37:17.083507+00:00",
+  "source": "ad6f74e2b71154455999bdac8f45f8caec9a1bdb",
+  "pr": 39,
+  "release": "process-demo-recovery-ad6f74e-20270101",
+  "url": "https://www.engentlabs.com/explore#process",
+  "videoUrl": "https://www.engentlabs.com/engent-release-a/assets/coach-demos/process-review4-20270101/process-3b44e2e46a3d.mp4",
+  "videoSHA256": "3b44e2e46a3d698c4b4de4b8838b571ffd1c5aa54c23926d0e1d0f062fa8831f",
+  "html": {
+    "VersionId": "biVKbNE_h579DMtWAIWg8MB1bF2awmlJ",
+    "ETag": "\"c0d5d11c20bebd5641d75f1924611e1d\"",
+    "Metadata": {
+      "sha256": "d98e39af80af3597ca0f5d4e25c0014f55d3522347323ae836e4318e74cad636",
+      "engent-release-id": "process-demo-recovery-ad6f74e-20270101",
+      "source": "ad6f74e2b71154455999bdac8f45f8caec9a1bdb",
+      "engent-write-id": "f6b62d75-016e-44d0-8a3d-b934748fdb63"
+    }
+  },
+  "assets": [
+    {
+      "path": "assets/DecisionNavigator-C7BqwO3X.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/DecisionNavigator-C7BqwO3X.js",
+      "sha256": "899ae7287ef539fd480f8294f83c498834f20e4b40404d001256c091341368f2",
+      "version": "zMZR77BXMBvXU8stYUCrYWApDSjpTzvr",
+      "reused": false
+    },
+    {
+      "path": "assets/index-CNYJmoBc.js",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/index-CNYJmoBc.js",
+      "sha256": "70a6a419dc3537477aa68f2f698e8a04bc988b3a2dd98aaf3185b932d64697c1",
+      "version": "2QUhP7iMHRaWIQTiJDlM7_0fFNvB02xv",
+      "reused": false
+    },
+    {
+      "path": "assets/index-DgL1quol.css",
+      "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/assets/index-DgL1quol.css",
+      "sha256": "a4fe2953c218ce5d3f5ab2044bac03d14b68b45a045a6850e869966eafabbca3",
+      "version": "6LRbeB7_csOkjh2ncuFY9LyVzMZj_LkV",
+      "reused": false
+    }
+  ],
+  "invalidation": {
+    "id": "I5K2YT2ATNNL10NI7DYRFENPQK",
+    "paths": [
+      "/",
+      "/index.html",
+      "/explore",
+      "/explore/*",
+      "/engent-release-a/",
+      "/engent-release-a/index.html"
+    ],
+    "status": "Completed"
+  },
+  "rollback": {
+    "bucket": "engentlabs-frontend",
+    "key": "releases/engent-release-a/d6ca341656d1a246ca3c2d7d3ce44ca822876949/index.html",
+    "html": {
+      "VersionId": "p1b_FaWb8noT7OuJ_2Wbdey2y4yLilQI",
+      "ETag": "\"9d6915bdc0c4677781acc25c0eb8acec\"",
+      "Metadata": {
+        "sha256": "2f29565a4319725eff75b83be1b2551a9c2bf0d7ff7ed7bbe79f3bac5a56b9f6",
+        "engent-release-id": "explore-playback-4f51d8a-20270101",
+        "source": "4f51d8a2b2c1da1eb1cc8f37bde07b7ca12e90c7",
+        "engent-write-id": "8afb8b84-d346-4f10-984d-5f7b3beb41fd"
+      },
+      "ContentType": "text/html; charset=utf-8",
+      "CacheControl": "no-cache,max-age=0,must-revalidate",
+      "ServerSideEncryption": "AES256"
+    },
+    "sha256": "2f29565a4319725eff75b83be1b2551a9c2bf0d7ff7ed7bbe79f3bac5a56b9f6",
+    "oldAssetsRetained": true
+  },
+  "protectedRuntimeAliases": {
+    "decisionnavigator-prod-api": {
+      "version": "8",
+      "revision": "40eaa894-457e-4658-b558-33a143b5001d"
+    },
+    "forecasting-prod-api": {
+      "version": "6",
+      "revision": "e6afd94e-4939-4e6f-8e29-c6dd988784a5"
+    },
+    "scenario-prod-api": {
+      "version": "6",
+      "revision": "919f1d53-fdbd-48e2-803f-9c09821602a9"
+    },
+    "simulation-prod-api": {
+      "version": "11",
+      "revision": "01199239-b6d4-41db-9bd2-e6b781f45ca5"
+    },
+    "optimization-prod-api": {
+      "version": "5",
+      "revision": "606bf0f0-eb8f-49f4-834b-7b22d64599bc"
+    },
+    "decisionprocess-prod-api": {
+      "version": "3",
+      "revision": "0522322a-acb7-4ea7-b652-38482ea26e78"
+    },
+    "decisiontree-prod-api": {
+      "version": "7",
+      "revision": "888f02e0-0453-46f4-81da-f702f500873f"
+    },
+    "engent-platform-prod-api": {
+      "version": "6",
+      "revision": "d3303507-b0c2-48bd-93d8-bdd08a33bd4e"
+    }
+  },
+  "masterOn": true,
+  "distributionETagUnchanged": "E938OIMKVM3WD",
+  "approvedMediaObjectsUnchanged": 18,
+  "providerCalls": 0,
+  "infrastructureChanges": 0,
+  "historicalCause": "Original physical-iPhone blank condition not reproduced; no corrupt media/delivery fault found. Targeted explicit recovery improvement, not a proven historical codec repair.",
+  "limitations": [
+    "Installed Windows WebKit/iPhone-emulated and Chrome checks do not certify physical iOS Safari or ChatGPT in-app WKWebView.",
+    "WebKit native media bypasses route interception; pending/rejection/source-error tests are explicitly labeled injected fixtures.",
+    "One hosted fresh-context recovery-element miss before final requalification was not assigned a cause; final full matrix after completed invalidation required."
+  ]
+}
